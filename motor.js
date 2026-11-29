@@ -642,7 +642,8 @@ const Motor = (() => {
           const le = () => ({ ...l2, estilos: formula.estilos || [] });
           if (COMPL && c && !l2.bolso) { const b = complemento('bolso', le(), ents, ctx); if (b) l2.bolso = b; }
           if (COMPL && c && !l2.accesorio && pf.publico !== 'masculino') { const a = complemento('cinturon', { ...le(), como: comoDe(formula, l2), silueta: pf.silueta }, ents, ctx); if (a) l2.accesorio = a; }
-          if (COMPL && c) { const pa = complemento('panuelo', le(), ents, ctx); if (pa) l2[l2.accesorio ? 'accesorio2' : 'accesorio'] = pa; const j = complemento('joyas', le(), ents, ctx); if (j) l2.joya = j; }
+          // 29/11 (Gabriela, panel: «las bandanas… no me las pongas más, solamente en «Eleva tu look»… lo que son los accesorios siempre ponlos en «Eleva tu look», porque yo todos los días no uso accesorios»):
+          // el pañuelo, la bandana y las joyas ya no entran solos en los looks; los propone «Eleva tu look» (at.js, elevar()), que los elige entre lo que tiene
           salida.push(l2);
         }
       }

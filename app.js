@@ -144,7 +144,9 @@ const activas = () => verPrendas().filter(p => !['guardada', 'donar'].includes(p
 // para que el motor aprenda de ellos por tipo de prenda (motor.js, tiposAprendidos). Los «Me lo pongo» automáticos van con a:1 y cuentan solo por sus puestas
 function guarSync() { if (!E.perfil) return; const g = E.perfil.gustos = E.perfil.gustos || {};
   g.guar = (E.conjuntos || []).filter(c => !c.ejemplo && c.ids?.length > 1).slice(-60).map(c => ({ k: c.ids.join(','), ...(c.creada ? { d: c.creada } : {}), ...(c.ocasion ? { o: c.ocasion } : {}), ...(c.auto ? { a: 1 } : {}), ...(c.usos?.length ? { u: c.usos.length } : {}) })); }
-async function guardar() { guarSync(); await BD.set('perfil', E.perfil); await BD.set('prendas', E.prendas); await BD.set('conjuntos', E.conjuntos); await BD.set('agenda', E.agenda); programarNube(); }
+// 29/11 (Gabriela, panel: «cuando agrego un evento no me deja ni elegir look, ni eliminarlo, no funciona ningún botón»; los avisos de la app dieron «copia|idb error» esa mañana): si IndexedDB
+// falla al guardar (cuota, Safari…), la excepción cortaba el resto de cada botón (elegir look, quitar, repintar). Ahora se avisa y la app sigue con lo que tiene en memoria y lo sube a la cuenta.
+async function guardar() { guarSync(); let fallo = null; for (const [k, v] of [['perfil', E.perfil], ['prendas', E.prendas], ['conjuntos', E.conjuntos], ['agenda', E.agenda]]) { try { await BD.set(k, v); } catch (e) { fallo = fallo || e; } } if (fallo) try { avisarFallo('guardar', fallo); } catch (e) { } programarNube(); }
 
 /* ---------- mis colores (0.73): colorimetría ligera de la primera versión, sin foto ---------- */
 // Decidido por las dos (18/10, «el punto 3 sí»): colorimetría ligera en la 1.0. Cuatro preguntas y una de las cuatro estaciones clásicas;
