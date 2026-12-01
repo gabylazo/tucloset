@@ -280,6 +280,10 @@ async function aptaNube(b) {
 }
 // si algo falla al guardar en la nube, se avisa al servidor con el paso y el error (sin datos de la prenda), para poder arreglarlo
 const avisarFallo = (paso, e, b) => { try { fetch(API + '/api/aviso?d=' + encodeURIComponent(`${paso}|${String(e?.message || e).slice(0, 160)}|${b ? (b.type || '?') + ':' + b.size : ''}`)).catch(() => { }); } catch (x) { } };
+// 01/12 (Gabriela: «agregué un evento y no me deja elegir el look… los botones no funcionan»): los errores de JavaScript de la pantalla también se avisan al servidor
+// (como mucho 5 por sesión, con archivo y línea), para ver qué pasa en su móvil y no solo en las pruebas
+let nErrJs = 0; const repErrJs = (tipo, e) => { if (nErrJs++ >= 5) return; try { avisarFallo('js-' + tipo, new Error((e?.message || String(e?.reason ?? e)) + (e?.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : ''))); } catch (x) { } };
+window.addEventListener('error', e => repErrJs('error', e)); window.addEventListener('unhandledrejection', e => repErrJs('promesa', e.reason ? { message: e.reason.message || String(e.reason) } : e));
 function docLocal() {
   // 06/11 (Gabriela: «no se guardan las medidas»): las medidas solo vivían en el móvil donde se apuntaban; entraba desde tres sitios (Safari, la app del inicio
   // y el ordenador) y en los otros no estaban. Ahora van con la cuenta, como el diagnóstico; las fotos siguen solo en el móvil
@@ -2196,7 +2200,16 @@ function accionesEv(ev, fut, antes = '') {
   if (E.cal.borra && ev.fijo) return `<div class="ag-borra" role="group" aria-label="${t('Borrar el plan', 'Delete the plan')}"><p>${t('¿Qué borro?', 'Delete what?')}</p><div><button data-agquita>${t('Solo este día', 'This day only')}</button><button data-agbfijo="${ev.id}">${ev.ref?.hasta ? t('Todos los días', 'Every day') : t('Todas las semanas', 'Every week')}</button><button class="ag-no" data-agborra>${t('Cancelar', 'Cancel')}</button></div></div>`;
   return `<div class="ag-acc">${antes}${ev.fijo && fut && typeof planearVarios === 'function' ? agAc('data-agplan', 'cal', t('Planear', 'Plan'), ev.ref?.hasta ? t('Planear un look para cada día', 'Plan a look for each day') : t('Planear los looks de la semana', 'Plan the week’s looks')) : ''}${fut ? agAc('data-agedita', 'lapiz', t('Editar', 'Edit'), t('Editar el plan', 'Edit the plan')) : ''}${agAc(ev.fijo || ev.ref?.viaje ? 'data-agborra' : 'data-agquita', 'papelera', t('Borrar', 'Delete'), t('Borrar el plan', 'Delete the plan'))}</div>`;
 }
+// 01/12 (Gabriela: no me deja elegir el look): si algo falla al preparar los looks de un plan, el panel no se queda muerto: se avisa y salen igualmente «elegir uno de mis looks» y las acciones del plan
 function panelEvento(d, ev, hoy) {
+  try { return panelEvento0(d, ev, hoy); } catch (x) {
+    avisarFallo('evento', x);
+    try { const fut = d >= hoy, mios = E.cal.mios && E.conjuntos.length ? `<div class="cal-mios">${E.conjuntos.slice(0, 12).map(c => `<button data-agmio="${c.id}"><div class="lk-fig">${figLook(c, true)}</div></button>`).join('')}</div>` : '';
+      return `<div class="ag-panel">${datosPlan(ev)}<p class="cal-vacio">${t('No he podido preparar ideas ahora. Puedes elegir uno de tus looks.', 'I couldn’t prepare ideas right now. You can pick one of your looks.')}</p>${mios}${accionesEv(ev, fut, E.conjuntos.length ? `<button class="ag-ac" data-agmios aria-expanded="${!!E.cal.mios}" aria-label="${t('Elegir uno de mis looks', 'Pick one of my looks')}" title="${t('Elegir uno de mis looks', 'Pick one of my looks')}">${agIc('percha')}</button>` : '')}</div>`;
+    } catch (y) { return `<div class="ag-panel"><p class="cal-vacio">${t('No he podido abrir este plan.', 'I couldn’t open this plan.')}</p></div>`; }
+  }
+}
+function panelEvento0(d, ev, hoy) {
   const lk = lookDe(d, ev), fut = d >= hoy;
   // 19/11 (Sheila, 2983: «aquí te debería dejar probarlo en un avatar antes de dejar guardado para esa ocasión»): «Verlo puesto» también en el look de un plan
   const pu = window.atPuesto && planDemo() === 'pro' && tieneAvatar() ? `<button class="ag-ac${window.atPuesto.probado(lk) ? ' probado' : ''}" data-agpuesto="${lk.join(',')}" aria-pressed="false" aria-label="${t('Verlo puesto', 'See it on me')}" title="${t('Verlo puesto', 'See it on me')}">${IC_PUESTO}</button>` : '';

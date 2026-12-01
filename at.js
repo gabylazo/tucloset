@@ -1095,7 +1095,9 @@ if (AT) (() => {
   window.atPrueba.instrucciones = instrucciones; window.atPrueba.cumplen = cumplen; window.atPrueba.quitarPor = quitarPor;
   const TEV = {};
   const tiempoPlan = async (d, hh, ll) => {
-    const r = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ll.lat}&longitude=${ll.lon}&hourly=temperature_2m,apparent_temperature,precipitation_probability,wind_speed_10m,relative_humidity_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,uv_index_max&timezone=auto&start_date=${d}&end_date=${d}`)).json();
+    // 01/12: con límite de 8 s; sin él, una red lenta dejaba el plan en «Mirando el tiempo…» y no dejaba elegir el look
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000); let r;
+    try { r = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ll.lat}&longitude=${ll.lon}&hourly=temperature_2m,apparent_temperature,precipitation_probability,wind_speed_10m,relative_humidity_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,uv_index_max&timezone=auto&start_date=${d}&end_date=${d}`, { signal: ctl.signal })).json(); } finally { clearTimeout(to); }
     const H = r.hourly; if (!H?.temperature_2m?.length || H.temperature_2m[hh] == null) return null;
     const pr = H.precipitation_probability.slice(Math.max(0, hh - 1), hh + 4).filter(x => x != null);
     return { t: Math.round(H.temperature_2m[hh]), sens: H.apparent_temperature[hh], viento: H.wind_speed_10m[hh], hum: H.relative_humidity_2m[hh], max: Math.round(r.daily.temperature_2m_max[0]), min: Math.round(r.daily.temperature_2m_min[0]), uv: r.daily.uv_index_max?.[0], lluvia: pr.length ? Math.max(...pr) : 0, cod: H.weather_code[hh] };
@@ -1121,8 +1123,9 @@ if (AT) (() => {
   }
   window.looksEvento = (d, ev) => {
     const hora = ev.hora || '13:00', hh = Math.min(23, +hora.slice(0, 2) || 13), lu = ev.lugar, ll = lu?.lat != null ? lu : E.tiempo?.lat != null ? E.tiempo : E.perfil?.lat != null ? E.perfil : null;
-    const k = [d, hora, ll ? (+ll.lat).toFixed(2) + ',' + (+ll.lon).toFixed(2) : '-'].join('|'), te = TEV[k];
-    if (!te) { TEV[k] = { cargando: true }; (ll ? tiempoPlan(d, hh, ll) : Promise.resolve(null)).catch(() => null).then(w => { TEV[k] = { w }; if (E.pantalla === 'looks' && E.lkTab === 'cal') pintarLooks(); }); return null; }
+    const k = [d, hora, ll ? (+ll.lat).toFixed(2) + ',' + (+ll.lon).toFixed(2) : '-'].join('|'); let te = TEV[k];
+    if (te?.cargando && Date.now() - te.t0 > 12000) te = TEV[k] = { w: null }; // 01/12: si la previsión no llega, se sigue con el tiempo de hoy
+    if (!te) { TEV[k] = { cargando: true, t0: Date.now() }; (ll ? tiempoPlan(d, hh, ll) : Promise.resolve(null)).catch(() => null).then(w => { TEV[k] = { w }; if (E.pantalla === 'looks' && E.lkTab === 'cal') pintarLooks(); }); return null; }
     if (te.cargando) return null;
     const txt = [ev.nombre, ev.desc, lu?.nombre, lu?.tipo].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), leidas = LEER_PLAN.filter(([re]) => re.test(txt)), reglas = leidas.flatMap(x => x[1]);
     const evento = /boda/.test(txt) ? 'boda' : null, lugar = /iglesia|misa|bautiz|comunion|catedral|ermita|templo|mezquita|sinagoga|place_of_worship/.test(txt) ? 'religioso' : undefined;
