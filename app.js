@@ -2212,7 +2212,8 @@ function panelEvento(d, ev, hoy) {
 function panelEvento0(d, ev, hoy) {
   const lk = lookDe(d, ev), fut = d >= hoy;
   // 19/11 (Sheila, 2983: «aquí te debería dejar probarlo en un avatar antes de dejar guardado para esa ocasión»): «Verlo puesto» también en el look de un plan
-  const pu = window.atPuesto && planDemo() === 'pro' && tieneAvatar() ? `<button class="ag-ac${window.atPuesto.probado(lk) ? ' probado' : ''}" data-agpuesto="${lk.join(',')}" aria-pressed="false" aria-label="${t('Verlo puesto', 'See it on me')}" title="${t('Verlo puesto', 'See it on me')}">${IC_PUESTO}</button>` : '';
+  // 01/12: solo si el plan ya tiene look (sin él, «Verlo puesto» hacía fallar todo el panel en cuentas con avatar)
+  const pu = lk && window.atPuesto && planDemo() === 'pro' && tieneAvatar() ? `<button class="ag-ac${window.atPuesto.probado(lk) ? ' probado' : ''}" data-agpuesto="${lk.join(',')}" aria-pressed="false" aria-label="${t('Verlo puesto', 'See it on me')}" title="${t('Verlo puesto', 'See it on me')}">${IC_PUESTO}</button>` : '';
   if (lk && !E.cal.cambia) return `<div class="ag-panel"><div class="lk-fig">${figLook({ ids: lk }, true)}</div>${accionesEv(ev, fut, pu + (fut ? agAc('data-agcambia', 'girar', t('Cambiar', 'Change'), t('Cambiar el look', 'Change the look')) : '') + agAc('data-agquitalook', 'cerrar', t('Quitar', 'Remove'), t('Quitar el look', 'Remove the look')))}</div>`;
   if (!fut) return `<div class="ag-panel">${accionesEv(ev, false)}</div>`;
   let ideas, falta = false, info = '';
