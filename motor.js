@@ -143,6 +143,9 @@ const Motor = (() => {
     // Moda 17/11 (Z6): unos botines o unas botas marcados «Entretiempo» quieren decir «no son de verano», no que con menos de 8 °C no valgan (en el clóset de muestra dejaban la noche de invierno sin zapato)
     const e = I.estacion_a_rango[p.estacion], botas = ['botines', 'botas_altas', 'botas_agua', 'botas_montana'].includes(f.subtipo) && p.estacion === 'Entretiempo';
     if (e) { if (!botas) f.tmin = Math.max(f.tmin, e.tmin); f.tmax = Math.min(f.tmax, e.tmax); }
+    // 01/12 (Gabriela, cena a 9 °C: «zapatos donde los pies me cogerían frío»): un zapato con el talón o la punta al aire (destalonado, slingback, mule, peep toe) es de
+    // entretiempo templado: desde 13 °C (con la tolerancia de 3 °C, no sale por debajo de 10 °C; los looks de nota 5 de Gabriela a 12 °C se mantienen)
+    if (f.cat === 'calzado' && /destalon|slingback|sling back|sin talon|\bmules?\b|peep.?toe|punta abierta|talon abierto/.test(norm((p.nombre || '') + ' ' + (p.x || '')))) { f.tmin = Math.max(f.tmin ?? 0, 13); }
     f.estacion = p.estacion;
     for (const [k, v] of Object.entries(est)) if (v != null && !['conf', 'sub', 'pal', 'estilos', 'rol'].includes(k)) { f[k] = v; f.conf[k] = 'usuaria'; }
     if (est.rol) f.rol = est.rol;
@@ -180,7 +183,8 @@ const Motor = (() => {
     const h = extra.hora ?? new Date().getHours(), v = tiempo.viento ?? 0, sens = tiempo.sens ?? sensacion(tiempo.t, v), tmin = tiempo.min ?? tiempo.t, tmax = tiempo.max ?? tiempo.t;
     let t_ref = extra.t_ref ?? (h < 11 ? (sens + tmin + 2) / 2 : sens);
     const Sb = extra.sub ? SUBS.get(extra.sub) : null;
-    if (extra.t_ref == null && (plan === 'Noche' || plan === 'Evento' || Sb) && h >= 19) t_ref = Math.min(sens, tmin + 4);
+    // 01/12 (Gabriela): desde las 17:00 y no solo desde las 19:00 (un plan de las 18:27 se vuelve de noche)
+    if (extra.t_ref == null && (plan === 'Noche' || plan === 'Evento' || Sb) && h >= 17) t_ref = Math.min(sens, tmin + 4);
     if (extra.t_ref == null && Sb?.interior) t_ref = Math.max(t_ref, 18); // gimnasio y yoga: bajo techo (el abrigo para ir es aparte)
     const tr = R.clima.tramos.find(x => t_ref >= x.desde) || R.clima.tramos[R.clima.tramos.length - 1];
     const lluvia = !Sb?.interior && ((tiempo.lluvia ?? 0) >= R.clima.lluvia.umbral_probabilidad || tiempo.lluviaH != null);

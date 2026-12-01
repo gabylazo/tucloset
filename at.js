@@ -1137,10 +1137,10 @@ if (AT) (() => {
       const ideas = cumplen(ins, deVerdad(plan, (r.looks.length ? r.looks : r.casi).map(Motor.aPropuesta)));
       const donde = lu?.nombre ? '' : tiempo?.nombre || '', tt = tiempo ? `${tiempo.t}° ${t('a las', 'at')} ${hora}${tiempo.lluvia >= 30 ? ` · ${t('lluvia', 'rain')} ${tiempo.lluvia} %` : ''}` : '';
       const lee = [sub && subNom(sub) + (r.subCorto ? t(' (lo más arreglado de tu clóset)', ' (the dressiest you have)') : ''), ...leidas.map(x => x[2][en() ? 1 : 0]), !sub && evento && t('boda', 'wedding'), lugar && t('hombros y rodillas cubiertos', 'shoulders and knees covered')].filter(Boolean);
-      te.firma = firma; te.ideas = ideas;
+      te.firma = firma; te.ideas = ideas; te.t = tiempo?.t; // 01/12: la temperatura, para la nota de frío del plan
       te.info = [donde && tt ? `${donde}: ${tt}` : tt, te.w ? '' : (ll ? t('aún no hay previsión para ese día: se usa el tiempo de hoy', 'no forecast yet for that day: using today’s weather') : ''), lee.length ? t('Plan: ', 'Plan: ') + lee.join(', ') : '', ins ? t('Lo que pides: ', 'What you asked: ') + ins.dice.join(', ') : ''].filter(Boolean).join(' · ');
     }
-    return { ideas: te.ideas, info: te.info };
+    return { ideas: te.ideas, info: te.info, t: te.t };
   };
   // Gabriela, 03/11: «tampoco que te inventes categorías si no hay ropa para eso: por ejemplo deporte, no tengo subida ropa de deporte, ¿y me pones un conjunto?»
   const DEPORTIVO = new Set(['malla', 'jogger', 'camiseta_tecnica', 'top_deportivo', 'chaqueta_deportiva', 'forro_polar', 'botas_montana', 'falda_deportiva']);

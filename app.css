@@ -1996,3 +1996,19 @@ html.oscuro .pn-error{color:#E8776B}
 .mc-busca input,.cal-hasta input,.s-cat select,.ag-hora input{font-size:16px}
 /* 27/11 (Gabriela: «necesito que todas las redacciones de textos vayan con alineación justificada»; norma del 18/11): el texto corrido de más de una línea, justificado con guiones */
 .pn-d p,.yo-an-i,.yo-an .yo-falta-n{text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+/* 01/12 (Gabriela: «el diseño de esa función queda bastante feo: mucho texto, nada atractivo»): el plan abierto en limpio. Etiquetas cuadradas para el sitio y el tiempo, el look grande con
+   flechas, puntos para saber cuántas ideas hay, una línea de frío solo cuando el look la pide */
+.ag-limpio .ag-plan{margin:2px auto 12px;max-width:340px;gap:6px}
+.ag-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.ag-chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;max-width:100%;padding:0 12px;border:1px solid rgba(74,53,38,.24);font-size:13px;color:var(--tinta);text-decoration:none;background:none}
+.ag-chip svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.ag-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-limpio .ag-desc-t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ag-carru{display:flex;align-items:center;justify-content:center;gap:0}
+.ag-carru .lk-fig{width:min(240px,60vw);aspect-ratio:3/4;margin:0;background:none;cursor:default}
+.ag-fl{flex:none;width:44px;height:44px;border:0;background:none;color:var(--tinta);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.ag-fl svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.ag-pts{display:flex;gap:7px;justify-content:center;margin:6px 0 2px}.ag-pts i{width:6px;height:6px;background:rgba(74,53,38,.25)}.ag-pts i.on{background:var(--oro)}
+.ag-nota{display:flex;align-items:flex-start;justify-content:center;gap:8px;margin:2px auto 12px;max-width:300px;font-size:12.5px;line-height:1.4;color:var(--sec);font-weight:300;text-align:left}
+.ag-nota svg{width:17px;height:17px;flex:none;margin-top:1px;fill:none;stroke:var(--tinta);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.ag-nota b{font-weight:400;color:var(--tinta)}

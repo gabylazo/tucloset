@@ -2189,6 +2189,8 @@ const AG_IC = { mas: '<path d="M12 5v14M5 12h14"/>', sol: '<circle cx="12" cy="1
   percha: '<path d="M12 7.5a2 2 0 1 1 2-2c0 1-2 1.3-2 2.6V9M12 9l8.5 6.5c.6.5.3 1.5-.5 1.5H4c-.8 0-1.1-1-.5-1.5Z"/>' };
 // 19/11 (Gabriela, panel: «quería que todos los botones que tuvieran letras se cambiaran por iconos y sigo viendo quitar, borrar…»): los de las herramientas de foto, deshacer y cámara
 Object.assign(AG_IC, { copiar: '<rect x="8.5" y="8.5" width="11" height="11" rx="1"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/>', deshacer: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', recorte: '<path d="M7 3.5V17h13.5"/><path d="M3.5 7H17v13.5"/>', nivel: '<path d="M3.5 19h17"/><path d="m5.5 14.6 10.6-6.9 2.1 3.3-10.6 6.9z"/>', fondo: '<path d="m4 20 10.5-10.5M13 8l3 3"/><path d="M17.5 3.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>', foto: '<path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.3"/>' });
+// 01/12: el termómetro, para la nota de frío del plan
+AG_IC.termo = '<path d="M10 14.2V5.5a2 2 0 0 1 4 0v8.7a4 4 0 1 1-4 0z"/><path d="M12 9v7"/>'; AG_IC.izq = '<path d="m15 5-7 7 7 7"/>'; AG_IC.der = '<path d="m9 5 7 7-7 7"/>';
 const agIc = n => `<svg class="ag-ic" viewBox="0 0 24 24" aria-hidden="true">${AG_IC[n]}</svg>`;
 const agMi = (attr, ic, txt) => `<button class="ag-mi" ${attr}><span class="ag-mi-c">${agIc(ic)}</span><span>${txt}</span></button>`;
 // 18/11 (Gabriela: «en todas las opciones que salen borrar, al calendario, eleva tu look, verlo puesto, sustitúyelo por iconos; no podemos tratar ese tipo de botones de dos
@@ -2216,23 +2218,38 @@ function panelEvento0(d, ev, hoy) {
   const pu = lk && window.atPuesto && planDemo() === 'pro' && tieneAvatar() ? `<button class="ag-ac${window.atPuesto.probado(lk) ? ' probado' : ''}" data-agpuesto="${lk.join(',')}" aria-pressed="false" aria-label="${t('Verlo puesto', 'See it on me')}" title="${t('Verlo puesto', 'See it on me')}">${IC_PUESTO}</button>` : '';
   if (lk && !E.cal.cambia) return `<div class="ag-panel"><div class="lk-fig">${figLook({ ids: lk }, true)}</div>${accionesEv(ev, fut, pu + (fut ? agAc('data-agcambia', 'girar', t('Cambiar', 'Change'), t('Cambiar el look', 'Change the look')) : '') + agAc('data-agquitalook', 'cerrar', t('Quitar', 'Remove'), t('Quitar el look', 'Remove the look')))}</div>`;
   if (!fut) return `<div class="ag-panel">${accionesEv(ev, false)}</div>`;
-  let ideas, falta = false, info = '';
+  let ideas, falta = false, info = '', tEv = null;
   if (typeof looksEvento === 'function') {
     const r = looksEvento(d, ev); if (!r) return `<div class="ag-panel">${datosPlan(ev)}<p class="cal-vacio">${t('Mirando el tiempo de ese día en ese sitio…', 'Checking the weather there that day…')}</p>${accionesEv(ev, true)}</div>`;
-    ideas = r.ideas; info = r.info;
+    ideas = r.ideas; info = r.info; tEv = r.t;
   } else ideas = generarLooks(6, ev.oc);
   if (!ideas.length) { falta = true; ideas = masCercanos(ev.oc, generarLooks(12, 'Todos')).slice(0, 6); }
-  const g = ideas[E.cal.idea % Math.max(1, ideas.length)];
+  const gi = ((E.cal.idea % Math.max(1, ideas.length)) + Math.max(1, ideas.length)) % Math.max(1, ideas.length), g = ideas[gi];
   if (g) { const k = `${d}|${ev.id}|${E.cal.idea}`; if (E.cal.reg !== k) { E.cal.reg = k; registrar('propuesta', { dia: d, ev: ev.id, oc: ev.oc, idea: E.cal.idea, ids: g.ids, info }); } }
   const mios = E.cal.mios && E.conjuntos.length ? `<div class="cal-mios">${E.conjuntos.slice(0, 12).map(c => `<button data-agmio="${c.id}"><div class="lk-fig">${figLook(c, true)}</div></button>`).join('')}</div>` : '';
-  return `<div class="ag-panel">${datosPlan(ev, info)}${falta ? avisoFalta(ev.oc, false) : ''}${g ? `<div class="lk-fig">${figLook(g, true)}</div>${pieLook(conZapato(g.ids.map(P).filter(Boolean), g.zspec))}<button class="hz-bt" data-agpon="${g.ids.join(',')}">${t('Guardar para este evento', 'Save for this event')}</button>` : ''}
-    ${accionesEv(ev, true, (g ? agAc('data-cotra', 'girar', t('Otra idea', 'Another idea')) : '') + (E.conjuntos.length ? `<button class="ag-ac" data-agmios aria-expanded="${!!E.cal.mios}" aria-label="${t('Elegir uno de mis looks', 'Pick one of my looks')}" title="${t('Elegir uno de mis looks', 'Pick one of my looks')}">${agIc('percha')}</button>` : ''))}${mios}</div>`;
+  // 01/12 (Gabriela: «el diseño de esa función queda bastante feo: mucho texto, nada atractivo»): el plan abierto en limpio. Sitio y tiempo como etiquetas, el look grande con flechas
+  // para ver las ideas (antes, un icono «otra idea»), una nota de frío solo si este look la pide, el botón de guardar y los iconos de acciones
+  const psG = g ? conZapato(g.ids.map(P).filter(Boolean), g.zspec) : [], n = ideas.length;
+  return `<div class="ag-panel ag-limpio">${datosPlan(ev, info)}${falta ? avisoFalta(ev.oc, false) : ''}${g ? `<div class="ag-carru">${n > 1 ? `<button class="ag-fl" data-cprev aria-label="${t('Idea anterior', 'Previous idea')}">${agIc('izq')}</button>` : ''}<div class="lk-fig">${figLook(g, true)}</div>${n > 1 ? `<button class="ag-fl" data-cotra aria-label="${t('Otra idea', 'Another idea')}">${agIc('der')}</button>` : ''}</div>${n > 1 ? `<div class="ag-pts" aria-hidden="true">${ideas.slice(0, 8).map((x, k) => `<i${k === gi ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}${pieLook(psG)}${notaFrio(psG, tEv, ev.hora)}<button class="hz-bt" data-agpon="${g.ids.join(',')}">${t('Guardar para este evento', 'Save for this event')}</button>` : ''}
+    ${accionesEv(ev, true, E.conjuntos.length ? `<button class="ag-ac" data-agmios aria-expanded="${!!E.cal.mios}" aria-label="${t('Elegir uno de mis looks', 'Pick one of my looks')}" title="${t('Elegir uno de mis looks', 'Pick one of my looks')}">${agIc('percha')}</button>` : '')}${mios}</div>`;
+}
+// 01/12 (Gabriela, 9 °C: «proponer si pega con el look cosas térmicas»): una línea solo si el look la pide. Con 10 °C o menos: medias térmicas si hay falda o vestido, calcetines o medias
+// si el zapato es bajo o abierto, y una capa fina de base con 6 °C o menos. A partir de las 17:00 se cuenta el frío de la vuelta (2 °C menos)
+function notaFrio(ps, tt, hora) {
+  if (tt == null || !ps.length) return '';
+  const h = parseInt(hora) || 13, tc = tt - (h >= 17 ? 2 : 0); if (tc > 10) return '';
+  const nm = p => (p.nombre || '').toLowerCase(), piernas = ps.some(p => p.tipo === 'Vestidos' || /falda|vestido|short|minifalda/.test(nm(p))), z = ps.find(p => p.tipo === 'Calzado'), bajo = z && !/bota|botin|zapatilla|deportiv/.test(nm(z));
+  const xs = [piernas && t('medias térmicas debajo', 'thermal tights underneath'), bajo && t('calcetines finos o medias; mejor un zapato cerrado', 'thin socks or tights; a closed shoe is better'), tc <= 6 && t('una capa térmica fina de base', 'a thin thermal base layer')].filter(Boolean);
+  return xs.length ? `<p class="ag-nota">${agIc('termo')}<span><b>${h >= 17 ? t('A la vuelta, unos', 'On the way back, about') : t('Para unos', 'For about')} ${Math.round(tc)}°:</b> ${xs.join(' · ')}</span></p>` : '';
 }
 // el sitio (con su enlace), la descripción y el tiempo de ese día a esa hora
 function datosPlan(ev, info) {
-  const sitio = ev.lugar?.nombre || (ev.url ? t('el sitio', 'the place') : ''), url = ev.lugar?.url || ev.url;
-  if (!sitio && !ev.desc && !info) return '';
-  return `<div class="ag-plan">${sitio ? `<p class="ag-sitio">${url ? `<a href="${escH(url)}" target="_blank" rel="noopener">${escH(sitio)}</a>` : escH(sitio)}${ev.lugar?.sitio ? `<small>${escH(ev.lugar.sitio)}</small>` : ''}</p>` : ''}${ev.desc ? `<p class="ag-desc-t">${escH(ev.desc)}</p>` : ''}${info ? `<p class="ag-info">${escH(info)}</p>` : ''}</div>`;
+  const lu = ev.lugar, url = lu?.url || ev.url, sitio = lu?.nombre ? lu.nombre.split(',')[0].trim() : (ev.url ? t('el sitio', 'the place') : '');
+  // 01/12: el tiempo y el plan, como etiquetas; lo demás, en una línea pequeña. La dirección entera y la región ya no salen aquí (siguen en el plan al editarlo)
+  const partes = (info || '').split(' · ').filter(Boolean), iT = partes.findIndex(x => /\d+°/.test(x)), temp = iT >= 0 ? partes[iT].replace(/^\D[^:]*:\s*/, '') : '', resto = partes.filter((x, k) => k !== iT);
+  const pin = '<svg class="ag-ic" viewBox="0 0 24 24" aria-hidden="true">' + AG_IC.pin + '</svg>';
+  if (!sitio && !ev.desc && !temp && !resto.length) return '';
+  return `<div class="ag-plan"><div class="ag-chips">${sitio ? (url ? `<a class="ag-chip" href="${escH(url)}" target="_blank" rel="noopener">${pin}<span>${escH(sitio)}</span></a>` : `<span class="ag-chip">${pin}<span>${escH(sitio)}</span></span>`) : ''}${temp ? `<span class="ag-chip"><span>${escH(temp)}</span></span>` : ''}</div>${ev.desc ? `<p class="ag-desc-t">${escH(ev.desc)}</p>` : ''}${resto.length ? `<p class="ag-info">${escH(resto.join(' · '))}</p>` : ''}</div>`;
 }
 // el enlace → nombre, sitio y coordenadas (lo lee el servidor); se guarda en el evento para el tiempo de ese sitio
 async function leerEnlace(obj, d) {
@@ -2261,7 +2278,7 @@ function pintarAgenda(raiz) {
   const sem = (en ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['L', 'M', 'X', 'J', 'V', 'S', 'D']).map(x => `<span>${x}</span>`).join('');
   const evs = eventosDe(d), fijos = E.perfil?.fijos || [];
   const filas = evs.map(ev => { const k = `${d}|${ev.id}`, lk = lookDe(d, ev), ab = E.cal.ev === k;
-    return `<div class="ag-ev${ab ? ' ab' : ''}"><button class="ag-fila" data-agev="${k}" aria-expanded="${ab}">${lk ? `<span class="ag-mini"><span class="lk-fig">${figLook({ ids: lk }, true)}</span></span>` : d >= hoy ? `<span class="ag-mini vacio">${agIc('mas')}</span>` : ''}<span class="ag-txt"><b>${escH(nomEv(ev))}${ev.hora ? `<i>${ev.hora}</i>` : ''}</b><small>${escH([ev.nombre && ev.nombre.toLowerCase() !== ocNombre(ev.oc).toLowerCase() ? ocNombre(ev.oc) : '', ev.fijo ? ((f0 => f0.hasta ? rangoEv(f0) : diasTxt(f0.dias || []))(fijos.find(x => x.id === ev.id) || {})) : '', ev.lugar?.nombre || ''].filter(Boolean).join(' · '))}</small>${!lk && d >= hoy ? `<em class="ag-elegir">${t('Elegir look', 'Pick a look')}</em>` : ''}</span></button>${ab ? panelEvento(d, ev, hoy) : ''}</div>`; }).join('');
+    return `<div class="ag-ev${ab ? ' ab' : ''}"><button class="ag-fila" data-agev="${k}" aria-expanded="${ab}">${lk ? `<span class="ag-mini"><span class="lk-fig">${figLook({ ids: lk }, true)}</span></span>` : d >= hoy ? `<span class="ag-mini vacio">${agIc('mas')}</span>` : ''}<span class="ag-txt"><b>${escH(nomEv(ev))}${ev.hora ? `<i>${ev.hora}</i>` : ''}</b><small>${escH([ev.nombre && ev.nombre.toLowerCase() !== ocNombre(ev.oc).toLowerCase() ? ocNombre(ev.oc) : '', ev.fijo ? ((f0 => f0.hasta ? rangoEv(f0) : diasTxt(f0.dias || []))(fijos.find(x => x.id === ev.id) || {})) : '', (ev.lugar?.nombre || '').split(',')[0].trim()].filter(Boolean).join(' · '))}</small>${!lk && d >= hoy ? `<em class="ag-elegir">${t('Elegir look', 'Pick a look')}</em>` : ''}</span></button>${ab ? panelEvento(d, ev, hoy) : ''}</div>`; }).join('');
   const puesto = E.prendas.filter(p => (p.usos || []).includes(d));
   // 18/11 (Sheila, 2858: «un registro de los looks que te vas poniendo… uno por ocasión»): desde hoy, lo puesto se guarda por ocasión y se enseña así; los días de antes, como antes
   const pts = Object.entries(E.agenda[d]?.puestos || {}).filter(([, x]) => x.ids.some(P));
@@ -2286,7 +2303,7 @@ function pintarAgenda(raiz) {
   const recogerForm = () => { f.nombre = $('ag-nom')?.value ?? f.nombre; f.hora = $('ag-hora')?.value ?? f.hora; f.url = $('ag-url')?.value ?? f.url; f.desc = $('ag-desc')?.value ?? f.desc; f.hasta = $('ag-hasta')?.value || f.hasta || diaMas(d, 4); };
   const rp = $('ag-rep'); if (rp) rp.onchange = () => { recogerForm(); f.rep = rp.value; pintarAgenda(raiz); $('ag-rep')?.focus({ preventScroll: true }); };
   raiz.onclick = async e => {
-    const b = e.target.closest('[data-lktab],[data-agmes],[data-agdia],[data-agnuevo],[data-agdow],[data-agguarda],[data-agcancela],[data-agev],[data-agpon],[data-cotra],[data-agmios],[data-agmio],[data-agcambia],[data-agedita],[data-agquitalook],[data-agquita],[data-agbfijo],[data-agbviaje],[data-agvarios],[data-agviaje],[data-agplan],[data-agmenu],[data-agborra],[data-agpuesto]'); if (b?.dataset.agpuesto) return window.atPuesto?.ver(b, b.dataset.agpuesto.split(',')); if (!b) { if (E.cal.menu) { E.cal.menu = false; pintarAgenda(raiz); } return; }
+    const b = e.target.closest('[data-lktab],[data-agmes],[data-agdia],[data-agnuevo],[data-agdow],[data-agguarda],[data-agcancela],[data-agev],[data-agpon],[data-cotra],[data-cprev],[data-agmios],[data-agmio],[data-agcambia],[data-agedita],[data-agquitalook],[data-agquita],[data-agbfijo],[data-agbviaje],[data-agvarios],[data-agviaje],[data-agplan],[data-agmenu],[data-agborra],[data-agpuesto]'); if (b?.dataset.agpuesto) return window.atPuesto?.ver(b, b.dataset.agpuesto.split(',')); if (!b) { if (E.cal.menu) { E.cal.menu = false; pintarAgenda(raiz); } return; }
     const menuAb = E.cal.menu, borraAb = E.cal.borra; E.cal.menu = E.cal.borra = false;
     const q = b.dataset, [dia, evId] = (E.cal.ev || '|').split('|'), ag = k => (E.agenda[k] = E.agenda[k] || { planes: [] }); let planear = null;
     if (q.lktab) { E.lkTab = q.lktab; E.lkTocado = true; E.lkI = 0; return pintarLooks(); }
@@ -2327,6 +2344,7 @@ function pintarAgenda(raiz) {
     else if (q.agev) { E.cal.ev = E.cal.ev === q.agev ? null : q.agev; E.cal.idea = 0; E.cal.mios = false; E.cal.cambia = false; E.cal.form = null; }
     else if (q.agpon) { const a = ag(dia); a.looks = { ...(a.looks || {}), [evId]: q.agpon.split(',') }; a.lookT = { ...(a.lookT || {}), [evId]: Date.now() }; registrar('elegido', { dia, ev: evId, ids: q.agpon.split(','), idea: E.cal.idea }); E.cal.cambia = false; await guardar(); E.propuestas = []; toast(t('Look guardado para este evento', 'Look saved for this event')); }
     else if (q.agmio) { const c = E.conjuntos.find(x => x.id === q.agmio); if (c) { const a = ag(dia); a.looks = { ...(a.looks || {}), [evId]: [...c.ids] }; a.lookT = { ...(a.lookT || {}), [evId]: Date.now() }; E.cal.mios = false; E.cal.cambia = false; await guardar(); E.propuestas = []; toast(t('Look guardado para este evento', 'Look saved for this event')); } }
+    else if (q.cprev !== undefined) { E.cal.idea--; }
     else if (q.cotra !== undefined) { registrar('otra', { dia: E.cal.dia, ev: (E.cal.ev || '').split('|')[1], idea: E.cal.idea }); E.cal.idea++; }
     else if (q.agmios !== undefined) E.cal.mios = !E.cal.mios;
     else if (q.agcambia !== undefined) { E.cal.cambia = true; E.cal.idea = 0; }
