@@ -5,7 +5,7 @@
    está el conjunto completo… queda muy ajustado, tiene que quedar más holgado»: todo look en baldosa lleva 24 px de aire arriba y abajo.
    Solo actúa con ?propuesta=atelier (o ?ver=atelier una vez): sin ella, la app no cambia. */
 if (AT) (() => {
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.341'; document.head.append(l);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.351'; document.head.append(l);
   document.documentElement.classList.add('at');
   // 20/11 (Gabriela, panel: «sigue saliendo el cuadro que encierra el botón del avatar»): en el iPhone, tocar un botón no lo enfoca y, cuando la pantalla se vuelve a
   // pintar y la app le devuelve el foco (En pareja, E.parFoco), Safari le pone el marco del teclado. Con el dedo o el ratón, sin marco (at.css); con el teclado, vuelve
@@ -908,11 +908,17 @@ if (AT) (() => {
     const mios = r.out.filter(x => x.p), faltan = r.out.filter(x => !x.p), [ancho] = caja(), W = Math.min(280, ancho - 96), H = Math.round(W * 1.15);
     const vacio = r.completo ? t('Este look ya va completo.', 'This look is already complete.') : !r.out.length ? t('Este look no necesita nada más.', 'This look needs nothing more.') : '';
     cap.innerHTML = `<button class="x" aria-label="${t('Cerrar', 'Close')}"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><h1 id="at-el-t" tabindex="-1">${t('Eleva tu look', 'Elevate your look')}</h1>
-      <div class="at-el-fig">${figura([...ids.map(P).filter(Boolean), ...mios.map(x => x.p)], W, H)}</div>${vacio ? `<p class="at-vj-sub">${vacio}</p>` : `${mios.length ? `<h2 class="at-vj-h2">${t('Con lo que tienes', 'With what you have')}</h2><ul class="at-el-lista">${mios.map(x => `<li class="at-el-con">${urlCat(x.p) ? `<img src="${urlCat(x.p)}" alt="">` : ''}<span>${esc(x.p.nombre)}</span></li>`).join('')}</ul>` : ''}
+      <div class="at-el-fig">${figura([...ids.map(P).filter(Boolean), ...mios.map(x => x.p)], W, H)}</div>${vacio ? `<p class="at-vj-sub">${vacio}</p>` : `${mios.length ? `<h2 class="at-vj-h2">${t('Con lo que tienes', 'With what you have')}</h2><ul class="at-el-lista">${mios.map(x => `<li class="at-el-con"><label><input type="checkbox" data-elchk="${x.p.id}" checked>${urlCat(x.p) ? `<img src="${urlCat(x.p)}" alt="">` : ''}<span>${esc(x.p.nombre)}</span></label></li>`).join('')}</ul>${mios.length > 1 ? `<p class="at-el-pista">${t('Quita la marca de los que no quieras.', 'Untick the ones you don’t want.')}</p>` : ''}` : ''}
       ${faltan.length ? `<h2 class="at-vj-h2">${t('Te iría bien', 'It would suit it')}</h2><ul class="at-el-lista">${faltan.map(x => x.img ? `<li class="at-el-con"><img src="${x.img}" alt="" width="56" height="56" loading="lazy"><span>${esc(mayus(x.nombre))}</span></li>` : `<li>${esc(mayus(x.nombre))}</li>`).join('')}</ul>` : ''}
-      ${mios.length && aplicar ? `<div class="at-ropa-ops"><button class="at-btn" data-elsi>${t('Añadir al look', 'Add to the look')}</button></div>` : ''}`}`;
+      ${mios.length && aplicar ? `<div class="at-ropa-ops"><button class="at-btn" data-elsi>${t('Añadir al look', 'Add to the look')}${mios.length > 1 ? ` (${mios.length})` : ''}</button></div>` : ''}`}`;
     cap.scrollTop = 0; $('at-el-t').focus({ preventScroll: true });
-    cap.onclick = async e => { const b = e.target.closest('.x,[data-elsi]'); if (!b) return; cap.remove(); if (b.dataset.elsi != null) { registrar('elevar', { oc, n: mios.length }); await aplicar(mios.map(x => x.p.id)); } };
+    // 01/12 (Gabriela): cada accesorio se elige con su casilla; el look de arriba se dibuja con los marcados y «Añadir al look» pone solo esos
+    const marcados = () => [...cap.querySelectorAll('[data-elchk]')].filter(c => c.checked).map(c => c.dataset.elchk);
+    const repinta = () => { const sel = marcados(), b = cap.querySelector('[data-elsi]'), fg = cap.querySelector('.at-el-fig');
+      if (fg) fg.innerHTML = figura([...ids.map(P).filter(Boolean), ...mios.filter(x => sel.includes(x.p.id)).map(x => x.p)], W, H);
+      if (b) { b.disabled = !sel.length; b.textContent = t('Añadir al look', 'Add to the look') + (mios.length > 1 && sel.length ? ` (${sel.length})` : ''); } };
+    cap.onchange = e => { if (e.target.matches('[data-elchk]')) repinta(); };
+    cap.onclick = async e => { const b = e.target.closest('.x,[data-elsi]'); if (!b) return; const sel = b.dataset.elsi != null ? marcados() : []; if (b.dataset.elsi != null && !sel.length) return; cap.remove(); if (b.dataset.elsi != null) { registrar('elevar', { oc, n: sel.length, de: mios.length }); await aplicar(sel); } };
     cap.onkeydown = e => { if (e.key === 'Escape') cap.remove(); };
   }
   window.atPrueba && Object.assign(window.atPrueba, { elevar: (ids, oc) => elevar(ids, oc), abrirElevar: (ids, oc) => abrirElevar(ids, oc, async () => { }) });
