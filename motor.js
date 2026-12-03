@@ -231,13 +231,18 @@ const Motor = (() => {
     for (const x of c.r) { const s = x.si ? 1 : -1; (x.e || []).forEach((e, i) => { est[e] = (est[e] || 0) + s * (i ? .5 : 1); }); if (x.f) f[x.f] = (f[x.f] || 0) + s; }
     return { est, f };
   }
+  // 02/12: lo que se ha probado con «Verlo puesto» (perfil.probados de app.js: k = ids unidos con «+», con «.a»/«.c» si va abierta o cerrada, «~manera» y «|avatar»)
+  const PROB = new WeakMap();
+  const probadosDe = xs => { if (!Array.isArray(xs) || !xs.length) return null; if (PROB.has(xs)) return PROB.get(xs);
+    const v = xs.filter(x => typeof x?.k === 'string').map(x => ({ ids: x.k.split('|')[0].split('~')[0].split('+').map(s => s.replace(/\.\w$/, '')).filter(Boolean), d: String(x.t || x.u || '').slice(0, 10) || null }));
+    PROB.set(xs, v); return v; };
   function perfilMotor(pf = {}, opc = {}) {
     pf = pf || {}; // 12/11: sin perfil todavía (null), como antes de terminar el alta
     const usoSolo = new Set(pf.usoSolo || []); // el chaleco que los looks a mano llevan sin nada encima lo lleva solo
     for (const l of pf.estilista?.looks || []) if (l.arriba && !l.capa) usoSolo.add(l.arriba);
     const dc = pf.diag?.color, ec = dc?.si ? dc : opc.colorEstacion, cint = pf.cintura === '1' || pf.cintura === 'si' ? 'si' : pf.cintura === '0' || pf.cintura === 'no' ? 'no' : undefined;
     const reglas = opc.pro ? (pf.diag?.cuerpo?.puntos || S[pf.tipoCuerpo] || null) : null;
-    return { estilos: pf.estilos || [], publico: pf.publico || (pf.ropa === 'hombre' ? 'masculino' : 'todo') /* 03/11: «¿Qué ropa llevas?» */, cintura: cint, tacon: pf.tacon, tacon_num: TACON[pf.tacon], evitarColores: pf.evitarColores || [], usoSolo, gustos: pf.gustos || {}, uso: pf.usoRopa || null, silueta: pf.tipoCuerpo || pf.diag?.cuerpo?.k || null, inspo: inspoDe([...(pf.inspo || []), ...(pf.propios || [])]) /* 12/11: también los looks que ella sube con foto */, calib: calibDe(pf.calib), diag: { estacion: ec ? { si: ec.si, no: ec.no } : undefined, puntos: reglas } };
+    return { estilos: pf.estilos || [], publico: pf.publico || (pf.ropa === 'hombre' ? 'masculino' : 'todo') /* 03/11: «¿Qué ropa llevas?» */, cintura: cint, tacon: pf.tacon, tacon_num: TACON[pf.tacon], evitarColores: pf.evitarColores || [], usoSolo, gustos: pf.gustos || {}, uso: pf.usoRopa || null, silueta: pf.tipoCuerpo || pf.diag?.cuerpo?.k || null, inspo: inspoDe([...(pf.inspo || []), ...(pf.propios || [])]) /* 12/11: también los looks que ella sube con foto */, calib: calibDe(pf.calib), probados: probadosDe(pf.probados) /* 02/12: «Verlo puesto» */, diag: { estacion: ec ? { si: ec.si, no: ec.no } : undefined, puntos: reglas } };
   }
 
   /* ---------- 3. condiciones: las de las fórmulas sobre una prenda y las de las reglas sobre el look ---------- */
@@ -410,6 +415,7 @@ const Motor = (() => {
   const NO_CINTURON = new Set(['jogger', 'malla', 'falda_deportiva', 'shorts']);
   let MAXPAR = 12; // 08/11: parejas que se convierten en looks por fórmula; «¿Me lo compro?» mira más (o.parejas) para saber con cuántas prendas combina
   let VIS = null; // 14/11: lo enseñado los 3 días anteriores (looks()), para que el bolso también descanse
+  let HOY3 = []; // 03/12: los 3 días anteriores a hoy (looks()), para saber en elegir() qué look se puso hace poco
   let COMPL = false; // con o.complementos: las ideas de la ficha de un bolso o un cinturón y, desde el 11/11 (Gabriela lo pidió), Hoy, Ideas, el calendario y la semana
   /* 11/11 (Gabriela: «no quiero que lo que te dije que no pone se agregue ahora a la fuerza, sino que tengan sentido los outfits… teniendo en cuenta todos
      los elementos que tienes a tu alcance»). Un complemento entra solo si le aporta algo al look; si ninguno casa, el look va sin él. Se mira todo: la ocasión,
@@ -599,8 +605,17 @@ const Motor = (() => {
         if (!par.v) parejas.push({ arriba: a, abajo: b, n: par.n + AF.par * (afin(a) + afin(b)) });
       }
     }
-    parejas.sort((x, y) => y.n - x.n);
-    for (const par0 of parejas.slice(0, hv ? MAXPAR * 2 : MAXPAR)) { // Moda 17/11 (Z5): con vestidos, la nota de la pareja es solo la afinidad y casi siempre vale 0; con 12 se quedaban fuera siempre los mismos (los últimos subidos)
+    // 02/12 (variedad): de cada fórmula solo se prueban las 12 parejas que más puntúan solas, así que la ropa que nunca está entre ellas no salía nunca (en algunos
+    // clóset, un tercio de lo que vale para ese día). Ahora esas 12 se eligen con el cansancio de lo enseñado los 14 días anteriores (el mismo de descanso(), sin
+    // el del look) y, detrás, entran además a la prueba las parejas que ella se ha hecho (propiosDe) y hasta 4 con una prenda que no ha salido en esos 14 días.
+    // Solo es lo que se prueba: cada look sigue pasando por los vetos y la nota, y elegir() decide como antes
+    const V = pf.vis, P2 = pf.pr, kPar = x => x.vestido ? 'V:' + x.vestido.id : x.arriba.id + '|' + x.abajo.id;
+    const cansa = x => V ? (x.vestido ? cansaPrenda(V, x.vestido.id) : cansaPrenda(V, x.arriba.id) + cansaPrenda(V, x.abajo.id)) + cansaPar(V, kPar(x)) : 0;
+    parejas.sort((x, y) => (y.n - cansa(y)) - (x.n - cansa(x)));
+    const tope = hv ? MAXPAR * 2 : MAXPAR, aProbar = parejas.slice(0, tope);
+    if (parejas.length > tope && (V || P2)) { const resto = parejas.slice(tope), suya = x => !!P2?.principales.has(kPar(x)), quieta = x => !!V && (x.vestido ? !V.prendas.has(x.vestido.id) : !V.prendas.has(x.arriba.id) || !V.prendas.has(x.abajo.id));
+      aProbar.push(...resto.filter(suya), ...resto.filter(x => !suya(x) && quieta(x)).slice(0, VAR.extra)); }
+    for (const par0 of aProbar) { // Moda 17/11 (Z5): con vestidos, la nota de la pareja es solo la afinidad y casi siempre vale 0; con 12 se quedaban fuera siempre los mismos (los últimos subidos)
       const par = { ...par0, formula }; delete par.n; par.como = comoDe(formula, par);
       let looks = [par], faltaHueco = null;
       for (const r of ['capa', 'base_interior', 'bano']) {
@@ -632,7 +647,7 @@ const Motor = (() => {
         const aguanta = cs.filter(c => pf.tacon_num == null || c._f.tacon_num - (c._f.subtipo === 'alpargatas' ? 1 : 0) <= pf.tacon_num); if (aguanta.length && !bajoTecho) cs = aguanta; // Moda 17/11 (Z4): la cuña de esparto reparte el peso y se anda como un tacón un punto más bajo
         const sube = c => bajoTecho && pf.tacon_num != null && c._f.tacon_num > pf.tacon_num ? .04 * (c._f.tacon_num - pf.tacon_num) : 0;
         cs = cs.map(c => [puntosCalzado(c, l, ctx, pf, hz) + AF.zapato * afin(c) - sube(c), c]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
-        const sirven = []; for (const c of cs) { if (sirven.length >= 3) break; const lz = { ...l, calzado: c }; if (!vetar(entorno(lz, camposLook(lz, ctx, pf, hoy), ctx, pf)).duros.some(v => VETA_ZAPATO.has(v.id))) sirven.push(c); } // los tres mejores que el par admite
+        const sirven = []; for (const c of cs) { if (sirven.length >= 3) break; const lz = { ...l, calzado: c }; if (!vetar(entorno(lz, camposLook(lz, ctx, pf, hoy), ctx, pf)).duros.some(v => VETA_ZAPATO.has(v.id) && !vetoSuyo(v.id, lz, pf.prV))) sirven.push(c); } // los tres mejores que el par admite (03/12: salvo un veto de estilo que ella se salta con estas prendas)
         // Moda 17/11 (propuesta Z1): con un plan con matiz, si ningún zapato suyo vale para ESTE look (p. ej. sus únicos tacones cerrados son marrones y el vestido es negro de gala), el de muestra que pide el plan, con «Lo ideal para este plan»
         if (!sirven.length && ctx.sub) for (const c of ZV_SUB) { if (pf.publico === 'masculino' && SOLO_MUJER.test(c._f.subtipo)) continue; /* 18/11: a un hombre, nunca «tacones de muestra» */ const lz = { ...l, calzado: c }; if (!(ctx.sub_calzado_no || []).includes(c._f.subtipo) && !vetar(entorno(lz, camposLook(lz, ctx, pf, hoy), ctx, pf)).duros.some(v => VETA_ZAPATO.has(v.id))) { sirven.push(c); break; } }
         cs = sirven.length ? sirven : cs.slice(0, 1);
@@ -678,8 +693,13 @@ const Motor = (() => {
      nunca saca algo que la estilista prohíbe. Números de Moda (AP_MODA, equipo/moda/estudio/salidas/ciencia-looks-2026-11-13.md). */
   // Pesos de Moda (13/11), ya en puntos de nota: favorito 0,25 del grupo «perfil» (×0,12 = 0,03) por pareja y como mucho 2 parejas; «Me lo pongo» y la prenda
   // que entra al cambiar, 0,10 (0,012); la que sale, −0,012 como mucho; confianza n/(n+10); rasgos solo con 10 señales o más y a la mitad del peso de una pareja;
-  // olvido: la mitad cada 90 días; tope ±0,072. Un gusto a favor vale 0 si el look es flojo (nota < 0,12) o tiene un veto blando de −0,30 o peor.
-  const AP = { fav: .03, favPares: 2, puesto: .012, cambioSi: .012, cambioNo: .012, k: 10, rasgosDesde: 10, tope: .072, olvido: 90 };
+  // con el tiempo, nada baja del 60 % (pesoTiempo); tope ±0,072. Un gusto a favor vale 0 si el look es flojo (nota < 0,12) o tiene un veto blando de −0,30 o peor.
+  const AP = { fav: .03, favPares: 2, puesto: .012, cambioSi: .012, cambioNo: .012, k: 10, rasgosDesde: 10, tope: .072 };
+  // 03/12 (Gabriela: «no quiero que se olvide… que cada vez aprenda más del usuario, que evolucione constantemente, no que involucione»): lo aprendido de ella
+  // (cambios de prenda, looks que se hace, guarda y se prueba) ya no se apaga con el tiempo. Lo reciente cuenta algo más (hasta 1/0,6 ≈ 1,7 veces lo antiguo),
+  // pero nada baja del 60 % de su peso; antes, la mitad cada 90 días. Lo que se olvida a los 14 días es solo lo que la app le ha enseñado (descanso, visDe).
+  const MEMORIA = { piso: .6, mitad: 90 };
+  const pesoTiempo = (d, hoy) => d && hoy ? MEMORIA.piso + (1 - MEMORIA.piso) * Math.pow(.5, Math.max(0, diasDesde(d, hoy)) / MEMORIA.mitad) : 1;
   const RASGOS = f => ['color:' + f.color, 'sub:' + f.subtipo, 'est:' + f.estampado];
   let apCache = { g: null, n: -1, v: null };
   function aprendido(g, ents, hoy) {
@@ -690,7 +710,7 @@ const Motor = (() => {
     for (const k of g.fav || []) { const ids = k.split(',').filter(id => f.has(id)); for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) fav[kp(ids[i], ids[j])] = 1; ids.forEach(id => sumaRas(id, 1)); datos += 2; }
     for (const [k, n0] of Object.entries(g.si || {})) { const [a, b] = k.split('|'); if (!f.has(a) || !f.has(b)) continue; par[k] = (par[k] || 0) + AP.puesto; sumaRas(a, .5); sumaRas(b, .5); datos += .5 * Math.min(2, n0); }
     const vistos = {};
-    for (const c of g.cam || []) { if (!f.has(c.pone)) continue; const w = c.d && hoy ? Math.pow(.5, Math.max(0, diasDesde(c.d, hoy)) / AP.olvido) : 1, rep = vistos[c.quita + '>' + c.pone] = (vistos[c.quita + '>' + c.pone] || 0) + 1;
+    for (const c of g.cam || []) { if (!f.has(c.pone)) continue; const w = pesoTiempo(c.d, hoy), rep = vistos[c.quita + '>' + c.pone] = (vistos[c.quita + '>' + c.pone] || 0) + 1;
       for (const r of c.resto || []) { const k = kp(c.pone, r); par[k] = Math.min((par[k] || 0) + AP.cambioSi * w * (rep > 1 ? .5 : 1), AP.cambioSi * 1.5 + AP.puesto * 2); if (c.quita) { const kq = kp(c.quita, r); par[kq] = Math.max((par[kq] || 0) - AP.cambioNo * w / 2, -AP.cambioNo); } }
       sumaRas(c.pone, w); if (c.quita) sumaRas(c.quita, -.5 * w); datos += w; }
     const m = Math.max(1, ...Object.values(ras).map(Math.abs)); for (const r in ras) ras[r] /= m;
@@ -701,7 +721,7 @@ const Motor = (() => {
     for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) { const k = [ps[i].id, ps[j].id].sort().join('|'); s += ap.conf * (ap.par[k] || 0); if (ap.fav[k] && nf < AP.favPares) { s += ap.conf * AP.fav; nf++; } }
     if (ap.datos >= AP.rasgosDesde) s += ap.conf * (AP.puesto / 2) * ps.reduce((a, p) => a + RASGOS(p._f).reduce((b, k) => b + (ap.ras[k] || 0), 0) / 3, 0) / (ps.length || 1) * 3;
     if (s > 0 && (nota0 < R.puntos.umbrales.pasable || veto.blandos.some(v => (v.p || 0) <= -.3))) s = 0;
-    return Math.max(-AP.tope, Math.min(AP.tope, s));
+    return Math.max(-AP.tope, s); // 03/12: a favor sin tope aquí; lo satura con suavidad gustoTotal (con el tope de 0,072 la mitad de los looks de las socias daban igual)
   }
   /* 21/11 (Gabriela, panel: «no sólo que las piezas combinan entre sí sino que esa persona se lo pondría… en la maleta para Cuba casi nada me lo hubiese puesto:
      vestidos muy ajustados al cuerpo con zapatillas… me gustan más los vestidos largos con tacones, con sandalias si el clima lo permite, si no, clásico, un pantalón
@@ -713,11 +733,11 @@ const Motor = (() => {
      Como el gusto de arriba, solo ordena looks que ya pasan los vetos: lo que vale a favor es 0 si el look es flojo. Números de Moda: equipo/moda/estilo-persona-2111/. */
   // Números de Moda (21/11, equipo/moda/estilo-persona-2111/propuesta.json; criterio de Moda, sin estudio que dé pesos): estiloPersona = 0,07·P (pareja de clases
   // pieza principal × calzado) + 0,03·T (tipo suelto) + 0,03·F (formalidad por ocasión, solo resta) + el estilo de las piezas (ESTILO_RASGOS, 0,05). Cada clave,
-  // media bayesiana (C·prior + Σ w·x·d) / (C + Σ w·d), con d la mitad cada 90 días; C 2 en parejas, 4 en tipos y formalidad. Señales (w): look guardado hecho por ella 3,
+  // media bayesiana (C·prior + Σ w·x·d) / (C + Σ w·d), con d = pesoTiempo (nunca menos del 60 %); C 2 en parejas, 4 en tipos y formalidad. Señales (w): look guardado hecho por ella 3,
   // favorito 2, «Me lo pongo» 1, cambio: la que entra 2 y la que sale 1 (repartido 60 % a la pareja, 25 % al tipo), pareja «no» 2 (1 si solo una vez), idea descartada 1;
   // y del clóset, el tipo de calzado que más tiene (≥ 25 % y ≥ 3 pares) +0,5. El prior de cada pareja sale de los estilos que eligió (media; si es negativa, como
   // mucho 0,6 del «no» más claro). El gusto total (lo de arriba más esto) va de −0,16 a +0,10: lo que no se pondría llega más lejos que el bono.
-  const TP = { olvido: 90, C: { P: 2, T: 4, F: 4 }, peso: { P: .07, T: .03, F: .03, E: .05 }, tope: [-.16, .10],
+  const TP = { C:{ P: 2, T: 4, F: 4 }, peso: { P: .07, T: .03, F: .03, E: .05 }, tope: [-.16, .10],
     w: { guardado: 3, fav: 2, puesto: 1, entra: 2, sale: 1, no: 2, descarte: 1, closet: 1 }, reparto: { P: .6, T: .25 } };
   const CLASE = { vestido_largo: 'VL', vestido_noche: 'VL', vestido_midi: 'VM', vestido_camisero: 'VM', vestido_punto: 'VM', vestido_corto: 'VC',
     pantalon_vestir: 'PV', pantalon_fluido: 'PV', pantalon_lino: 'PV', pantalon_generico: 'PV', chino: 'PV', vaquero: 'VQ', jogger: 'PC', pantalon_cargo: 'PC', malla: 'PC', falda_deportiva: 'PC',
@@ -744,17 +764,18 @@ const Motor = (() => {
   function priorPar(k, estilos) {
     if (!estilos.length) return 0; const vs = estilos.map(e => PRIOR_PROPIO[e]?.[k] ?? PRIOR[FAMILIA[e]]?.[k] ?? 0), media = vs.reduce((a, b) => a + b, 0) / vs.length;
     return media < 0 ? Math.min(media, .6 * Math.min(...vs)) : media; }
-  let tpCache = { g: null, n: -1, hoy: '', e: '', v: null };
-  function tiposAprendidos(g, ents, hoy, estilos) {
+  let tpCache = { g: null, n: -1, hoy: '', e: '', p: null, v: null };
+  function tiposAprendidos(g, ents, hoy, estilos, probados) {
     estilos = estilos || []; g = g || {}; const ek = estilos.join();
-    if (tpCache.g === g && tpCache.n === ents.length && tpCache.hoy === hoy && tpCache.e === ek) return tpCache.v;
+    if (tpCache.g === g && tpCache.n === ents.length && tpCache.hoy === hoy && tpCache.e === ek && tpCache.p === probados) return tpCache.v;
     const X = new Map(ents.map(x => [x.id, x])), sw = {}, swx = {}, W = TP.w, suyos = [], form = {};
     const add = (k, w, x) => { if (!k || !w) return; sw[k] = (sw[k] || 0) + w; swx[k] = (swx[k] || 0) + w * x; };
-    const dec = d => d && hoy ? Math.pow(.5, Math.max(0, diasDesde(d, hoy)) / TP.olvido) : 1;
+    const dec = d => pesoTiempo(d, hoy); // 03/12: sin olvido (antes, la mitad cada 90 días)
     const look = (ids, w, x, oc) => { const xs = ids.map(i => X.get(i)).filter(Boolean); if (xs.length < 2 || !w) return; const c = clavesTipo(xs); add(c.P, w, x); add(c.Tm, w, x); add(c.Tz, w, x);
       if (x > 0) { suyos.push(xs); const fl = formLook(xs); if (oc && fl != null) { const q = form[oc] = form[oc] || { w: 0, s: 0 }; q.w += w; q.s += w * fl; } } };
     for (const c of g.guar || []) { const ids = String(c.k || '').split(','); look(ids, (c.a ? 0 : W.guardado * dec(c.d)) + W.puesto * Math.min(3, c.u || 0), 1, c.o); }
     for (const k of g.fav || []) look(k.split(','), W.fav, 1);
+    for (const x of probados || []) look(x.ids || [], W.puesto * dec(x.d), 1); // 02/12: lo que se prueba con «Verlo puesto», como un «Me lo pongo»
     for (const k of g.fuera || []) { const xs = k.split(',').map(i => X.get(i)).filter(Boolean); if (xs.length < 2) continue; const c = clavesTipo(xs); add(c.P, W.descarte, -1); add(c.Tm, W.descarte / 2, -1); add(c.Tz, W.descarte / 2, -1); }
     for (const [k, n] of Object.entries(g.si || {})) { const xs = k.split('|').map(i => X.get(i)); if (xs.some(x => !x)) continue; add(clavesTipo(xs).P, W.puesto * Math.min(2, n), 1); }
     for (const [k, n] of Object.entries(g.no || {})) { const xs = k.split('|').map(i => X.get(i)); if (xs.some(x => !x)) continue; add(clavesTipo(xs).P, n >= 2 ? W.no : W.no / 2, -1); }
@@ -773,7 +794,7 @@ const Motor = (() => {
     if (ee.length) { const A = ee.map(e => suyos.length ? suyos.reduce((s, xs) => s + xs.reduce((a, x) => a + afEst(x, e), 0) / xs.length, 0) / suyos.length : 0), mx = Math.max(...A), ex = A.map(a => Math.exp(3 * (a - mx))), se = ex.reduce((a, b) => a + b, 0);
       pi = Object.fromEntries(ee.map((e, i) => [e, ex[i] / se])); const r = ents.filter(x => ['arriba', 'abajo', 'vestido', 'calzado', 'capa'].includes(x._f.cat));
       base = r.length ? r.reduce((s, x) => s + ee.reduce((a, e) => a + pi[e] * afEst(x, e), 0), 0) / r.length : 0; }
-    const v = { sw, swx, form, formBase, estilos, pi, base }; tpCache = { g, n: ents.length, hoy, e: ek, v }; return v;
+    const v = { sw, swx, form, formBase, estilos, pi, base }; tpCache = { g, n: ents.length, hoy, e: ek, p: probados, v }; return v;
   }
   // 21/11: el arreglo que pide el plan, el del matiz si lo hay y, si no, el de la ocasión (Oficina desde 2,75, como O40; Noche desde 3; Evento desde 3,5; Diario y lo demás,
   // sin suelo, para que lo deportivo de quien lo lleva no cuente como flojo). Lo que cada persona suele llevar cuenta dentro de ese margen: con la ropa de diario que guarda,
@@ -796,7 +817,11 @@ const Motor = (() => {
     // un look por debajo del arreglo que pide el plan ni sube por lo que le gusta ni pasa por delante de uno del plan que le gusta menos: la mitad del tope en contra
     if (flojo && per) return Math.max(TP.tope[0], Math.min(s, 0) + TP.tope[0] / 2);
     if (s > 0) s *= nota0 < U.pasable || veto.blandos.some(v => (v.p || 0) <= -.3) ? 0 : nota0 < U.bueno ? .5 : 1;
-    s = Math.max(TP.tope[0], Math.min(TP.tope[1], s)); if (s < 0 && nota0 >= U.pasable) s = Math.max(s, U.pasable - nota0);
+    // 03/12 (segunda vuelta: «quita la saturación del gusto aprendido… que distinga, con un escalado»): a favor ya no es un tope plano de +0,10 (lo alcanzaban más de la
+    // mitad de los candidatos de las dos socias, y entonces daba igual lo que le gustara) sino una curva que nunca llega a +0,10, s/√(1+(s/0,10)²): con poco gusto es
+    // como antes (cada señal pesa lo mismo que decía Moda) y, con mucho, sigue distinguiendo. Con lo que miden sus clóset (mediana 0,13–0,16, p90 0,19–0,24 sin tope),
+    // la mediana queda en unas 0,08, el 10 % de arriba en 0,09 y lo máximo en 0,097: lo que más le gusta sigue delante. En contra, como antes (hasta −0,16)
+    s = s > 0 ? s / Math.sqrt(1 + (s / TP.tope[1]) ** 2) : Math.max(TP.tope[0], s); if (s < 0 && nota0 >= U.pasable) s = Math.max(s, U.pasable - nota0);
     return s;
   }
   /* 13/11 (Moda, ciencia-looks, punto b: «la variedad solo desempata»): una prenda que lleva tiempo sin salir sube un poco (7–13 días +0,01, 14–27 +0,02, 28 o más,
@@ -820,14 +845,128 @@ const Motor = (() => {
      arriba, de abajo o capa que salió en esos días baja 0,008 por vez, hasta −0,04; el calzado, 0,004 por vez hasta −0,02, y el bolso descansa en complemento()
      (si salió en todos los looks, otro que también va con el look le toma el relevo). Lo de hoy no cuenta, para que la lista del día no cambie al abrirla otra vez.
      No es azar: solo cambia el orden entre looks que ya pasan los vetos, y un look bueno con descanso sigue por encima de uno flojo. */
-  const DESC = [0, .10, .07, .04];
+  /* 02/12 (Gabriela: «recomienda pasado un tiempo lo mismo, varía muy poco, y se ha detectado en varios perfiles»; medido con herramientas/pruebas/medir-variedad-28d.mjs,
+     informe en equipo/producto/2026-12-02-variedad-motor.md): con la memoria de 3 días el primer look de Hoy volvía cada 4 días (de 4 a 10 looks distintos en primer
+     puesto en 28 días) y del día 5 en adelante salía otra vez casi todo lo de los días 1 a 4. Ahora la memoria es de 14 días y se va olvidando (la mitad cada 4 días):
+     el look enseñado ayer −0,12, hace 5 días −0,06, hace 10 −0,025 (un 25 % más por cada otro día que salió, hasta el 50 %; un favorito, la mitad); cada prenda de
+     arriba, de abajo o vestido cansa 0,006 por vez que salió (con el olvido), hasta −0,025 por prenda (la capa, la mitad: el abrigo se repite a diario) y −0,05 entre
+     todas; la misma pareja de arriba y abajo (o el mismo vestido) con otra capa o con otro zapato también cansa, 0,02 por vez hasta −0,04; el calzado, como antes (0,004 por vez en los 3 días de antes, hasta −0,02).
+     Entre todo, como mucho −0,15 (VAR.margen): un look que está más de 0,15 por debajo del mejor nunca le pasa por delante por variedad, así que solo se elige entre los
+     que de verdad están cerca en calidad, y los vetos, los umbrales y lo flojo siguen mandando (elegir). Lo de hoy no cuenta, para que la lista no cambie al abrirla otra vez */
+  const VAR = { dias: 14, media: 4, look: .12, repe: .25, prenda: .008, prendaMax: .05, prendas: .08, par: .04, parMax: .1, primero: 2, zapato: .004, zapatoMax: .02, margen: .18, tope: .3, enNota: .16, duro: 3, extra: 4 };
+  const olvidoVis = d => Math.pow(.5, (d - 1) / VAR.media);
+  const topsDe = l => ['arriba', 'base_interior', 'vestido'].map(k => l[k]).filter(p => p && !p.muestra).map(p => p.id); // las prendas de arriba que se ven (con la de debajo) o el vestido
+  const parDe = l => l.vestido && !l.vestido.muestra ? 'V:' + l.vestido.id : l.arriba && l.abajo && !l.arriba.muestra && !l.abajo.muestra ? l.arriba.id + '|' + l.abajo.id : null;
+  // lo enseñado (perfil.vistos) de los 14 días anteriores a hoy: looks (a qué distancia y cuántos días), prendas, parejas y complementos, con el olvido
+  function visDe(vistos, hoy, ents) {
+    const cat = new Map(ents.map(x => [x.id, x._f.cat])); let v = null;
+    for (const x of vistos || []) { const d = diasDesde(x.d, hoy); if (!(d >= 1 && d <= VAR.dias)) continue; const w = olvidoVis(d);
+      v = v || { looks: new Map(), prendas: new Map(), compl: new Map(), pares: new Map(), primeros: new Map(), primTop: new Map(), primCapa: new Map() };
+      if (x.k?.[0]) v.primeros.set(x.k[0], [...(v.primeros.get(x.k[0]) || []), d]); // 03/12: el primero de cada día (el de Hoy), para la regla del primer puesto de elegir()
+      if (x.k?.[0]) { const ids = x.k[0].split(','), t = x.p?.t || ids.filter(i => ['arriba', 'vestido'].includes(cat.get(i))), c = x.p ? x.p.c : ids.find(i => cat.get(i) === 'capa'); // 03/12 (tercera vuelta): sus piezas que se ven
+        for (const id of t) v.primTop.set(id, [...(v.primTop.get(id) || []), d]); if (c) v.primCapa.set(c, [...(v.primCapa.get(c) || []), d]); }
+      (x.k || []).forEach((k, i) => { const y = v.looks.get(k), wp = i ? 1 : VAR.primero; v.looks.set(k, { d: Math.min(y?.d ?? 99, d), n: (y?.n || 0) + wp }); // el primero del día (el que se ve en Hoy) cuenta doble
+        const ids = k.split(','), ve = ids.find(i => cat.get(i) === 'vestido'), ab = ids.find(i => cat.get(i) === 'abajo');
+        for (const id of ids) v.prendas.set(id, (v.prendas.get(id) || 0) + w);
+        for (const p of ve ? ['V:' + ve] : ab ? ids.filter(i => cat.get(i) === 'arriba').map(a => a + '|' + ab) : []) v.pares.set(p, (v.pares.get(p) || 0) + w * wp); });
+      for (const id of x.c || []) v.compl.set(id, (v.compl.get(id) || 0) + 1); } // los complementos solo se guardan 3 días: cuentan por vez, como antes (bolso y accesorios en complemento())
+    return v;
+  }
+  const cansaPrenda = (v, id) => v ? Math.min(VAR.prendaMax, VAR.prenda * (v.prendas.get(id) || 0)) : 0;
+  const cansaPar = (v, k) => v && k ? Math.min(VAR.parMax, VAR.par * (v.pares.get(k) || 0)) : 0;
   function descanso(l, pf, fav) {
     const v = pf.vis; if (!v) return 0;
-    let s = DESC[v.looks.get(claveRopa(l))] || 0, pz = 0;
-    for (const k of ['arriba', 'vestido', 'abajo', 'capa']) { const x = l[k]; if (x && !x.muestra) pz += v.prendas.get(x.id) || 0; }
-    const z = l.calzado && !l.calzado.muestra ? v.compl.get(l.calzado.id) || 0 : 0;
-    return (fav ? s / 2 : s) + Math.min(.04, pz * .008) + Math.min(.02, z * .004);
+    const y = v.looks.get(claveRopa(l)), s = y ? VAR.look * olvidoVis(y.d) * (1 + VAR.repe * Math.min(2, y.n - 1)) : 0; let pz = 0; // y.n: días que salió (el primero de Hoy, doble)
+    for (const k of ['arriba', 'vestido', 'abajo', 'capa']) { const x = l[k]; if (x && !x.muestra) pz += (k === 'capa' ? .5 : 1) * cansaPrenda(v, x.id); }
+    const z = l.calzado && !l.calzado.muestra ? Math.min(VAR.zapatoMax, VAR.zapato * (v.compl.get(l.calzado.id) || 0)) : 0;
+    return Math.min(VAR.tope, (fav ? s / 2 : s) + Math.min(VAR.prendas, pz) + cansaPar(v, parDe(l)) + z);
   }
+  /* Lo que la app apunta de lo enseñado (antes en at.js, apuntarVistos, que guardaba 4 días): hoy y los 14 días de antes. Hoy, como mucho 30 looks (los 8 primeros, que son
+     los de Hoy, siempre) y 60 complementos; de hace más de 3 días solo los 12 primeros looks y sin complementos, para que el perfil no pese (unos 6 KB más que antes) */
+  function recortarVistos(vs, hoy) {
+    return (vs || []).filter(x => x.d <= hoy && diasDesde(x.d, hoy) <= VAR.dias).slice(-(VAR.dias + 1)).map(x => { const d = diasDesde(x.d, hoy);
+      const r = d > VAR.duro ? { d: x.d, k: (x.k || []).slice(0, 12), c: [] } : { d: x.d, k: (x.k || []).length > 30 ? [...x.k.slice(0, 8), ...x.k.slice(-22)] : x.k || [], c: (x.c || []).slice(-60) };
+      if (x.p) r.p = x.p; return r; }); // 03/12: p, las prendas que se ven del primero del día (arriba y capa), para la rotación por pieza de elegir()
+  }
+  function apuntarVistos(pf, ls, hoy) {
+    if (!pf || !ls?.length) return false;
+    const v = recortarVistos(pf.vistos, hoy); let h = v.find(x => x.d === hoy), nuevo = false; if (!h) { h = { d: hoy, k: [], c: [] }; v.push(h); }
+    if (!h.k.length && !h.p) { const l = ls[0]; h.p = { t: topsDe(l), c: l.capa && !l.capa.muestra ? l.capa.id : '' }; } // el primero de hoy: sus prendas de arriba (o el vestido) y su capa
+    for (const l of ls) { const k = claveRopa(l); if (!k || h.k.includes(k)) continue; h.k.push(k); nuevo = true; for (const x of [l.calzado, l.bolso, l.accesorio, l.accesorio2, l.joya]) if (x && !x.muestra) h.c.push(x.id); } // 18/11: también los complementos, para que descansen (Moda, A4)
+    if (!nuevo) return false; pf.vistos = recortarVistos(v, hoy); return true;
+  }
+  /* 02/12 (Gabriela: «cada vez más estoy usando la app para probarme cosas mías más que ponerme los looks que me recomienda»): lo que ella se hace a mano («Crear un look»,
+     un look recreado de una foto o una propuesta a la que cambia prendas), los cambios de prenda en Hoy y lo que se prueba con «Verlo puesto» son la señal más clara de su
+     gusto, y hasta ahora pesaban como cualquier «Me lo pongo» (y «Verlo puesto», nada). Cada pareja de piezas (ropa y calzado) de lo suyo suma aparte de lo aprendido:
+     hecho a mano 3, cambio de prenda 1,5, «Verlo puesto» 1 (con pesoTiempo, nunca menos del 60 %); 0,012 por punto y pareja, como mucho 2 puntos por pareja y +0,06 por look. Con las
+     puertas de Moda: nada si el look es flojo, por debajo de «pasable» o con un veto blando de −0,30 o peor, y a la mitad entre «pasable» y «bueno». Sus parejas de
+     arriba y abajo (o su vestido) entran además siempre a la prueba en rellenar(), aunque no estén entre las 12 que más puntúan solas */
+  // 03/12, segunda vuelta (Dirección, por Gabriela: «lo que ella se pone y se hace tiene que salir… que salgan looks NUEVOS parecidos a los suyos, no solo copias»):
+  // además de las parejas exactas, cada look se compara con lo que ella se ha hecho (parecidoSuyo: misma prenda, mismo tipo y color, misma familia de prenda, por hueco:
+  // arriba, abajo o vestido, capa y calzado, y la misma estructura) y, si se parece, suma (parec, hasta +0,06) y lo aprendido de ella compensa la mitad de lo que el motor
+  // le quita en color, perfil y proporción frente a un look bien puntuado (ref 0,30; comp, hasta +0,06), porque son combinaciones que ella elige una y otra vez.
+  // Entre todo, como mucho +0,14, con las mismas puertas de Moda (nada si es flojo, por debajo de «pasable» o con un veto blando de −0,30 o peor; la mitad por debajo de «bueno»)
+  const PR = { mano: 3, cambio: 1.5, probado: 1, par: .012, parMax: 2, tope: .14, parTope: .06, cats: ['arriba', 'abajo', 'vestido', 'capa'],
+    wc: { mano: 1, cambio: .85, probado: .7 }, desde: .45, hasta: .85, parec: .06, comp: .5, compTope: .06, ref: .30, max: 90, vetoP: -.12 };
+  const HUECO_P = { arriba: .3, abajo: .3, vestido: .6, capa: .2, calzado: .2 };
+  let prCache = { g: null, p: null, n: -1, hoy: '', v: null };
+  function propiosDe(g, probados, ents, hoy) {
+    g = g || {}; if (prCache.g === g && prCache.p === probados && prCache.n === ents.length && prCache.hoy === hoy) return prCache.v;
+    const X = new Map(ents.map(x => [x.id, x])), pares = new Map(), principales = new Set(), cons = []; let n = 0;
+    const add = (ids, w, d, tipo) => { const todas = [...new Set(ids)].map(i => X.get(i)).filter(Boolean), xs = todas.filter(x => PR.cats.includes(x._f.cat)); if (xs.length < 2) return; n++;
+      const olv = pesoTiempo(d, hoy), ww = w * olv; // 03/12: sin olvido (antes, la mitad cada 90 días)
+      for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) { const k = [xs[i].id, xs[j].id].sort().join('|'); pares.set(k, (pares.get(k) || 0) + ww); }
+      const ve = xs.find(x => x._f.cat === 'vestido'), ab = xs.find(x => x._f.cat === 'abajo');
+      if (ve) principales.add('V:' + ve.id); else if (ab) for (const a of xs.filter(x => x._f.cat === 'arriba')) principales.add(a.id + '|' + ab.id);
+      // para parecidoSuyo: lo suyo por huecos (dos de arriba: las dos cuentan en el hueco de arriba)
+      const h = { arriba: todas.filter(x => x._f.cat === 'arriba'), abajo: ab || null, vestido: ve || null, capa: todas.find(x => x._f.cat === 'capa') || null, calzado: todas.find(x => x._f.cat === 'calzado') || null };
+      cons.push({ h, w: PR.wc[tipo] * olv, est: estDe(h), ids: todas }); };
+    for (const c of g.guar || []) if (c.m) add(String(c.k || '').split(','), PR.mano, c.d, 'mano');
+    for (const c of g.cam || []) if (c.pone) add([...(c.resto || []), c.pone], PR.cambio, c.d, 'cambio');
+    for (const x of probados || []) add(x.ids || [], PR.probado, x.d, 'probado');
+    cons.sort((a, b) => b.w - a.w); cons.length = Math.min(cons.length, PR.max);
+    const v = n ? { pares, principales, n, cons, memo: new Map(), memoL: new Map() } : null; prCache = { g, p: probados, n: ents.length, hoy, v }; return v;
+  }
+  const estDe = h => [h.capa && 'capa', h.arriba?.length && 'arriba', h.abajo && 'abajo', h.vestido && 'vestido'].filter(Boolean).join('+');
+  const igualPieza = (a, b) => { if (!a || !b) return 0; if (a.id === b.id) return 1; const fa = a._f, fb = b._f, col = fa.color && fa.color === fb.color;
+    return fa.subtipo === fb.subtipo ? (col ? .8 : .5) : famDe(fa.subtipo) === famDe(fb.subtipo) ? (col ? .55 : .3) : col ? .15 : 0; };
+  // de 0 a 1: lo que se parece el look a lo más parecido que ella se ha hecho (por el peso de lo suyo: a mano 1, cambio 0,85, «Verlo puesto» 0,7, con el olvido)
+  function parecidoSuyo(l, pr) {
+    if (!pr?.cons?.length) return 0;
+    const kl = ['arriba', 'base_interior', 'abajo', 'vestido', 'capa', 'calzado'].map(k => l[k] && !l[k].muestra ? l[k].id : '').join(','); // lo mismo con otro bolso no se vuelve a calcular
+    if (pr.memoL.has(kl)) return pr.memoL.get(kl); if (pr.memoL.size > 20000) pr.memoL.clear();
+    const ig = (a, b) => { if (!a || !b) return 0; const k = a.id + '>' + b.id; let x = pr.memo.get(k); if (x == null) { x = igualPieza(a, b); pr.memo.set(k, x); } return x; };
+    const hl = { arriba: ['arriba', 'base_interior'].map(k => l[k]).filter(p => p && !p.muestra), abajo: l.abajo && !l.abajo.muestra ? l.abajo : null, vestido: l.vestido && !l.vestido.muestra ? l.vestido : null,
+      capa: l.capa && !l.capa.muestra ? l.capa : null, calzado: l.calzado && !l.calzado.muestra ? l.calzado : null }, est = estDe(hl); let best = 0;
+    for (const c of pr.cons) { if (c.w <= best) break; let s = 0, w = 0; // van de más a menos peso: ya no puede salir uno más parecido
+      for (const k of ['arriba', 'abajo', 'vestido', 'capa', 'calzado']) { const ch = c.h[k]; if (!ch || (Array.isArray(ch) && !ch.length)) continue; w += HUECO_P[k];
+        s += HUECO_P[k] * (k === 'arriba' ? Math.max(0, ...ch.map(a => Math.max(0, ...hl.arriba.map(b => ig(a, b))))) : ig(ch, hl[k])); }
+      const v = w ? s / w * (c.est === est ? 1 : .85) * c.w : 0; if (v > best) best = v; }
+    pr.memoL.set(kl, best); return best;
+  }
+  function propioLook(l, pr, nota0, veto, flojo, pts) {
+    if (!pr || flojo || veto.duros.some(v => !FRIO_CAPA.has(v.id))) return 0; const U = R.puntos.umbrales; if (nota0 < U.pasable || veto.blandos.some(v => (v.p || 0) <= -.3)) return 0;
+    const ps = PIEZAS.map(k => l[k]).filter(p => p && !p.muestra && PR.cats.includes(p._f.cat)); let s = 0;
+    for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) s += PR.par * Math.min(PR.parMax, pr.pares.get([ps[i].id, ps[j].id].sort().join('|')) || 0) * (ps[i]._f.cat === 'capa' || ps[j]._f.cat === 'capa' ? .5 : 1);
+    const par = parecidoSuyo(l, pr), f = Math.max(0, Math.min(1, (par - PR.desde) / (PR.hasta - PR.desde)));
+    let comp = 0; if (f && pts) { const G = R.puntos.grupos, g3 = ['color', 'perfil', 'proporcion'].reduce((a, k) => a + (G[k] || 0) * Math.max(-1, Math.min(1, pts.suma[k] || 0)), 0); comp = Math.min(PR.compTope, PR.comp * f * Math.max(0, PR.ref - g3)); }
+    return Math.min(PR.tope, Math.min(PR.parTope, s) + PR.parec * f + comp) * (nota0 < U.bueno ? .5 : 1);
+  }
+  /* 03/12 (Dirección, por Gabriela; anotado para Moda): un veto de estilo que ella se salta en lo suyo se suaviza solo para ella y solo con
+     esas prendas o ese par de tipos: pasa a veto blando de −0,12. Con las mismas prendas basta un look suyo (es literalmente lo suyo); con otras prendas del mismo par de tipos, dos. Solo los de estilo que dependen del look entero (V17 bajo acampanado sin altura, V18 bota alta con pantalón
+     ancho, V46 dos piezas protagonistas en la oficina); los de clima, ocasión, seguridad, lo que ella pidió evitar y lo que descarta la pareja sola no se tocan nunca */
+  const SUAVIZABLES = { V17: ['abajo', 'calzado'], V18: ['abajo', 'calzado'], V46: ['arriba', 'abajo', 'capa'] };
+  function vetosSuyos(pr, ctx, pf, hoy) {
+    if (!pr?.cons?.length) return null; const kc = ctx.ocasion + '|' + (ctx.sub || ''); pr.vetos = pr.vetos || {}; if (kc in pr.vetos) return pr.vetos[kc]; const por = {};
+    for (const c of pr.cons) { const l = { arriba: c.h.arriba[0], base_interior: c.h.arriba[1], abajo: c.h.abajo, vestido: c.h.vestido, capa: c.h.capa, calzado: c.h.calzado };
+      for (const k in l) if (!l[k]) delete l[k]; if (!l.arriba && !l.vestido) continue;
+      const v = vetar(entorno(l, camposLook(l, ctx, pf, hoy), ctx, pf));
+      for (const d of v.duros) { const cats = SUAVIZABLES[d.id]; if (!cats || !cats.every(k => l[k])) continue; const q = por[d.id] = por[d.id] || { n: 0, ids: [], subs: new Map() };
+        q.n++; q.ids.push(cats.map(k => l[k].id).join('|')); const sk = cats.map(k => l[k]._f.subtipo).join('|'); q.subs.set(sk, (q.subs.get(sk) || 0) + 1); } }
+    return (pr.vetos[kc] = Object.keys(por).length ? por : null);
+  }
+  const vetoSuyo = (id, l, prV) => { const q = prV?.[id]; if (!q) return false; const cats = SUAVIZABLES[id]; if (!cats.every(k => l[k] && !l[k].muestra)) return false;
+    return q.ids.includes(cats.map(k => l[k].id).join('|')) || (q.subs.get(cats.map(k => l[k]._f.subtipo).join('|')) || 0) >= 2; };
   /* 16/11 (Gabriela: «un solo vestido para todos los diferentes tipos de eventos, teniendo yo más»): qué vestido pide cada plan, con el protocolo de invitada
      habitual en España (convención de estilismo; Moda lo contrasta con fuentes en su estudio): cóctel, corto o midi y liso; boda de día, corto o midi, con color
      o estampado de fiesta, nunca blanco y mejor no negro; boda de noche y gala, largo y liso; ceremonia o funeral, hombros cubiertos y colores sobrios;
@@ -864,34 +1003,69 @@ const Motor = (() => {
     // 19/11 (Gabriela, con la ropa de un hombre: «añade solo las corbatas cuando sea el look, no con un jersey y cosas así raras»; «a los looks diarios no se anda con corbata»):
     // la corbata, solo con camisa y americana, sin jersey, polo ni camiseta, y en un evento, una reunión importante, un restaurante elegante, el teatro o la cena elegante del viaje
     if (['accesorio', 'accesorio2'].some(k => l[k]?._f.subtipo === 'corbata') && !corbataVale(l, ctx)) veto.duros = [...veto.duros, { id: 'VC01', porque: 'la corbata, solo con camisa y americana y en un plan que la pide' }];
+    // 03/12: el veto de estilo que ella se salta a menudo con estas prendas o este par de tipos, para ella es blando (vetosSuyos)
+    if (pf.prV && veto.duros.length) { const sv = veto.duros.filter(v => vetoSuyo(v.id, l, pf.prV));
+      if (sv.length) { veto.duros = veto.duros.filter(v => !sv.includes(v)); veto.blandos = [...veto.blandos, ...sv.map(v => ({ ...v, duro: false, p: PR.vetoP, suave: true }))]; veto.p += PR.vetoP * sv.length; } }
     // un look puesto ayer no es la primera idea: el peso del grupo «variedad» solo no lo baja lo bastante
     const ayer = uso.ayer && (c.dias_desde_ultimo_uso === 1 || c.dias_desde_ultimo_uso === 0) ? (c.es_favorito ? .05 : .15) : 0;
     const nota0 = pts.total + veto.p / 2, gusto = pf.ap ? gustoLook(l, pf.ap, nota0, veto) : 0, lim = rangoForm(ctx), flojo = flojoPlan(l, c, ctx, lim), per = pf.tp ? personal(l, pf.tp, nota0, veto, ctx.ocasion, lim) : null, gt = gustoTotal(gusto, per, nota0, veto, flojo), vm = pf.uso ? 0 : variedadModa(l, c, pf, hoy, nota0); // con «Cómo usas tu ropa» elegido, manda ajusteUso
-    const desc = descanso(l, pf, c.es_favorito);
-    return { ...l, ctx, campos: c, veto, pts, gusto, personal: per, gustoT: gt, nota0, flojo, variedad: vm, descanso: desc, etiqueta: etiqueta(l, ctx), nota: pts.total + uso.p + gt + vm + veto.p / 2 - ayer - desc + etiqueta(l, ctx) + huella(hoy + claveRopa(l)) * .04 + AF.nota * (PIEZAS.reduce((s, k) => s + afin(l[k]), 0) / Math.max(1, PIEZAS.filter(k => l[k]).length)), casi: !!((l.hueco_faltante || (l.capa_faltante && ['T4', 'T5', 'T6', 'T7'].includes(ctx.tramo.id))) && veto.duros.every(v => FRIO_CAPA.has(v.id))) }; // Moda 17/11 (Z3): un «casi» solo se salta los vetos que arregla el abrigo que falta; antes se los saltaba todos (en un evento a 2 °C salía el plumífero con zapatillas de deporte)
+    // 02/12: en la nota, el descanso hasta −0,16 como antes (la leen también «Con una prenda», «Inspírate en…», En pareja…); lo que pasa de ahí (cansa) solo lo usa elegir()
+    const descT = descanso(l, pf, c.es_favorito), desc = Math.min(VAR.enNota, descT), suyo = pf.pr ? propioLook(l, pf.pr, nota0, veto, flojo, pts) : 0; // y lo que ella se hace y se prueba
+    return { ...l, ctx, campos: c, veto, pts, gusto, personal: per, gustoT: gt, nota0, flojo, variedad: vm, descanso: desc, cansa: descT - desc, suyo, etiqueta: etiqueta(l, ctx), nota: pts.total + uso.p + gt + suyo + vm + veto.p / 2 - ayer - desc + etiqueta(l, ctx) + huella(hoy + claveRopa(l)) * .04 + AF.nota * (PIEZAS.reduce((s, k) => s + afin(l[k]), 0) / Math.max(1, PIEZAS.filter(k => l[k]).length)), casi: !!((l.hueco_faltante || (l.capa_faltante && ['T4', 'T5', 'T6', 'T7'].includes(ctx.tramo.id))) && veto.duros.every(v => FRIO_CAPA.has(v.id))) }; // Moda 17/11 (Z3): un «casi» solo se salta los vetos que arregla el abrigo que falta; antes se los saltaba todos (en un evento a 2 °C salía el plumífero con zapatillas de deporte)
   }
+  // 02/12: la calidad de un look sin el descanso de lo enseñado (lo que decide si es «bueno») y, cuando hay algo enseñado los días de antes, la banda de calidad:
+  // solo los looks que no son flojos, son «buenos» por sí mismos (nota0, sin gusto ni variedad, si hay alguno así) y están a menos de VAR.margen del mejor de esos
+  // pueden adelantarse a otros por el descanso; los de fuera van siempre detrás y no entran en las dos primeras vueltas. Así la variedad solo elige entre looks que
+  // de verdad están cerca en calidad y nunca sube uno flojo o pasable por encima de uno bueno (antes el descanso tenía un tope por look y, con todo lo bueno en el
+  // tope, volvían siempre los mismos). Fuera de la banda, lo flojo al final. Sin nada enseñado, todo cuenta como dentro y el orden es el de siempre
+  const calidad = l => l.nota + (l.descanso || 0);
   function elegir(cs, n, excluir) {
-    const ok = cs.filter(l => !l.veto.duros.length && !l.casi && !excluir.has(claveLook(l))).sort((a, b) => (b.orden ?? b.nota) - (a.orden ?? a.nota)), sel = [], usoA = new Map(), usoB = new Map(), usoF = new Map(), usoZ = new Map(), usoC = new Map(), vistos = new Set(), gemelos = new Set();
+    const ok0 = cs.filter(l => !l.veto.duros.length && !l.casi && !excluir.has(claveLook(l))), conBanda = !!VIS, U0 = R.puntos.umbrales;
+    const base = ok0.filter(l => !l.flojo), hayBuenos = base.some(l => l.nota0 >= U0.bueno), cand = l => !l.flojo && (!hayBuenos || l.nota0 >= U0.bueno);
+    const qMax = ok0.filter(cand).reduce((m, l) => Math.max(m, calidad(l)), -Infinity), enBanda = l => !conBanda || (cand(l) && calidad(l) >= qMax - VAR.margen);
+    const clave = l => (l.orden ?? l.nota) - (l.cansa || 0), ok = ok0.sort((a, b) => (enBanda(b) - enBanda(a)) || (conBanda && (!!a.flojo - !!b.flojo)) || (clave(b) - clave(a))), sel = [], usoA = new Map(), usoB = new Map(), usoF = new Map(), usoZ = new Map(), usoC = new Map(), vistos = new Set(), gemelos = new Set();
     // 17/11 (Gabriela, 2618: «¿por qué en todas las ocasiones salen con la misma ropa?»): primero una vuelta con looks buenos en la que ninguna prenda de ropa sale en más de
-    // 3 de 8 looks y ningún zapato en más de la mitad (si hay otro bueno), sin lo enseñado los 3 días anteriores; después, como antes, para llenar la lista.
+    // 3 de 8 looks y ningún zapato en más de la mitad (si hay otro bueno), sin lo enseñado los 3 días anteriores (VAR.duro; lo de 4 a 14 días, solo con el descanso); después, como antes, para llenar la lista.
     // Lo repetido, si hace falta, queda al final
     const bueno = R.puntos.umbrales.bueno, usoR = new Map(), rMax = Math.max(2, Math.ceil(n * 3 / 8)), ropaDe = l => ['arriba', 'base_interior', 'abajo', 'vestido', 'capa'].map(k => l[k]).filter(p => p && !p.muestra).map(p => p.id);
-    const distintos = k => new Set(ok.filter(l => l.nota >= bueno && l[k] && !l[k].muestra).map(l => l[k].id)).size, zMax = distintos('calzado') > 1 ? Math.max(3, Math.ceil(n / 2)) : n, boMax = distintos('bolso') > 1 ? rMax : n, usoBo = new Map();
+    const distintos = k => new Set(ok.filter(l => calidad(l) >= bueno && l[k] && !l[k].muestra).map(l => l[k].id)).size, zMax = distintos('calzado') > 1 ? Math.max(3, Math.ceil(n / 2)) : n, boMax = distintos('bolso') > 1 ? rMax : n, usoBo = new Map();
     // 15/11 (Gabriela, 2367): una fórmula da como mucho 2 looks; en una boda de noche o una gala, la del vestido largo da hasta 2 de cada 3 (Moda: «la mujer, vestido largo»)
     // 16/11: en la playa casi todo sale de una sola fórmula (vestido playero sobre el bañador), así que ahí no hay tope por fórmula
     const fMax = l => l.ctx?.ocasion === 'Playa' ? n : l.vestido && (l.ctx?.sub_vestido_si || []).includes(l.vestido._f.subtipo) ? Math.max(2, Math.ceil(n * 2 / 3)) : 2;
     // tres pasadas: 1) todo distinto; 2) se puede repetir zapato, chaqueta o la de abajo, pero no la prenda de arriba ni el vestido (15/11, Gabriela, 2367: «tienes que ser
     // más variada»; la gala repetía el vestido beige teniendo seis largos); 3) si aún faltan, también la de arriba
-    for (const vuelta of [1, 2, 3, 4, 5]) for (const l of ok) { // la vuelta con topes, solo con las fases 1 y 2 (la 3, que repite la de arriba, gastaba los cupos de abajo y de fórmula)
-      const fase = vuelta > 2 ? vuelta - 2 : vuelta, conTope = vuelta <= 2, tope = fase < 3 ? 1 : 2, estricto = fase === 1;
-      if (sel.length >= n) break; if (l.nota < R.puntos.umbrales.mostrar_minimo && sel.length) break;
+    // 02/12: con la banda, las dos vueltas con topes van primero solo con los looks de la banda y después con todos (como antes), y luego las de llenar; así lo bueno que
+    // no salió los días de antes entra antes que repetir lo de ayer. Sin nada enseñado (sin banda), las vueltas 1–2 y 3–4 son iguales y queda como siempre
+    const VUELTAS = conBanda ? [[1, 1, 1], [2, 1, 1], [1, 1, 0], [2, 1, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0]] : [[1, 1, 0], [2, 1, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0]];
+    for (const [fase, ct, soloBanda] of VUELTAS) for (const l of ok) { // la vuelta con topes, solo con las fases 1 y 2 (la 3, que repite la de arriba, gastaba los cupos de abajo y de fórmula)
+      const conTope = !!ct, tope = fase < 3 ? 1 : 2, estricto = fase === 1;
+      if (sel.length >= n) break; if (l.nota < R.puntos.umbrales.mostrar_minimo && sel.length) continue; // (con la banda el orden ya no va siempre de más a menos nota: se salta en vez de cortar)
       if (l.flojo && sel.length >= Math.ceil(n / 2)) continue; // 21/11: por debajo del arreglo del plan, solo para completar media lista (rangoForm)
-      if (conTope && (l.nota < bueno || VIS?.looks.has(claveRopa(l)) || ropaDe(l).some(id => (usoR.get(id) || 0) >= rMax) || (l.calzado && (usoZ.get(l.calzado.id) || 0) >= zMax) || (l.bolso && (usoBo.get(l.bolso.id) || 0) >= boMax))) continue;
+      if (conTope && ((soloBanda && !enBanda(l)) || calidad(l) < bueno || (VIS?.looks.get(claveRopa(l))?.d ?? 99) <= VAR.duro || ropaDe(l).some(id => (usoR.get(id) || 0) >= rMax) || (l.calzado && (usoZ.get(l.calzado.id) || 0) >= zMax) || (l.bolso && (usoBo.get(l.bolso.id) || 0) >= boMax))) continue;
       const a = (l.arriba || l.vestido).id, b = l.abajo?.id, k = claveRopa(l), fA = (l.arriba || l.vestido)._f, fB = l.abajo?._f, gem = [fB?.color, fB?.corte, fA.color, fA.estampado, fA.manga].join('|');
       if (estricto && gemelos.has(gem)) continue; // una de abajo y una de arriba que se ven casi iguales: solo si no hay otra cosa
       if (vistos.has(k) || (usoA.get(a) || 0) >= tope || (b && estricto && (usoB.get(b) || 0) >= 2) || (b && (usoB.get(b) || 0) >= Math.max(3, Math.ceil(n / 2))) || (usoF.get(l.formula.id) || 0) >= fMax(l) || (estricto && l.calzado && (usoZ.get(l.calzado.id) || 0) >= Math.max(2, Math.ceil(n / 3))) || (estricto && l.capa && (usoC.get(l.capa.id) || 0) >= Math.max(2, Math.ceil(n / 3)))) continue; // ningún zapato ni ninguna chaqueta en más de un tercio, si hay otro (la capa, 14/11)
       vistos.add(k); gemelos.add(gem); sel.push(l); for (const id of ropaDe(l)) usoR.set(id, (usoR.get(id) || 0) + 1); if (l.bolso) usoBo.set(l.bolso.id, (usoBo.get(l.bolso.id) || 0) + 1); usoA.set(a, (usoA.get(a) || 0) + 1); if (b) usoB.set(b, (usoB.get(b) || 0) + 1); usoF.set(l.formula.id, (usoF.get(l.formula.id) || 0) + 1); if (l.calzado) usoZ.set(l.calzado.id, (usoZ.get(l.calzado.id) || 0) + 1); if (l.capa) usoC.set(l.capa.id, (usoC.get(l.capa.id) || 0) + 1);
     }
+    // 02/12: el primero (el que se ve en Hoy) siempre de la banda si hay alguno: si todo lo de la banda salió los 3 días de antes, antes uno de ellos que uno pasable nuevo.
+    // 03/12 (segunda vuelta: en Noche, en invierno, el mismo look 14 noches seguidas): y nunca el primero de ayer ni uno que ya fue primero 2 veces en los 6 días de antes,
+    // si hay otro válido que no sea flojo: primero de la banda; si no, uno «pasable» digno (nota0 de 0,21 o más) y, si tampoco, uno pasable. Un pasable digno antes que repetir
+    // (y tampoco uno que se puso en los 3 días de antes: Hoy lo quita, proponer() de at.js, y entonces se vería el segundo, que puede ser el de ayer)
+    const puesto3 = l => { const ps = ['arriba', 'base_interior', 'abajo', 'vestido', 'capa', 'calzado'].map(k => l[k]).filter(p => p && !p.muestra); return ps.length > 1 && HOY3.some(d => ps.every(p => (p.p?.usos || []).includes(d))); };
+    if (conBanda && sel.length) { const pr = VIS?.primeros, libre = l => { const ds = pr?.get(claveRopa(l)) || []; return !ds.includes(1) && ds.filter(d => d <= 6).length < 2 && !puesto3(l); };
+      const vale0 = l => !l.flojo && l.nota0 >= R.puntos.umbrales.pasable, digno = l => l.nota0 >= (R.puntos.umbrales.pasable + R.puntos.umbrales.bueno) / 2;
+      const noAyer = l => !(pr?.get(claveRopa(l)) || []).includes(1) && !puesto3(l); // si ya no queda ninguno libre en la semana, al menos que no sea el de ayer
+      // 03/12, tercera vuelta (Dirección: «el primer look sigue llevando casi siempre la misma prenda de arriba… cambiar solo el vaquero o las zapatillas no se percibe como un
+      // look distinto»): dentro de la banda, la prenda de arriba (o el vestido) del primero no repite el primero de ayer y sale como mucho 2 de cada 7 días, y la capa como mucho
+      // 3 de cada 7, si hay otro de la banda que lo cumpla. Si no lo hay (la noche con su ropa), manda la calidad, como antes
+      const P1 = VIS, dsP = (m, id) => m?.get(id) || [];
+      const topOk = l => topsDe(l).every(id => { const ds = dsP(P1?.primTop, id); return !ds.includes(1) && ds.filter(d => d <= 6).length < 2; });
+      const capaOk = l => !l.capa || l.capa.muestra || dsP(P1?.primCapa, l.capa.id).filter(d => d <= 6).length < 3;
+      const prefs = [l => enBanda(l) && libre(l) && topOk(l) && capaOk(l), l => enBanda(l) && libre(l) && topOk(l), l => enBanda(l) && libre(l), l => vale0(l) && digno(l) && libre(l), l => vale0(l) && libre(l), l => enBanda(l) && noAyer(l), l => vale0(l) && noAyer(l), l => vale0(l) && !(pr?.get(claveRopa(l)) || []).includes(1), enBanda];
+      const rango = l => prefs.findIndex(f => f(l)), r0 = rango(sel[0]);
+      for (let k = 0; k < prefs.length && (r0 < 0 || k < r0); k++) { const i = sel.findIndex(prefs[k]); if (i > 0) { sel.unshift(...sel.splice(i, 1)); break; }
+        const m = ok.find(l => prefs[k](l) && !sel.some(x => claveRopa(x) === claveRopa(l))); if (m) { sel.unshift(m); const t = (m.arriba || m.vestido)?.id, j = sel.map(x => (x.arriba || x.vestido)?.id).lastIndexOf(t); // (por su calidad: el descanso o lo puesto ayer no lo dejan fuera aquí)
+          if (j > 0 && sel.filter(x => (x.arriba || x.vestido)?.id === t).length > 2) sel.splice(j, 1); else if (sel.length > n) sel.pop(); break; } } } // 03/12: y la misma prenda de arriba, como mucho en 2 de la lista
     // sin dos seguidos con la misma prenda de arriba
     const out = [], resto = [...sel];
     while (resto.length) { const pre = out[out.length - 1], i = resto.findIndex(l => !pre || (l.arriba || l.vestido).id !== (pre.arriba || pre.vestido).id); out.push(...resto.splice(i < 0 ? 0 : i, 1)); }
@@ -969,12 +1143,11 @@ const Motor = (() => {
     if (sb && NOCHE_SUBE.has(sb.id) && pf.tacon_num >= 1 && pf.tacon_num < 3) { const altos = ents.filter(x => ['tacones', 'sandalias_tacon'].includes(x._f.subtipo)).map(x => x._f.tacon_num);
       for (let k = 3; k > pf.tacon_num; k--) if (altos.filter(v => v === k).length >= 2) { pf.tacon_num = k; pf.tacon = ['plano', 'bajo', 'medio', 'alto'][k]; break; } }
     // 16/11: en la playa (solo «Tu viaje»), sin los complementos de ciudad (cinturón, pañuelo, joyas, bolso)
-    COMPL = !!o.complementos && plan !== 'Playa'; MAXPAR = o.parejas || 12; pf.ap = aprendido(pf.gustos, ents, hoy); pf.tp = tiposAprendidos(pf.gustos, ents, hoy, pf.estilos); // 21/11: lo aprendido por tipo y el estilo de cada persona
-    pf.vis = null; for (const x of o.perfil?.vistos || []) { const d = diasDesde(x.d, hoy); if (!(d >= 1 && d <= 3)) continue; // los 3 días anteriores a hoy
-      const v = pf.vis = pf.vis || { looks: new Map(), prendas: new Map(), compl: new Map() };
-      for (const k of x.k || []) { if (!v.looks.has(k) || v.looks.get(k) > d) v.looks.set(k, d); for (const id of k.split(',')) v.prendas.set(id, (v.prendas.get(id) || 0) + 1); }
-      for (const id of x.c || []) v.compl.set(id, (v.compl.get(id) || 0) + 1); }
-    VIS = pf.vis;
+    COMPL = !!o.complementos && plan !== 'Playa'; MAXPAR = o.parejas || 12; pf.ap = aprendido(pf.gustos, ents, hoy); pf.tp = tiposAprendidos(pf.gustos, ents, hoy, pf.estilos, pf.probados); // 21/11: lo aprendido por tipo y el estilo de cada persona
+    pf.vis = visDe(o.perfil?.vistos, hoy, ents); // 02/12: los 14 días anteriores a hoy, con olvido (antes, los 3)
+    pf.pr = o._pr !== undefined ? o._pr : propiosDe(pf.gustos, pf.probados, ents, hoy); // 02/12: lo que ella se hace y se prueba (las llamadas de dentro, lo de fuera)
+    pf.prV = o._prV !== undefined ? o._prV : vetosSuyos(pf.pr, ctx0, pf, hoy); // 03/12: los vetos de estilo que ella se salta
+    VIS = pf.vis; HOY3 = [1, 2, 3].map(k => new Date(msDe(hoy) - k * 864e5).toISOString().slice(0, 10));
     { const fechas = [...new Set(ents.flatMap(x => x.p.usos || []).filter(u => u <= hoy))].sort().slice(-10); pf.ult10 = new Set(fechas); pf.alt = {}; // los 10 últimos días con algo puesto; cuántas piezas hay de cada clase
       for (const x of ents) if (!(x._f.tmin != null && ctx0.t_ref < x._f.tmin - 3) && !(x._f.tmax != null && ctx0.t_ref > x._f.tmax + 3) && !x._f.deportiva) pf.alt[x._f.cat] = (pf.alt[x._f.cat] || 0) + 1; }
     if (o.afin) for (const x of ents) x._af = typeof o.afin === 'function' ? o.afin(x._f, txtAfin(x.p)) : afinEstilo(x._f, txtAfin(x.p), o.afin);
@@ -996,7 +1169,11 @@ const Motor = (() => {
     if (pf.publico === 'masculino') zapatos = zapatos.filter(x => !x.muestra || !SOLO_MUJER.test(x._f.subtipo)); // 18/11 (Sheila, sobre un probador): a un hombre, ningún zapato de muestra de mujer (salían «tacones de muestra» en un cóctel)
     if (ents.length > 150) { // clóset enorme: se forman parejas con lo menos puesto últimamente
       const reciente = x => (x.p.usos || []).reduce((m, u) => u > m ? u : m, ''), poco = (tipo, n) => ropa.filter(x => x.p.tipo === tipo).sort((a, b) => reciente(a).localeCompare(reciente(b))).slice(0, n);
-      ropa = [...poco('Arriba', 40), ...poco('Abajo', 25), ...ropa.filter(x => !['Arriba', 'Abajo'].includes(x.p.tipo))];
+      // 02/12: y, además, lo de arriba y de abajo que sale en lo que ella se hace y se prueba (propiosDe), como mucho 20: con 229 prendas, lo que llevaba en sus looks
+      // (lo más puesto) se quedaba siempre fuera de la prueba y no salía nunca en Hoy
+      // (solo prendas de arriba y de abajo, no las capas guardadas como «Arriba», y que lleguen al arreglo del plan con medio punto de margen, para no llenar la oficina o la noche de looks flojos)
+      const ya = new Set([...poco('Arriba', 40), ...poco('Abajo', 25)]), suyas = new Set(pf.pr ? [...pf.pr.pares.keys()].flatMap(k => k.split('|')) : []), fMin = rangoForm(ctx0)[0] - .5;
+      ropa = [...ya, ...ropa.filter(x => ['Arriba', 'Abajo'].includes(x.p.tipo) && ['arriba', 'abajo'].includes(x._f.cat) && (x._f.form ?? 3) >= fMin && !ya.has(x) && suyas.has(x.id)).slice(0, 20), ...ropa.filter(x => !['Arriba', 'Abajo'].includes(x.p.tipo))];
     }
     let cs = [], res = [];
     for (const margen of [1, 3, 6]) {
@@ -1043,7 +1220,7 @@ const Motor = (() => {
       const en = new Set(res.flatMap(l => PIEZAS.map(k => l[k]?.id))), pas = R.puntos.umbrales.pasable; let pon = 0;
       const nuevas = ents.filter(x => !['bolso', 'accesorio', 'joyas'].includes(x._f.cat) && x.p.creada && diasDesde(x.p.creada, hoy) <= 2 && !(x.p.usos || []).length && !VIS?.prendas.has(x.id));
       if (nuevas.length <= 5) for (const x of nuevas) { if (pon >= 2) break; if (en.has(x.id)) continue;
-        const r2 = looks({ ...o, prendas: ents.filter(e => e.id === x.id || e._f.cat !== x._f.cat).map(e => e.p), n: 4, _sinNuevas: true });
+        const r2 = looks({ ...o, prendas: ents.filter(e => e.id === x.id || e._f.cat !== x._f.cat).map(e => e.p), n: 4, _sinNuevas: true, _pr: pf.pr, _prV: pf.prV });
         const m = r2.looks.find(l => l.nota >= pas && PIEZAS.some(k => l[k]?.id === x.id) && !excluir.has(claveLook(l)) && !res.some(r => claveRopa(r) === claveRopa(l)));
         if (!m) continue; res.splice(1 + pon, 0, m); if (res.length > n) res.pop(); pon++; for (const k of PIEZAS) if (m[k]) en.add(m[k].id); }
       VIS = pf.vis; COMPL = !!o.complementos && plan !== 'Playa'; // la llamada de dentro los cambia
@@ -1054,8 +1231,9 @@ const Motor = (() => {
     if (ctx0.h_americana && !res.length) return looks({ ...o, sinAmericana: true });
     // 18/11 (Sheila, 2848: a un probador, con zapatillas y sin zapatos de vestir, no le salía ningún look de noche): la noche sin matiz es la más exigente (sin vaquero
     // con zapatillas, nada que sea de deporte); si da menos de 3 looks, se completa con los de «Cena informal o copas» (N1), que es el plan de noche más corriente
-    if (plan === 'Noche' && !sb && res.length < 3 && !o._n1) { const r1 = looks({ ...o, sub: 'N1', _n1: true }), mas = r1.looks.filter(l => l.calzado && !l.calzado.muestra && !(l.abajo?._f.tejido === 'denim' && l.calzado._f.subtipo === 'zapatillas') && !res.some(r => claveRopa(r) === claveRopa(l))); // solo con zapato suyo y sin vaquero con zapatillas (V48 de Moda para la noche sin matiz)
-      if (mas.length) return { ...r1, looks: [...res, ...mas].slice(0, n), sub: null, casi: [], falta: faltas(ctx0, plan, ropa, propios, pf), ctx: ctx0 }; }
+    // 02/12: cuentan los looks que no son flojos (con el descanso de 14 días, uno flojo podía tapar esta ayuda), y los flojos van detrás de los de N1
+    if (plan === 'Noche' && !sb && res.filter(l => !l.flojo).length < 3 && !o._n1) { const r1 = looks({ ...o, sub: 'N1', _n1: true, _pr: pf.pr }), mas = r1.looks.filter(l => l.calzado && !l.calzado.muestra && !(l.abajo?._f.tejido === 'denim' && l.calzado._f.subtipo === 'zapatillas') && !res.some(r => !r.flojo && claveRopa(r) === claveRopa(l))); // solo con zapato suyo y sin vaquero con zapatillas (V48 de Moda para la noche sin matiz)
+      if (mas.length) return { ...r1, looks: [...res.filter(l => !l.flojo), ...mas, ...res.filter(l => l.flojo && !mas.some(m => claveRopa(m) === claveRopa(l)))].slice(0, n), sub: null, casi: [], falta: faltas(ctx0, plan, ropa, propios, pf), ctx: ctx0 }; }
     return { looks: res, casi, falta: faltas(ctx0, plan, ropa, propios, pf), ctx: ctx0, sub: sb ? { id: sb.id, nombre: sb.nombre, en: sb.en, oc: sb.oc } : null, subCorto, ms: Date.now() - t0, candidatos: cs.length, todos: o.depurar ? cs : undefined };
   }
   /* 17/11 (Gabriela, 2618: «¿qué función tiene entonces poner ocasiones diferentes?»): con un plan concreto, los mejores looks se ordenan también por lo que
@@ -1410,7 +1588,7 @@ const Motor = (() => {
     return { pct: posibles.length ? Math.round(100 * conEl.length / posibles.length) : null, con: conEl.map(x => x.id), posibles: posibles.length, nLooks: vistos.size,
       ocasiones: ocs.filter(x => enOc.has(x)), temps, looks: lista.map(aPropuesta), parecidas, tipos: CON_TIPO[p.tipo] || [] };
   }
-  return { iniciar, subocasiones, detectarSub, inferir, planViaje, planesDeTexto, itinerario, afinEstilo, rasgo, txtAfin, ficha: p => ficha(p, {}), ocasionesDe, usoVale, vaHoy, aptoDeporte, soloDeporte, contexto, perfilMotor, looks, juzgar, recrear, aPropuesta, faltas, faltaCon, nombreTipo, claveLook, claveRopa, utilidad, get R() { return R; }, get F() { return F; } };
+  return { iniciar, subocasiones, detectarSub, inferir, planViaje, planesDeTexto, itinerario, afinEstilo, rasgo, txtAfin, ficha: p => ficha(p, {}), ocasionesDe, usoVale, vaHoy, aptoDeporte, soloDeporte, contexto, perfilMotor, looks, juzgar, recrear, aPropuesta, faltas, faltaCon, nombreTipo, claveLook, claveRopa, utilidad, apuntarVistos, recortarVistos, get R() { return R; }, get F() { return F; } };
 })();
 if (typeof module !== 'undefined') module.exports = Motor;
 else if (typeof MOTOR_DATOS !== 'undefined') Motor.iniciar(MOTOR_DATOS.R, MOTOR_DATOS.F, MOTOR_DATOS.S);

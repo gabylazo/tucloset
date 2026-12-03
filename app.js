@@ -142,8 +142,14 @@ const P = id => E.prendas.find(p => p.id === id);
 const activas = () => verPrendas().filter(p => !['guardada', 'donar'].includes(p.estado));
 // 21/11 (Gabriela: «recomendar… no sólo que las piezas combinan entre sí sino que esa persona se lo pondría»): los looks guardados, en corto, dentro de los gustos,
 // para que el motor aprenda de ellos por tipo de prenda (motor.js, tiposAprendidos). Los «Me lo pongo» automáticos van con a:1 y cuentan solo por sus puestas
+// 02/12 (Gabriela: «cada vez más estoy usando la app para probarme cosas mías más que ponerme los looks que me recomienda»): m:1 en los looks que se ha hecho ella
+// («Crear un look», recreado de una foto o una propuesta a la que cambió o añadió prendas), para que el motor los cuente como lo más suyo (motor.js, propiosDe).
+// Los de antes de hoy no llevan la marca: se reconocen por el nombre que les pone «Crear un look» sin nombre («Diario 12»)
+const lookHechoPorElla = c => !!(c.mano || c.deFoto || c.orig) || (!c.auto && /^\S+ \d+$/.test(c.nombre || ''));
 function guarSync() { if (!E.perfil) return; const g = E.perfil.gustos = E.perfil.gustos || {};
-  g.guar = (E.conjuntos || []).filter(c => !c.ejemplo && c.ids?.length > 1).slice(-60).map(c => ({ k: c.ids.join(','), ...(c.creada ? { d: c.creada } : {}), ...(c.ocasion ? { o: c.ocasion } : {}), ...(c.auto ? { a: 1 } : {}), ...(c.usos?.length ? { u: c.usos.length } : {}) })); }
+  // 03/12 (Gabriela: «no quiero que se olvide»): al motor van todos los looks que se ha hecho ella (hasta 200) y los 60 últimos de los demás; antes, solo los 60 últimos
+  const gl = (E.conjuntos || []).filter(c => !c.ejemplo && c.ids?.length > 1), suyosG = new Set(gl.filter(lookHechoPorElla).slice(-200)), otrosG = new Set(gl.filter(c => !suyosG.has(c)).slice(-60));
+  g.guar = gl.filter(c => suyosG.has(c) || otrosG.has(c)).map(c =>({ k: c.ids.join(','), ...(c.creada ? { d: c.creada } : {}), ...(c.ocasion ? { o: c.ocasion } : {}), ...(c.auto ? { a: 1 } : {}), ...(c.usos?.length ? { u: c.usos.length } : {}), ...(lookHechoPorElla(c) ? { m: 1 } : {}) })); }
 // 29/11 (Gabriela, panel: «cuando agrego un evento no me deja ni elegir look, ni eliminarlo, no funciona ningún botón»; los avisos de la app dieron «copia|idb error» esa mañana): si IndexedDB
 // falla al guardar (cuota, Safari…), la excepción cortaba el resto de cada botón (elegir look, quitar, repintar). Ahora se avisa y la app sigue con lo que tiene en memoria y lo sube a la cuenta.
 async function guardar() { guarSync(); let fallo = null; for (const [k, v] of [['perfil', E.perfil], ['prendas', E.prendas], ['conjuntos', E.conjuntos], ['agenda', E.agenda]]) { try { await BD.set(k, v); } catch (e) { fallo = fallo || e; } } if (fallo) try { avisarFallo('guardar', fallo); } catch (e) { } programarNube(); }
@@ -1684,10 +1690,14 @@ function anotarGusto(ids, clave) {
   parejas(ids.map(P).filter(Boolean)).forEach(k => { g[clave][k] = (g[clave][k] || 0) + 1; });
 }
 // 13/11 (Gabriela, 12/11: «la app debe aprender… de las piezas que cambia del outfit»): cada cambio de prenda en Hoy se apunta (la que quita, la que pone y
-// el resto del look) para el motor; los 200 últimos
+// el resto del look) para el motor; los 300 últimos con todo su detalle
+// 03/12 (Gabriela: «no quiero que se olvide… que cada vez aprenda más»): los que pasan de 300 no se pierden: la prenda que puso con cada una del resto del look
+// queda sumada en g.si (las parejas que le gustan, que no caducan), así el fichero no crece sin fin y lo aprendido se queda
 function anotarCambio(quita, pone, resto) {
   if (!E.perfil || !pone) return; const g = E.perfil.gustos = E.perfil.gustos || { si: {}, no: {} };
-  g.cam = [...(g.cam || []), { d: hoyISO(), quita: quita || null, pone, resto: resto.filter(x => x !== quita && x !== pone) }].slice(-200);
+  const todos = [...(g.cam || []), { d: hoyISO(), quita: quita || null, pone, resto: resto.filter(x => x !== quita && x !== pone) }];
+  if (todos.length > 300) { g.si = g.si || {}; for (const c of todos.slice(0, todos.length - 300)) for (const r of c.resto || []) { if (!r || r === c.pone) continue; const k = [c.pone, r].sort().join('|'); g.si[k] = (g.si[k] || 0) + 1; } }
+  g.cam = todos.slice(-300);
 }
 function mejorAcompanante(lista, base, extra) { // calzado o bolso que mejor puntúa con la base
   let mejor = null, mp = -Infinity;
@@ -3688,7 +3698,7 @@ function pintarElegidas() { const z = $('nl-elegidas'); if (!z) return; const ps
 async function guardarLook() {
   const ids = E.preseleccion; if (ids.length < 2) return toast(t('Elige al menos dos prendas', 'Pick at least two garments'));
   const nombre = $('nl-nombre').value.trim() || `${ocNombre($('nl-ocasiones').dataset.sel)} ${E.conjuntos.length + 1}`;
-  const c = { id: uid(), nombre, ocasion: $('nl-ocasiones').dataset.sel, ids, creada: hoyISO(), usos: [] }, deFoto = !!E.nlFoto;
+  const c = { id: uid(), nombre, ocasion: $('nl-ocasiones').dataset.sel, ids, creada: hoyISO(), usos: [], mano: 1 }, deFoto = !!E.nlFoto; // 02/12: hecho por ella (guarSync)
   E.conjuntos.unshift(c); lookPropio(ids, c);
   // 18/11 (Gabriela, panel: «cuando doy guardar, ¿adónde se supone que van? No veo el look en ningún sitio»): se guardaba en Mis looks, pero Looks se abre en Ideas
   // (es donde está «Crear un look»); ahora, al guardar, se abre Mis looks sin el filtro de favoritos, con el nuevo el primero

@@ -861,9 +861,9 @@ if (AT) (() => {
   // lo que enseña Eleva queda apuntado en vistos (lo suyo por su id; lo que le falta, «el:<tipo>») para que mañana descanse
   function apuntarEleva(out) {
     const pf = E.perfil, hoy = hoyISO(); if (!pf || !out?.length) return;
-    const v = (pf.vistos || []).filter(x => x.d <= hoy).slice(-4); let h = v.find(x => x.d === hoy); if (!h) { h = { d: hoy, k: [], c: [] }; v.push(h); }
+    const v = Motor.recortarVistos ? Motor.recortarVistos(pf.vistos, hoy) : (pf.vistos || []).filter(x => x.d <= hoy).slice(-4); let h = v.find(x => x.d === hoy); if (!h) { h = { d: hoy, k: [], c: [] }; v.push(h); } // 02/12: los 14 días del motor
     let nuevo = false; for (const x of out) { const id = x.p ? x.p.id : 'el:' + x.k; if (!h.c.includes(id)) { h.c.push(id); nuevo = true; } }
-    if (!nuevo) return; h.c = h.c.slice(-60); pf.vistos = v.slice(-4); BD.set('perfil', pf).catch(() => { });
+    if (!nuevo) return; h.c = h.c.slice(-60); pf.vistos = Motor.recortarVistos ? Motor.recortarVistos(v, hoy) : v.slice(-4); BD.set('perfil', pf).catch(() => { });
   }
   function elevar(ids, oc) {
     oc = oc || 'Diario'; const ps = ids.map(P).filter(Boolean), lista = (E.perfil?.ropa === 'hombre' ? ELEVA_OC_H : ELEVA_OC)[oc];
@@ -1003,7 +1003,7 @@ if (AT) (() => {
   const opcMotor = (plan, n, sub) => {
     if (E.perfil && !E.perfil.gustos?.guar && typeof guarSync === 'function') guarSync(); // 21/11: los looks guardados, para el motor (app.js)
     const g = E.perfil?.gustos, hoy = hoyISO(), excluir = [...(g?.fuera || []), ...(g?.hoy?.d === hoy ? g.hoy.k : [])], ins = insHoy(plan), pr = quitarPor(ins, activas()), ev = sub && eventoAhora()?.oc === plan ? eventoAhora() : null, hora = ev?.hora && !ev.deHoy ? parseInt(ev.hora) : undefined;
-    const firma = JSON.stringify([plan, n, sub, hora, hoy, ins?.firma, new Date().getHours(), E.tiempo, pr.length, pr.reduce((s, p) => s + (p.usos?.length || 0), 0), pr.map(p => [p.nombre, p.tipo, p.color, p.estacion, p.catM, p.detalles, p.est?.sub, p.uso].join('·')).join('|'), E.perfil?.estilos, g, E.perfil?.diag?.fecha, planDemo()]);
+    const firma = JSON.stringify([plan, n, sub, hora, hoy, ins?.firma, new Date().getHours(), E.tiempo, pr.length, pr.reduce((s, p) => s + (p.usos?.length || 0), 0), pr.map(p => [p.nombre, p.tipo, p.color, p.estacion, p.catM, p.detalles, p.est?.sub, p.uso].join('·')).join('|'), E.perfil?.estilos, g, E.perfil?.diag?.fecha, planDemo(), (E.perfil?.probados || []).length]); // 02/12: lo probado con «Verlo puesto» también cuenta en el motor
     return { kc: plan + n + (sub || ''), firma, hoy, pr, o: { prendas: pr, tiempo: E.tiempo, plan, perfil: E.perfil, n, hoy, excluir, pro: planDemo() === 'pro', colorEstacion: EST_COLOR[E.perfil?.colores?.est], complementos: true, ...(sub ? { sub, hora } : {}) } };
   };
   const pedirMotor = (plan, n, sub, pre) => {
@@ -1036,8 +1036,10 @@ if (AT) (() => {
   window.atFondoHoy = oc => oc ? Promise.all([calcularFondo(oc, 8, null), subHoy(oc) ? calcularFondo(oc, 8, subHoy(oc)) : null]) : Promise.resolve();
   // 14/11 (Gabriela, 2293: «Diario, salen siempre las mismas combinaciones»): lo que la app enseña cada día se apunta en el perfil (hoy y los 3 días de antes;
   // la ropa de cada look y, aparte, su calzado y su bolso) para que mañana el motor lo deje descansar. Solo en el móvil; sube a la nube con el siguiente guardado.
+  // 02/12 (Gabriela: «recomienda pasado un tiempo lo mismo»): ahora lo apunta el motor (Motor.apuntarVistos) y guarda 14 días, que es lo que recuerda el motor (antes, 4)
   function apuntarVistos(ls, hoy) {
     const pf = E.perfil; if (!pf || !ls.length || !Motor.claveRopa) return;
+    if (Motor.apuntarVistos) { if (Motor.apuntarVistos(pf, ls, hoy)) BD.set('perfil', pf).catch(() => { }); return; }
     const v = (pf.vistos || []).filter(x => x.d <= hoy).slice(-4); let h = v.find(x => x.d === hoy), nuevo = false; if (!h) { h = { d: hoy, k: [], c: [] }; v.push(h); }
     for (const l of ls) { const k = Motor.claveRopa(l); if (!k || h.k.includes(k)) continue; h.k.push(k); nuevo = true; for (const x of [l.calzado, l.bolso, l.accesorio, l.accesorio2, l.joya]) if (x && !x.muestra) h.c.push(x.id); } // 18/11: también los complementos, para que descansen (Moda, A4)
     if (!nuevo) return; h.k = h.k.slice(-30); h.c = h.c.slice(-60); pf.vistos = v.slice(-4); BD.set('perfil', pf).catch(() => { });
