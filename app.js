@@ -1693,10 +1693,12 @@ function anotarGusto(ids, clave) {
 // el resto del look) para el motor; los 300 últimos con todo su detalle
 // 03/12 (Gabriela: «no quiero que se olvide… que cada vez aprenda más»): los que pasan de 300 no se pierden: la prenda que puso con cada una del resto del look
 // queda sumada en g.si (las parejas que le gustan, que no caducan), así el fichero no crece sin fin y lo aprendido se queda
-function anotarCambio(quita, pone, resto) {
-  if (!E.perfil || !pone) return; const g = E.perfil.gustos = E.perfil.gustos || { si: {}, no: {} };
-  const todos = [...(g.cam || []), { d: hoyISO(), quita: quita || null, pone, resto: resto.filter(x => x !== quita && x !== pone) }];
-  if (todos.length > 300) { g.si = g.si || {}; for (const c of todos.slice(0, todos.length - 300)) for (const r of c.resto || []) { if (!r || r === c.pone) continue; const k = [c.pone, r].sort().join('|'); g.si[k] = (g.si[k] || 0) + 1; } }
+// 04/12 (Moda, estudio 2026-12-04-sin-quitar-piezas, C1–C2; objetivo de Gabriela: «que no eliminen ninguna pieza de los looks»): también lo que se quita con «−»
+// (pone: null) y, en cada cambio, la ocasión del look y la temperatura de ese momento. El motor solo aprende de los cambios que ponen algo
+function anotarCambio(quita, pone, resto, oc) {
+  if (!E.perfil || (!pone && !quita)) return; const g = E.perfil.gustos = E.perfil.gustos || { si: {}, no: {} }, tt = E.tiempo?.t;
+  const todos = [...(g.cam || []), { d: hoyISO(), quita: quita || null, pone: pone || null, resto: resto.filter(x => x !== quita && x !== pone), ...(oc ? { oc } : {}), ...(tt != null ? { t: Math.round(tt) } : {}) }];
+  if (todos.length > 300) { g.si = g.si || {}; for (const c of todos.slice(0, todos.length - 300)) for (const r of c.resto || []) { if (!c.pone || !r || r === c.pone) continue; const k = [c.pone, r].sort().join('|'); g.si[k] = (g.si[k] || 0) + 1; } }
   g.cam = todos.slice(-300);
 }
 function mejorAcompanante(lista, base, extra) { // calzado o bolso que mejor puntúa con la base
@@ -2192,7 +2194,7 @@ function formEvento() {
 }
 // 13/11 (Gabriela: «me sigue sin gustar lo del calendario»; eligió la maqueta «Mes, más limpio»): el plan abierto enseña el look en grande y, debajo,
 // sus acciones en una fila de iconos con rótulo, en vez de la lista de textos; borrar un plan que se repite pregunta antes si solo ese día o todos
-const AG_IC = { mas: '<path d="M12 5v14M5 12h14"/>', sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>', si: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', luna: '<path d="M18.5 14.6A7.2 7.2 0 0 1 9.4 5.5a7.2 7.2 0 1 0 9.1 9.1Z"/>', matiz: '<path d="M4.5 12.5V5h7.5l8 8-7.5 7.5z"/><circle cx="8.5" cy="9" r="1.3"/>', abajo: '<path d="m7 10 5 5 5-5"/>', reloj: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>', pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>', nota: '<path d="M5 7h14M5 12h14M5 17h9"/>',
+const AG_IC = { zapato: '<path d="M3 17h18M4 17V9l5 3 4-3 2 2 5 1.5V17"/>', pantalon: '<path d="M7 3h10l1 18h-4l-2-11-2 11H6z"/>', abrigo: '<path d="M8 3l4 3 4-3 4 4-2 3v11H6V10L4 7zM12 6v15"/>', mas: '<path d="M12 5v14M5 12h14"/>', sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>', si: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', luna: '<path d="M18.5 14.6A7.2 7.2 0 0 1 9.4 5.5a7.2 7.2 0 1 0 9.1 9.1Z"/>', matiz: '<path d="M4.5 12.5V5h7.5l8 8-7.5 7.5z"/><circle cx="8.5" cy="9" r="1.3"/>', abajo: '<path d="m7 10 5 5 5-5"/>', reloj: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>', pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>', nota: '<path d="M5 7h14M5 12h14M5 17h9"/>',
   dias: '<rect x="4" y="5.5" width="16" height="14" rx="1"/><path d="M4 9.5h16M8.5 3.5v4M15.5 3.5v4M7.5 14.5h9"/>', maleta: '<rect x="4.5" y="8" width="15" height="11" rx="1"/><path d="M9 8V5.5h6V8M4.5 12.5h15"/>', lapiz: '<path d="M4.5 19.5l1-4.5L15.8 4.7a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L9 18.5z"/><path d="M13.8 6.7l3.5 3.5"/>',
   papelera: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7M10.5 10.5v6M13.5 10.5v6"/>', girar: '<path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M17.5 3.5v4h-4"/>',
   cal: '<rect x="4" y="5.5" width="16" height="14" rx="1"/><path d="M4 9.5h16M8.5 3.5v4M15.5 3.5v4"/>', cerrar: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',

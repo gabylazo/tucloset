@@ -1464,7 +1464,7 @@ const Motor = (() => {
   const diaMas = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
   function planViaje(o) {
     const N = o.dias.length, ocio = o.motivo !== 'Oficina', lugar = o.lugar || 'ciudad', fecha = i => diaMas(o.desde, i), extras = o.extras || [];
-    const byId = new Map((o.prendas || []).map(p => [p.id, p])), T = Math.max(2, Math.min(Math.ceil(N / 2), 5)), usos = new Map(), usosDia = new Map(), hechos = new Set(), plan = [];
+    const byId = new Map((o.prendas || []).map(p => [p.id, p])), T = N <= 4 || (o.maleta?.Calzado && o.maleta.Calzado <= 2) ? N : Math.max(2, Math.min(Math.ceil(N / 2), 5)), usos = new Map(), usosDia = new Map(), hechos = new Set(), plan = [];
     // 21/11: la ropa de cada día sin bolso ni accesorios; de día y de noche del mismo día, no la misma ropa con otro bolso (con lo aprendido de cada persona, el look que más le
     // gusta salía dos veces el mismo día)
     const ropaDia = new Map(), nuc = x => x.ids.filter(id => !['Bolsos', 'Accesorios'].includes(byId.get(id)?.tipo)).sort().join();
@@ -1499,7 +1499,9 @@ const Motor = (() => {
     const tot = N <= 2 ? 0 : lugar === 'playa' ? Math.min(3, Math.ceil((N - 1) / 4)) : lugar === 'campo' ? (N >= 8 ? 2 : N >= 4 ? 1 : 0) : Math.min(4, Math.ceil((N - 1) / 3));
     let libres = !extras.includes('Noche') ? 0 : ocio ? Math.max(0, tot - noches.length) : 0;
     if (extras.includes('Noche') && !libres && !noches.length && (o.nocheMano || !ocio)) libres = 1; // si ella la marca a mano (o es de trabajo, como antes), al menos una
-    const huecos = N >= 3 ? Array.from({ length: N - 2 }, (_, k) => k + 1) : Array.from({ length: N }, (_, k) => k);
+    // 04/12 (cuestionario): «¿cuántas salidas?» manda; se reparten lejos unas de otras y nunca la noche del último día, que se vuelve
+    const conNoches = Number.isInteger(o.noches); if (conNoches) libres = Math.max(0, Math.min(o.noches, N - 1) - noches.length);
+    const huecos = conNoches ? Array.from({ length: Math.max(1, N - 1) }, (_, k) => k) : N >= 3 ? Array.from({ length: N - 2 }, (_, k) => k + 1) : Array.from({ length: N }, (_, k) => k);
     for (let k = 0; k < libres; k++) {
       const ds = huecos.filter(i => !noches.some(x => x.i === i)); if (!ds.length) break;
       const lejos = i => noches.length ? Math.min(...noches.map(x => Math.abs(x.i - i))) : (!ocio ? i : 0); // de trabajo, como antes: la última noche
@@ -1514,15 +1516,19 @@ const Motor = (() => {
       // un vestido y un bolso; cada pieza nueva por encima cuesta caro (también de noche), y solo entra si el look mejora de verdad
       const enMaleta = {}; for (const id of usos.keys()) { const t = byId.get(id)?.tipo; if (t) enMaleta[t] = (enMaleta[t] || 0) + 1; }
       // lo que cuesta, en nota (de día 0,36 son 12 puntos y de noche 36); en una noche señalada, como de día, para que su ropa de fiesta entre
-      const LIM = { Abrigo: N <= 4 ? 1 : 2, Calzado: N <= 4 ? 2 : 3, Abajo: N <= 3 ? 2 : N <= 6 ? 3 : 4, Vestidos: N <= 3 ? 1 : 2, Bolsos: N <= 6 ? 2 : 3 }, CARO = { Abrigo: .36, Calzado: .24, Abajo: .3, Vestidos: .15, Bolsos: .18 };
-      const nuevaCuesta = t => LIM[t] != null && (enMaleta[t] || 0) >= LIM[t] ? CARO[t] / (q.senal ? .03 : K) * ((enMaleta[t] || 0) - LIM[t] + 1) : 0;
+      // 04/12 (Gabriela, notas de voz 3731–3734: «genera un cuestionario… cuántos tipos de zapatos quieres, cuántas noches vas a salir, cuántos jeans»): lo que contesta
+      // (o.maleta: Calzado, Abajo, Abrigo) es su tope y pasarse cuesta el triple
+      const MAL = o.maleta || {}, LIM = { Abrigo: MAL.Abrigo || (N <= 4 ? 1 : 2), Calzado: MAL.Calzado || (N <= 4 ? 2 : 3), Abajo: MAL.Abajo || (N <= 3 ? 2 : N <= 6 ? 3 : 4), Vestidos: N <= 3 ? 1 : 2, Bolsos: N <= 6 ? 2 : 3 }, CARO = { Abrigo: .36, Calzado: .24, Abajo: .3, Vestidos: .15, Bolsos: .18 };
+      // de día, si hay noches, un par menos: el otro es el de la noche
+      const limDe = t => t === 'Calzado' && hora < 19 && noches.length ? Math.max(1, LIM[t] - 1) : LIM[t];
+      const nuevaCuesta = t => limDe(t) != null && (enMaleta[t] || 0) >= limDe(t) ? CARO[t] * (MAL[t] ? 3 : 1) / (q.senal ? .03 : K) * ((enMaleta[t] || 0) - limDe(t) + 1) : 0;
       // 04/12 (Gabriela, 3723): con frío (de noche, la mínima; de día, la media, 15° o menos), primero sin vestidos ni faldas, salvo en una noche señalada
       const w0 = o.dias[i], tR = hora >= 19 ? w0.min + 1 : (w0.t ?? Math.round((2 * w0.max + w0.min) / 3));
       if (!q.senal && !q.conFrio && tR <= 15 && q.plan !== 'Playa' && !/^S/.test(q.sub || '')) {
         const m = elegir(i, { ...q, conFrio: 1, prendas: (q.prendas || o.prendas).filter(p => p.tipo !== 'Vestidos' && !/^falda/.test(ficha(p, {}).subtipo || '')) }, hora);
-        if (m && m.l.calzado && !m.l.calzado.muestra) return m; }
+        if (m && m.l.calzado && !m.l.calzado.muestra && tR >= (m.l.calzado._f?.tmin ?? -99)) return m; }
       // primero, con lo que ya va en la maleta en los tipos que llegaron a su tope; si con eso no sale nada (por el tiempo o por el plan), con todo
-      const topes = q.senal || q.conMaleta ? [] : Object.keys(LIM).filter(t => (enMaleta[t] || 0) >= LIM[t]);
+      const topes = q.senal || q.conMaleta ? [] : Object.keys(LIM).filter(t => (enMaleta[t] || 0) >= limDe(t));
       if (topes.length) { const m = elegir(i, { ...q, conMaleta: 1, prendas: (q.prendas || o.prendas).filter(p => !topes.includes(p.tipo) || usos.has(p.id)) }, hora); if (m && m.l.calzado && !m.l.calzado.muestra) return m; }
       const lleno = id => { const p = byId.get(id); return p && ['Calzado', 'Bolsos'].includes(p.tipo) && (usosDia.get(id) || 0) >= T; };
       const sin = hora < 19 && [...usosDia.keys()].some(lleno) ? (o.prendas || []).filter(p => !lleno(p.id)) : null;
@@ -1536,7 +1542,7 @@ const Motor = (() => {
       const tRef = hora >= 19 ? w.min + 1 : (w.t ?? Math.round((2 * w.max + w.min) / 3));
       if (q.plan !== 'Playa' && !/^S/.test(q.sub || '')) {
         const pierna = ({ l }) => !q.senal && tRef <= 15 && (!!l.vestido || /^falda/.test(l.abajo?._f?.subtipo || '')), pie = ({ l }) => !!l.calzado?._f && tRef < (l.calzado._f.tmin ?? -99);
-        if (ls.some(c => !pierna(c))) ls = ls.filter(c => !pierna(c)); if (ls.some(c => !pie(c))) ls = ls.filter(c => !pie(c)); }
+        if (ls.some(c => !pie(c))) ls = ls.filter(c => !pie(c)); if (ls.some(c => !pierna(c))) ls = ls.filter(c => !pierna(c)); } // primero los pies: un vestido largo con botas abriga más que un destalonado
       // y con un zapato suyo, que es el que va en la maleta (si alguno de los 14 lo lleva): sin él, el look salía sin calzado
       { const suyo = ({ l }) => !!l.calzado && !l.calzado.muestra; if (ls.some(suyo)) ls = ls.filter(suyo); }
       const Sb = q.sub && (q.senal || hora >= 19) && SUBS.get(q.sub);
