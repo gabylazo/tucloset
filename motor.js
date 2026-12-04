@@ -1474,7 +1474,10 @@ const Motor = (() => {
     const ocSub = id => id === 'Playa' ? 'Playa' : /^N/.test(id) ? 'Noche' : /^E/.test(id) ? 'Evento' : /^D/.test(id) ? 'Diario' : /^S/.test(id) ? 'Deporte' : /^O/.test(id) ? 'Oficina' : 'Viaje';
     // 20/11 (la maleta de verdad): cada plan con su franja (f: 'd' de día, 'n' de noche; los de antes, por su plan) y su orden. En cada franja, un look para todo lo que
     // cuenta, el del plan más arreglado («cena y luego a bailar», con la ropa de la cena), y la playa y el deporte, cada uno con el suyo, en su orden y a su hora
-    const suyos = (o.planes || []).filter(x => x && x.sub && x.i >= 0 && x.i < N).map((x, k) => { const f = x.f === 'n' || x.f === 'd' ? x.f : SUBN.test(x.sub) ? 'n' : 'd';
+    // 04/12 (Gabriela, 3723, la maleta de Benidorm): lo que se escribe como «Casa», «hotel» o «descansar» no lleva look (salía como cena elegante o turismo)
+    const CASA = /^(?:en\s+(?:el\s+|la\s+)?)?(?:casa|hotel|apartamento|piso|airbnb|habitacion)\b|^(?:descans|relax|quedarnos|quedarme|dormir|siesta|nada\b|libre\b|sin plan)/, casa = new Set();
+    (o.planes || []).forEach(x => { if (x && x.txt && CASA.test(norm(x.txt).trim())) casa.add(x.i + (x.f === 'n' ? 'n' : 'd')); });
+    const suyos = (o.planes || []).filter(x => x && x.sub && x.i >= 0 && x.i < N && !(x.txt && CASA.test(norm(x.txt).trim()))).map((x, k) => { const f = x.f === 'n' || x.f === 'd' ? x.f : SUBN.test(x.sub) ? 'n' : 'd';
       return { ...x, f, sub: f === 'n' ? nocheSub(x.sub) : x.sub, k: x.k ?? k }; }); // de noche, lo que la IA del servidor dé de día, también a la cena del viaje
     const formDe = s => SUBS.get(s)?.form?.[0] ?? 2, clase = s => s === 'Playa' ? 'playa' : /^S/.test(s) ? 'deporte' : 'resto';
     const grupos = (i, f) => { const g = [];
@@ -1507,6 +1510,20 @@ const Motor = (() => {
     const elegir = (i, q, hora) => {
       // de día, el zapato y el bolso que ya llegaron a su tope no se prueban (el motor enseña cada look con su mejor zapato, y si no, saldría siempre el mismo); si sin ellos
       // no sale nada, vuelven: no es un veto
+      // 04/12 (Gabriela, 3723: «que me recomiende llevar 3 pares de zapatos, 3 pantalones… debe ser económico»): una maleta corta lleva un abrigo, dos pares, dos de abajo,
+      // un vestido y un bolso; cada pieza nueva por encima cuesta caro (también de noche), y solo entra si el look mejora de verdad
+      const enMaleta = {}; for (const id of usos.keys()) { const t = byId.get(id)?.tipo; if (t) enMaleta[t] = (enMaleta[t] || 0) + 1; }
+      // lo que cuesta, en nota (de día 0,36 son 12 puntos y de noche 36); en una noche señalada, como de día, para que su ropa de fiesta entre
+      const LIM = { Abrigo: N <= 4 ? 1 : 2, Calzado: N <= 4 ? 2 : 3, Abajo: N <= 3 ? 2 : N <= 6 ? 3 : 4, Vestidos: N <= 3 ? 1 : 2, Bolsos: N <= 6 ? 2 : 3 }, CARO = { Abrigo: .36, Calzado: .24, Abajo: .3, Vestidos: .15, Bolsos: .18 };
+      const nuevaCuesta = t => LIM[t] != null && (enMaleta[t] || 0) >= LIM[t] ? CARO[t] / (q.senal ? .03 : K) * ((enMaleta[t] || 0) - LIM[t] + 1) : 0;
+      // 04/12 (Gabriela, 3723): con frío (de noche, la mínima; de día, la media, 15° o menos), primero sin vestidos ni faldas, salvo en una noche señalada
+      const w0 = o.dias[i], tR = hora >= 19 ? w0.min + 1 : (w0.t ?? Math.round((2 * w0.max + w0.min) / 3));
+      if (!q.senal && !q.conFrio && tR <= 15 && q.plan !== 'Playa' && !/^S/.test(q.sub || '')) {
+        const m = elegir(i, { ...q, conFrio: 1, prendas: (q.prendas || o.prendas).filter(p => p.tipo !== 'Vestidos' && !/^falda/.test(ficha(p, {}).subtipo || '')) }, hora);
+        if (m && m.l.calzado && !m.l.calzado.muestra) return m; }
+      // primero, con lo que ya va en la maleta en los tipos que llegaron a su tope; si con eso no sale nada (por el tiempo o por el plan), con todo
+      const topes = q.senal || q.conMaleta ? [] : Object.keys(LIM).filter(t => (enMaleta[t] || 0) >= LIM[t]);
+      if (topes.length) { const m = elegir(i, { ...q, conMaleta: 1, prendas: (q.prendas || o.prendas).filter(p => !topes.includes(p.tipo) || usos.has(p.id)) }, hora); if (m && m.l.calzado && !m.l.calzado.muestra) return m; }
       const lleno = id => { const p = byId.get(id); return p && ['Calzado', 'Bolsos'].includes(p.tipo) && (usosDia.get(id) || 0) >= T; };
       const sin = hora < 19 && [...usosDia.keys()].some(lleno) ? (o.prendas || []).filter(p => !lleno(p.id)) : null;
       if (sin && !q.conTodo) { const m = elegir(i, { ...q, conTodo: 1, prendas: sin }, hora); if (m) return m; }
@@ -1514,6 +1531,14 @@ const Motor = (() => {
       let ls = (r.looks.length ? r.looks : r.casi).map(l => ({ l, x: aPropuesta(l) })).filter(({ x }) => x.ids.length && !hechos.has(x.ids.slice().sort().join()));
       // las noches, con un zapato suyo de los que pide el plan (la cena del viaje: sandalia de tacón, tacón, botín, mocasín o bailarina) si alguno de los 14 lo lleva; las señaladas,
       // además, con vestido si lo hay (Nochevieja: vestido y tacón o sandalia de tacón). Si su clóset no los tiene, sale lo de siempre y, en Nochevieja, «lo ideal» de muestra
+      // 04/12 (Gabriela, 3723: «es ilógico que me recomiende vestidos con el frío que hay… en función de la temperatura»): el frío de esa franja (de noche, la mínima;
+      // de día, la media): si sale otra cosa, ni vestido ni falda por debajo de 16° (salvo en una noche señalada) ni un zapato por debajo de su mínima
+      const tRef = hora >= 19 ? w.min + 1 : (w.t ?? Math.round((2 * w.max + w.min) / 3));
+      if (q.plan !== 'Playa' && !/^S/.test(q.sub || '')) {
+        const pierna = ({ l }) => !q.senal && tRef <= 15 && (!!l.vestido || /^falda/.test(l.abajo?._f?.subtipo || '')), pie = ({ l }) => !!l.calzado?._f && tRef < (l.calzado._f.tmin ?? -99);
+        if (ls.some(c => !pierna(c))) ls = ls.filter(c => !pierna(c)); if (ls.some(c => !pie(c))) ls = ls.filter(c => !pie(c)); }
+      // y con un zapato suyo, que es el que va en la maleta (si alguno de los 14 lo lleva): sin él, el look salía sin calzado
+      { const suyo = ({ l }) => !!l.calzado && !l.calzado.muestra; if (ls.some(suyo)) ls = ls.filter(suyo); }
       const Sb = q.sub && (q.senal || hora >= 19) && SUBS.get(q.sub);
       if (Sb) { const zap = ({ l }) => l.calzado && !l.calzado.muestra && (Sb.calzado_si || []).includes(l.calzado._f.subtipo), ves = ({ l }) => l.vestido && !l.vestido.muestra && (Sb.vestido_si || []).includes(l.vestido._f.subtipo);
         let si = q.senal ? ls.filter(c => zap(c) && ves(c)) : []; if (!si.length) si = ls.filter(zap); if (si.length) ls = si; }
@@ -1526,7 +1551,7 @@ const Motor = (() => {
       for (const c of ls) {
         let s = (max - (c.l.nota ?? 0)) / K + calz(c.l);
         for (const id of c.x.ids) { const p = byId.get(id); if (!p) continue; const n = usos.get(id) || 0;
-          if (!n) s += 1; else if (p.tipo === 'Arriba' && ficha(p, {}).cat !== 'capa') s += 2.2 * n;
+          if (!n) s += 1 + nuevaCuesta(p.tipo); else if (p.tipo === 'Arriba' && ficha(p, {}).cat !== 'capa') s += 2.2 * n;
           if (!noche && ['Calzado', 'Bolsos'].includes(p.tipo) && (usosDia.get(id) || 0) >= T) s += 1.5 * ((usosDia.get(id) || 0) - T + 1); } // cada uso de más, más caro
         if (s < min) { min = s; mejor = c; } }
       return mejor;
@@ -1543,7 +1568,7 @@ const Motor = (() => {
     };
     // primero las señaladas (su ropa de fiesta entra antes de que el ahorro de la maleta la deje fuera), después los días y al final las demás noches
     noches.filter(q => q.senal).forEach(q => poner(q.i, q, 21));
-    o.dias.forEach((w, i) => { const g = grupos(i, 'd').slice(0, 4); if (!g.length) return poner(i, deDia(i, w), 12);
+    o.dias.forEach((w, i) => { const g = grupos(i, 'd').slice(0, 4); if (!g.length) return casa.has(i + 'd') ? null : poner(i, deDia(i, w), 12);
       g.forEach((x, j) => poner(i, { ...qDe(x.sub, false), ...(x.txt ? { txt: x.txt } : {}) }, HORAS_D[g.length - 1][j])); });
     noches.filter(q => !q.senal).forEach(q => poner(q.i, q, q.hora || 21));
     plan.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora - b.hora);
