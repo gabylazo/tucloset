@@ -1405,13 +1405,21 @@ if (AT) (() => {
     const cosas = [...maleta.map(p => [p.id, p.nombre]), ...(v.lugar === 'playa' && !maleta.some(esBano) ? [['bano', t('Bikini o bañador', 'Swimwear')]] : []), ...(v.lluvia ? [['paraguas', t('Paraguas', 'Umbrella')]] : [])];
     const tmin = v.tmin ?? Math.min(...v.plan.map(d => d.w.min)), tmax = v.tmax ?? Math.max(...v.plan.map(d => d.w.max));
     cap.innerHTML = `${X}<h1>${esc(v.destino)}</h1><p class="at-vj-datos">${rango(v)} · ${tmin}°–${tmax}°${v.lugar && v.lugar !== 'ciudad' ? ' · ' + nomLugar(v.lugar) : ''}</p>${v.previsto ? '' : `<p class="at-vj-nota">${t('Aún no hay previsión: es el tiempo de esos días el año pasado.', 'No forecast yet: this is last year’s weather for those days.')}</p>`}
-      ${v.plan.length ? `<div class="at-rej2 at-vj-dias at-vj-plan">${v.plan.map(d => `<figure class="at-t"><div class="at-bal" style="width:${TW}px;height:${TH}px">${figura(psDe(d), TW - 2 * m, TH - 2 * mh)}</div><figcaption><span class="at-vj-fd">${fDia(d.fecha, { weekday: 'short', day: 'numeric' })}</span>${ICO_T[d.w.clave === 'solnube' ? 'sol' : ['lluvia', 'tormenta'].includes(d.w.clave) ? 'nube' : d.w.clave] || ''}${d.w.max}°${d.w.lluvia >= 50 ? ICO_T.lluvia : ''}${(q => q ? `<span class="at-vj-que">${esc(q)}</span>` : '')(d.txt || (d.nombre ? t(d.nombre, d.en) : d.oc !== v.motivo ? ocNombre(d.oc) : ''))}</figcaption></figure>`).join('')}</div>`
+      ${v.plan.length ? `<div class="at-rej2 at-vj-dias at-vj-plan">${v.plan.map((d, i) => `<figure class="at-t"><div class="at-bal" style="width:${TW}px;height:${TH}px">${figura(psDe(d), TW - 2 * m, TH - 2 * mh)}</div><figcaption><span class="at-vj-fd">${fDia(d.fecha, { weekday: 'short', day: 'numeric' })}</span>${ICO_T[d.w.clave === 'solnube' ? 'sol' : ['lluvia', 'tormenta'].includes(d.w.clave) ? 'nube' : d.w.clave] || ''}${d.w.max}°${d.w.lluvia >= 50 ? ICO_T.lluvia : ''}${(q => q ? `<span class="at-vj-que">${esc(q)}</span>` : '')(d.txt || (d.nombre ? t(d.nombre, d.en) : d.oc !== v.motivo ? ocNombre(d.oc) : ''))}<button type="button" class="at-vj-ed" data-vjed="${i}" aria-label="${t('Cambiar una prenda de este look', 'Swap a garment in this look')}" title="${t('Cambiar una prenda', 'Swap a garment')}" style="display:block;margin:6px auto 0;min-width:44px;min-height:44px;background:none;border:0;color:var(--sec)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg></button></figcaption></figure>`).join('')}</div>`
         : `<p class="at-vj-sub">${t('Con tu ropa aún no sale un look para este viaje. Sube más prendas e inténtalo de nuevo.', 'Your clothes don’t make a look for this trip yet.')}</p>`}
       ${cosas.length ? `<h2 class="at-vj-h2">${t('En la maleta', 'In the suitcase')} · ${cosas.length}</h2><ul class="at-vj-maleta">${cosas.map(([k, n]) => { const on = v.listo.includes(k); return `<li><button data-vjk="${k}" aria-pressed="${on}" class="${on ? 'on' : ''}"><span class="at-vj-caja" aria-hidden="true"></span>${esc(n)}</button></li>`; }).join('')}</ul>` : ''}
       <div class="at-acc-ic at-vj-pie" role="group" aria-label="${t('Opciones del viaje', 'Trip options')}">${v.desde >= diaISO(new Date()) ? icoAcc('data-vjcambia', I.lapiz, t('Cambiar el viaje', 'Change the trip')) : ''}${icoAcc('data-vjotra', I.mas, t('Otro viaje', 'Another trip'))}${icoAcc('data-vjborrar', I.papelera, t('Borrar el viaje', 'Delete the trip'))}</div>`;
     cap.scrollTop = 0;
     cap.onclick = async e => {
-      const b = e.target.closest('.x,[data-vjk],[data-vjotra],[data-vjborrar],[data-vjcambia]'); if (!b) return;
+      const b = e.target.closest('.x,[data-vjk],[data-vjotra],[data-vjborrar],[data-vjcambia],[data-vjed]'); if (!b) return;
+      // 05/12 (Gabriela, panel: «que te deje editar si quieres llevarte una cosa u otra»): en cada look del viaje, cambiar una prenda (como en Hoy); la maleta y el
+      // calendario se ponen al día solos
+      if (b.dataset.vjed != null) { const d = v.plan[+b.dataset.vjed]; if (!d) return; const ps = d.ids.map(P).filter(Boolean), pr = { ids: d.ids.slice(), ocasion: d.oc };
+        const hecho = async ids => { d.ids = ids; viajeFueraDelCalendario(v); viajeAlCalendario(v); E.propuestas = []; await guardar(); abrirViaje(v.id); };
+        const celda = q => `<button class="at-cel${conCat(q) ? '' : ' sin-cat'}" data-vjpz="${q.id}" aria-label="${t('Cambiar', 'Swap')} ${esc(q.nombre.toLowerCase())}"><img src="${urlCat(q) || ''}" alt=""></button>`;
+        abrirPanel(t('Cambiar una prenda', 'Swap a garment'), `<p class="at-con-txt">${t('Toca la que quieres cambiar.', 'Tap the one you want to swap.')}</p><div class="at-con-rej">${ps.map(celda).join('')}</div>`,
+          pan => pan.addEventListener('click', ev => { const c = ev.target.closest('[data-vjpz]'); if (!c) return; pan.remove(); cambiarPieza(pr, ps, c.dataset.vjpz, d.oc, hecho); }));
+        return; }
       // 18/11 (Gabriela: los planes con su día también en un viaje ya hecho): el formulario con sus datos; al guardarlo se rehace la maleta y se queda lo marcado
       if (b.dataset.vjcambia != null) { E.vjForm = { destino: v.destino, destino0: v.destino, lat: v.lat, lon: v.lon, pais: v.pais, desde: v.desde, dias: v.dias, motivo: v.motivo, extras: [...(v.extras || [])], nocheMano: v.nocheMano, salidas: v.salidas ?? null, zap: v.zap ?? null, abajo: v.abajo ?? null, abr: v.abr ?? null, lugar: v.lugar || 'ciudad', planes: (v.planes || []).map(x => ({ ...x })), textos: v.textos ? v.textos.map(x => ({ ...x })) : null, itin: v.itin || '', modo: v.modo || 'dias', edita: v.id }; return formViaje(cap, X, cerrar); }
       if (b.classList.contains('x')) return cerrar();
@@ -1473,6 +1481,7 @@ if (AT) (() => {
     cap.innerHTML = `${X}<h1>${edita ? t('Cambiar el viaje', 'Change the trip') : t('Tu viaje', 'Your trip')}</h1>
       <form class="ag-form at-vj-f2" novalidate>
         <input id="vj-destino" class="ag-tit" type="text" autocomplete="off" enterkeyhint="done" maxlength="60" aria-label="${t('Destino', 'Destination')}" placeholder="${t('¿Adónde vas?', 'Where are you going?')}" value="${esc(F.destino)}" required>
+        <p id="vj-clima" class="at-vj-clima" aria-live="polite" style="margin: 6px 0 0; min-height: 1.4em; font: 300 14px/1.4 var(--f); color: var(--sec)"></p>
         ${fila('cal', 'vj-desde', idaTxt(), `<input id="vj-desde" class="ag-nat" type="date" aria-label="${t('Día de ida', 'Leaving on')}" min="${diaISO(new Date())}" value="${F.desde}">`)}
         ${fila('dias', 'vj-dias', nDias(F.dias), `<select id="vj-dias" class="ag-nat" aria-label="${t('Cuántos días', 'How many days')}">${Array.from({ length: 14 }, (_, i) => `<option value="${i + 1}"${i + 1 === F.dias ? ' selected' : ''}>${nDias(i + 1)}</option>`).join('')}</select>`)}
         ${fila('pin', 'vj-lugar', nomLugar(F.lugar), `<select id="vj-lugar" class="ag-nat" aria-label="${t('Plan del viaje', 'Kind of trip')}">${LUGARES.map(([k]) => `<option value="${k}"${k === F.lugar ? ' selected' : ''}>${nomLugar(k)}</option>`).join('')}</select>`)}
@@ -1481,6 +1490,18 @@ if (AT) (() => {
         <p class="at-vj-error" role="alert"></p>
         <button class="at-btn" type="submit">${edita ? t('Rehacer la maleta', 'Repack my suitcase') : t('Preparar la maleta', 'Pack my suitcase')}</button>
       </form>${viajes().length && !edita ? `<h2 class="at-vj-h2">${t('Tus viajes', 'Your trips')}</h2><div class="at-enlaces at-vj-lista">${viajes().map(v => `<button class="at-enlace" data-vjver="${v.id}">${esc(v.destino)} · ${rango(v)}</button>`).join('')}</div>` : ''}`;
+    // 05/12 (Gabriela, panel: «tiene que estar en función del clima y el lugar al que vayas… si te vas a Argentina no te va a dar un abrigo»): con el destino y las
+    // fechas, la app mira el tiempo de allí (como al preparar la maleta), lo enseña en una línea y solo pregunta por abrigos si alguna noche baja de 18°
+    let climaT = 0; const nk = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const aplicaClima = () => { const c = F.clima, ok = c && c.k === `${nk(F.destino)}|${F.desde}|${F.dias}`, fil = $('vj-abr')?.closest('label'), p = $('vj-clima');
+      if (p) p.textContent = ok ? t(`Allí: de ${String(c.tmin).replace('-', '−')}° a ${c.tmax}°`, `There: ${String(c.tmin).replace('-', '−')}° to ${c.tmax}°`) : '';
+      if (fil) { const sin = ok && c.tmin >= 18; fil.hidden = sin; if (sin) { F.abr = null; const sel = $('vj-abr'); if (sel) sel.value = ''; } } };
+    const pideClima = () => { clearTimeout(climaT); climaT = setTimeout(async () => { const q = F.destino?.trim(), k = `${nk(q || '')}|${F.desde}|${F.dias}`; if (!q || q.length < 3 || F.clima?.k === k) return aplicaClima();
+      try { const g = F.lat != null && F.destino0 === F.destino ? { latitude: F.lat, longitude: F.lon } : (await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=${idioma()}`)).json()).results?.[0];
+        if (!g) return; const tv = await tiempoViaje(g.latitude, g.longitude, F.desde, F.dias); if (`${nk(F.destino?.trim() || '')}|${F.desde}|${F.dias}` !== k) return;
+        F.clima = { k, tmin: Math.min(...tv.dias.map(w => w.min)), tmax: Math.max(...tv.dias.map(w => w.max)) }; aplicaClima(); } catch (e) { } }, 700); };
+    aplicaClima(); pideClima();
+    cap.addEventListener('input', e => { if (e.target.id === 'vj-destino') { F.destino = e.target.value.trim(); pideClima(); } });
     const lee = () => { if (!$('vj-destino')) return; cap.querySelectorAll('[data-vjtd],[data-vjtn]').forEach(e => { const i = +(e.dataset.vjtd ?? e.dataset.vjtn); F.textos[i] = { ...(F.textos[i] || {}), [e.dataset.vjtd != null ? 'd' : 'n']: e.value }; });
       if ($('vj-itin')) F.itin = $('vj-itin').value; F.destino = $('vj-destino').value.trim(); if (F.destino0 && F.destino !== F.destino0) { delete F.lat; delete F.lon; delete F.destino0; } F.desde = $('vj-desde').value || F.desde; F.dias = +$('vj-dias').value || F.dias; F.lugar = $('vj-lugar').value || F.lugar; F.motivo = $('vj-motivo').value || F.motivo;
       for (const k of ['salidas', 'zap', 'abajo', 'abr']) { const v = $('vj-' + k)?.value; F[k] = v == null || v === '' ? null : +v; } };
@@ -1488,7 +1509,7 @@ if (AT) (() => {
     cap.onchange = e => { if (!e.target.closest('.at-vj-f2')) return; const d = e.target.dataset; if (d.vjtd != null || d.vjtn != null || e.target.id === 'vj-itin') return lee();
       const dias0 = F.dias, desde0 = F.desde; lee(); if (F.dias !== dias0 || F.desde !== desde0) { if (F.salidas != null) F.salidas = Math.min(F.salidas, Math.max(0, F.dias - 1)); const id = e.target.id; formViaje(cap, X, cerrar); return $(id)?.focus(); } /* con otros días, otras salidas posibles */
       $('vj-desde-v').textContent = idaTxt(); $('vj-dias-v').textContent = nDias(F.dias); $('vj-lugar-v').textContent = nomLugar(F.lugar); $('vj-motivo-v').textContent = nomMotivo(F.motivo);
-      for (const k of ['salidas', 'zap', 'abajo', 'abr']) if ($('vj-' + k + '-v')) $('vj-' + k + '-v').textContent = nomPreg(k, F[k]); };
+      for (const k of ['salidas', 'zap', 'abajo', 'abr']) if ($('vj-' + k + '-v')) $('vj-' + k + '-v').textContent = nomPreg(k, F[k]); pideClima(); };
     cap.onclick = e => {
       const b = e.target.closest('.x,[data-vjver],[data-vjmodo]'); if (!b) return; e.preventDefault(); lee();
       if (b.dataset.vjmodo) { if (F.modo === b.dataset.vjmodo) return; F.modo = b.dataset.vjmodo; formViaje(cap, X, cerrar); return cap.querySelector(F.modo === 'itin' ? '#vj-itin' : '[data-vjtd="0"]')?.focus(); }

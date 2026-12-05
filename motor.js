@@ -1521,6 +1521,11 @@ const Motor = (() => {
       const MAL = o.maleta || {}, LIM = { Abrigo: MAL.Abrigo || (N <= 4 ? 1 : 2), Calzado: MAL.Calzado || (N <= 4 ? 2 : 3), Abajo: MAL.Abajo || (N <= 3 ? 2 : N <= 6 ? 3 : 4), Vestidos: N <= 3 ? 1 : 2, Bolsos: N <= 6 ? 2 : 3 }, CARO = { Abrigo: .36, Calzado: .24, Abajo: .3, Vestidos: .15, Bolsos: .18 };
       // de día, si hay noches, un par menos: el otro es el de la noche
       const limDe = t => t === 'Calzado' && hora < 19 && noches.length ? Math.max(1, LIM[t] - 1) : LIM[t];
+      // 05/12 (Gabriela, panel: «cuando digo 2 pantalones o falda es para abajo 2 cosas nada más máximo… dije dos abrigos, me pone una americana, una chaqueta y una
+      // gabardina… abrigo incluye todo»): lo que contesta es un tope de verdad; en «abrigos» cuenta todo lo que va encima (abrigo, chaqueta, americana, cárdigan)
+      const grupoMal = p => !p ? null : p.tipo === 'Abrigo' || (p.tipo === 'Arriba' && ficha(p, {}).cat === 'capa') ? 'Abrigo' : p.tipo;
+      const enGrupo = {}; for (const id of usos.keys()) { const g = grupoMal(byId.get(id)); if (g) enGrupo[g] = (enGrupo[g] || 0) + 1; }
+      const cabe = c => Object.entries(MAL).every(([g, n]) => (enGrupo[g] || 0) + c.x.ids.filter(id => !usos.has(id) && grupoMal(byId.get(id)) === g).length <= n);
       const nuevaCuesta = t => limDe(t) != null && (enMaleta[t] || 0) >= limDe(t) ? CARO[t] * (MAL[t] ? 3 : 1) / (q.senal ? .03 : K) * ((enMaleta[t] || 0) - limDe(t) + 1) : 0;
       // 04/12 (Gabriela, 3723): con frío (de noche, la mínima; de día, la media, 15° o menos), primero sin vestidos ni faldas, salvo en una noche señalada
       const w0 = o.dias[i], tR = hora >= 19 ? w0.min + 1 : (w0.t ?? Math.round((2 * w0.max + w0.min) / 3));
@@ -1551,6 +1556,7 @@ const Motor = (() => {
       // 20/11 (Gabriela: «me pones combinaciones muy feas… un vestido bonito con unas zapatillas»): de noche, ni vestido ni falda con zapatillas si sale otra cosa
       if (hora >= 19 && !/^S/.test(q.sub || '')) { const feo = ({ l }) => l.calzado?._f?.subtipo === 'zapatillas' && (!!l.vestido || /^falda/.test(l.abajo?._f?.subtipo || '')); if (ls.some(c => !feo(c))) ls = ls.filter(c => !feo(c)); }
       const yaHoy = ropaDia.get(i); if (yaHoy && ls.some(c => !yaHoy.has(nuc(c.x)))) ls = ls.filter(c => !yaHoy.has(nuc(c.x)));
+      if (Object.keys(MAL).length) ls = ls.filter(cabe); // el tope que contestó no se pasa nunca: sin ningún look que quepa, ese rato se queda sin look
       if (!ls.length) return null;
       const K = q.K || .03, max = Math.max(...ls.map(({ l }) => l.nota ?? 0)), noche = hora >= 19;
       let mejor = null, min = 1e9;
