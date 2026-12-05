@@ -428,6 +428,10 @@ if (AT) (() => {
     if (o.capa && !o.arriba) { o.arriba = o.capa; delete o.capa; }
     try { const j = Motor.juzgar(o); return { nota: j.nota, duros: j.veto.duros }; } catch (e) { return { nota: -9, duros: [] }; }
   };
+  // 05/12 (Gabriela, panel: «cuando en Hoy me sale lo que me toca ponerme y edito piezas, esa edición no me sale en los outfits del viaje»): lo que se cambia en Hoy en un
+  // look apuntado (del calendario o del viaje) se guarda en ese plan y, si es del viaje, en el viaje (antes solo cambiaba lo que se veía en Hoy)
+  const alPlanDeHoy = (pr, ids) => { const ev = pr?.tipo === 'agenda' ? pr.ev : null; if (!ev?.id || !ids?.length) return; const a = E.agenda[diaISO(new Date())]; if (a) a.looks = { ...(a.looks || {}), [ev.id]: [...ids] };
+    const m = /^vj(.+)-(\d+)$/.exec(ev.id), v = m && viajes().find(x => x.id === m[1]), d = v?.plan?.[+m[2]]; if (d) { d.ids = [...ids]; v.editado = 1; } guardar(); };
   function cambiarPieza(pr, ps, id, oc, alHecho, extra) { // 19/11: con alHecho(ids), en una idea o un look guardado (Sheila, 2632); sin él, en Hoy. 20/11: extra(prendas) da el
     // motivo por el que además combina menos (en En pareja, que ya no va con el look de tu pareja) o ''
     const p = ps.find(x => x.id === id) || P(id); if (!p || !pr) return;
@@ -450,13 +454,13 @@ if (AT) (() => {
         : `<p class="at-con-txt">${t('No tienes otra prenda de este tipo en tu clóset.', 'You have no other garment of this kind in your closet.')}</p>`);
     abrirPanel(t('Cambiar esta prenda', 'Swap this garment'), html, cap => {
       cap.querySelector('[data-camficha]').onclick = () => { cap.remove(); abrirFicha(id); };
-      const qz = cap.querySelector('[data-quitapz]'); if (qz) qz.onclick = () => { cap.remove(); if (alHecho) { alHecho(pr.ids.filter(x => x !== id)); return toast(t(`Sin ${p.nombre.toLowerCase()}`, `Without ${p.nombre.toLowerCase()}`)); } const nuevo = { ...pr, ids: pr.ids.filter(x => x !== id), cambiada: 1, orig: pr.orig || pr }; if (nuevo.tipo === 'conjunto') { delete nuevo.tipo; delete nuevo.c; }
+      const qz = cap.querySelector('[data-quitapz]'); if (qz) qz.onclick = () => { cap.remove(); if (alHecho) { alHecho(pr.ids.filter(x => x !== id)); return toast(t(`Sin ${p.nombre.toLowerCase()}`, `Without ${p.nombre.toLowerCase()}`)); } const nuevo = { ...pr, ids: pr.ids.filter(x => x !== id), cambiada: 1, orig: pr.orig || pr }; if (nuevo.tipo === 'conjunto') { delete nuevo.tipo; delete nuevo.c; } alPlanDeHoy(pr, nuevo.ids);
         const i = E.propuestas.indexOf(pr); if (i >= 0) E.propuestas[i] = nuevo; else { E.propuestas.unshift(nuevo); E.hoyIdx = 0; } pintarHoy(); toast(t(`Sin ${p.nombre.toLowerCase()}`, `Without ${p.nombre.toLowerCase()}`)); };
       cap.addEventListener('click', e => { const b = e.target.closest('[data-otrapz]'); if (!b) return; cap.remove();
         const q = P(b.dataset.otrapz), ids = pr.ids.includes(id) ? pr.ids.map(x => x === id ? q.id : x) : [...pr.ids, q.id];
         anotarCambio(pr.ids.includes(id) ? id : null, q.id, pr.ids, pr.ocasion); guardar();
         if (alHecho) { const x = cands.find(c => c.q.id === q.id); alHecho(ids); return toast(avisoCon(q, x)); }
-        const nuevo = { ...pr, ids, cambiada: 1, orig: pr.orig || pr }; if (nuevo.tipo === 'conjunto') { delete nuevo.tipo; delete nuevo.c; }
+        const nuevo = { ...pr, ids, cambiada: 1, orig: pr.orig || pr }; if (nuevo.tipo === 'conjunto') { delete nuevo.tipo; delete nuevo.c; } alPlanDeHoy(pr, ids);
         const i = E.propuestas.indexOf(pr); if (i >= 0) E.propuestas[i] = nuevo; else { E.propuestas.unshift(nuevo); E.hoyIdx = 0; }
         const x = cands.find(c => c.q.id === q.id); // si pega menos, se cambia igual y se dice por qué (el mensaje del veto del motor)
         pintarHoy(); toast(x?.duro && x.por && idioma() !== 'en' ? `Con ${q.nombre.toLowerCase()}. Ojo: ${x.por.charAt(0).toLowerCase() + x.por.slice(1)}` : t(`Con ${q.nombre.toLowerCase()}`, `With ${q.nombre.toLowerCase()}`)); });
@@ -558,7 +562,7 @@ if (AT) (() => {
     if (av) { pant.querySelector('[data-nuevano]').onclick = async () => { if (av.viaje) av.viaje.nuevaNo = 1; else { const a = E.agenda[av.d]; a.nuevaNo = { ...(a.nuevaNo || {}), [av.ev.id]: 1 }; } await guardar(); programarNube(); pintarHoy(); };
       pant.querySelector('[data-nuevaver]').onclick = async e => { if (!av.viaje) { Object.assign(E.cal, { dia: av.d, ev: av.ev.id, cambia: true, idea: av.idea, mios: false, form: null }); E.lkTab = 'cal'; E.lkTocado = true; return ir('looks'); }
         const b = e.currentTarget; b.disabled = true; b.textContent = t('Rehaciendo la maleta…', 'Repacking…'); const cambia = await rehacerUno(av.viaje); toast(cambia ? t('Maleta rehecha con tu ropa nueva', 'Suitcase repacked with your new clothes') : t('Tu maleta sigue igual: la ropa nueva no la mejora', 'Your suitcase stays the same')); pintarHoy(); }; }
-    const be = $('at-elevab'); if (be) be.onclick = () => abrirElevar(pr.ids, oc, nuevos => { const antes = [...pr.ids]; pr.ids = [...pr.ids, ...nuevos]; trasElevar(antes, pr.ids, oc); pintarHoy(); $('at-elevab')?.focus({ preventScroll: true }); }); // 16/11, «Eleva tu look»: lo que añade se queda en el look de hoy
+    const be = $('at-elevab'); if (be) be.onclick = () => abrirElevar(pr.ids, oc, nuevos => { const antes = [...pr.ids]; pr.ids = [...pr.ids, ...nuevos]; alPlanDeHoy(pr, pr.ids); trasElevar(antes, pr.ids, oc); pintarHoy(); $('at-elevab')?.focus({ preventScroll: true }); }); // 16/11, «Eleva tu look»: lo que añade se queda en el look de hoy
     const bp = pant.querySelector('[data-puesto]'); if (bp) { bp.onclick = () => verPuesto(bp, z, ps, pr.como); if (LS.get('tc_ver_avatar')) requestAnimationFrame(() => requestAnimationFrame(() => verPuesto(bp, z, ps, pr.como, false, true))); }
     // 12/11 (Sheila, mensajes 2072, 2111 y 2119: «dónde está la opción para rechazar look»): una ✕ en la esquina del look, sin el texto «No me gusta»
     // que Gabriela quitó el 03/11. Una propuesta descartada no vuelve; un look guardado o del calendario solo se aparta por hoy. Con «Deshacer».
@@ -1418,6 +1422,13 @@ if (AT) (() => {
       // 05/12 (Gabriela, panel: «cambiar de sábado noche para sábado normal… cambiar entre todos los días»): «Intercambiar» marca un look y el siguiente que se toca
       // se cambia por él (solo la ropa: cada rato se queda con su día, su hora y su tiempo); tocar el mismo otra vez lo deja
       const mv = cap.dataset.mover, otroT = mv != null && mv !== '' && e.target.closest('[data-vjt]');
+      // 05/12 (Gabriela, panel: «no sé dónde se pueden editar los looks… ni añadir ni eliminar piezas»): tocar el look abre sus opciones, con palabras
+      const tt = !otroT && !e.target.closest('button') && e.target.closest('[data-vjt] .at-bal');
+      if (tt) { const i = tt.closest('[data-vjt]').dataset.vjt, d = v.plan[+i], bot = (k, txt) => `<button class="at-btn" data-vjmenu="${k}" style="display:block;width:100%;margin:10px 0 0">${txt}</button>`;
+        return abrirPanel(`${fDia(d.fecha, { weekday: 'long', day: 'numeric' })}${d.hora >= 19 ? ' · ' + t('noche', 'night') : ''}`, bot('vjed', t('Cambiar o quitar una prenda', 'Swap or remove a garment')) + bot('vjadd', t('Añadir una prenda', 'Add a garment')) + bot('vjotro', t('Otra opción para este look', 'Another option for this look')) + bot('vjmover', t('Intercambiar con otro día', 'Swap with another day')),
+          pan => pan.addEventListener('click', ev => { const c = ev.target.closest('[data-vjmenu]'); if (!c) return; pan.remove(); const k = c.dataset.vjmenu;
+            if (k === 'vjadd') { cap.querySelector(`[data-vjed="${i}"]`)?.click(); return setTimeout(() => document.querySelector('[data-vjadd]')?.click(), 60); }
+            cap.querySelector(`[data-${k}="${i}"]`)?.click(); })); }
       if (otroT && !e.target.closest('[data-vjotro],[data-vjed]')) { const a = v.plan[+mv], z = v.plan[+otroT.dataset.vjt]; cap.dataset.mover = ''; if (!a || !z || a === z) { cap.querySelectorAll('.at-vj-mv').forEach(x => x.classList.remove('at-vj-mv')); cap.querySelectorAll('[data-vjt]').forEach(x => x.style.outline = ''); return; }
         for (const k of ['ids', 'zspec', 'como', 'otros']) { const x = a[k]; a[k] = z[k]; z[k] = x; } v.editado = 1;
         viajeFueraDelCalendario(v); viajeAlCalendario(v); E.propuestas = []; await guardar(); abrirViaje(v.id); return toast(t('Looks intercambiados', 'Looks swapped')); }
