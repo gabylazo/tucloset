@@ -1598,6 +1598,14 @@ const Motor = (() => {
       m.x.ids.forEach(id => { usos.set(id, (usos.get(id) || 0) + 1); if (!noche) usosDia.set(id, (usosDia.get(id) || 0) + 1); }); hechos.add(m.x.ids.slice().sort().join()); (ropaDia.get(i) || ropaDia.set(i, new Set()).get(i)).add(nuc(m.x));
       plan.push({ fecha: fecha(i), oc: q.oc, sub: q.sub || null, ...(q.nombre ? { nombre: q.nombre, en: q.en } : {}), ...(q.txt ? { txt: q.txt } : {}), hora, ids: m.x.ids, zspec: m.x.zspec, como: m.x.como, w: { max: w.max, min: w.min, lluvia: w.lluvia, clave: w.clave } });
     };
+    // 05/12 (Gabriela, panel: «que se pudiese volver a hacer uno de los outfits de un día… reintentar, recrear el outfit para ver si me gusta más otra opción»): con
+    // o.solo = { i, hora, sub, oc, senal }, solo ese rato, con el resto del viaje (o.previos) ya en la maleta y sin repetir lo que no le gustó (o.excluir, claves de ids)
+    if (o.solo) { const { i, hora, sub, oc, senal } = o.solo;
+      for (const d of o.previos || []) { if (d.fecha === fecha(i) && d.hora === hora) continue; const k = (d.ids || []).slice().sort().join(); (d.ids || []).forEach(id => { usos.set(id, (usos.get(id) || 0) + 1); if (d.hora < 19) usosDia.set(id, (usosDia.get(id) || 0) + 1); });
+        hechos.add(k); const j = (o.dias || []).findIndex((_, x) => fecha(x) === d.fecha); if (j >= 0) (ropaDia.get(j) || ropaDia.set(j, new Set()).get(j)).add(nuc({ ids: d.ids || [] })); }
+      for (const k of o.excluir || []) hechos.add(k);
+      const q = hora >= 19 ? (senal ? { plan: sub === 'E7' ? 'Evento' : 'Viaje', sub, oc, senal: 1, K: .001 } : { ...qDe(sub || 'V4', true), K: .01 }) : sub && sub !== 'V1' && sub !== 'V2' ? qDe(sub, false) : deDia(i, o.dias[i]);
+      poner(i, q, hora); return { plan, T }; }
     // primero las señaladas (su ropa de fiesta entra antes de que el ahorro de la maleta la deje fuera), después los días y al final las demás noches
     noches.filter(q => q.senal).forEach(q => poner(q.i, q, 21));
     o.dias.forEach((w, i) => { const g = grupos(i, 'd').slice(0, 4); if (!g.length) return casa.has(i + 'd') ? null : poner(i, deDia(i, w), 12);
