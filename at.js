@@ -1344,7 +1344,7 @@ if (AT) (() => {
     const vs = viajes(), i = vs.indexOf(v); if (i < 0) return false; if (igual) { v.rehecho = n.rehecho; await guardar(); return false; }
     viajeFueraDelCalendario(v); vs[i] = n; viajeAlCalendario(n); E.propuestas = []; await guardar(); programarNube(); return true;
   }
-  const VIAJE_V = 4; let rehaciendo = false; // 4 (04/12): maleta económica, frío de verdad y planes «en casa» sin look (Gabriela, 3723); // 3 (20/11, 21:3x): los viajes de antes se rehacen con las noches que escribió y sin vestido con zapatillas de noche
+  const VIAJE_V = 5; let rehaciendo = false; // 5 (05/12): la maleta con criterio (estrenar, zapatillas para andar, sin americana de abrigo en ocio); // 4 (04/12): maleta económica, frío de verdad y planes «en casa» sin look (Gabriela, 3723); // 3 (20/11, 21:3x): los viajes de antes se rehacen con las noches que escribió y sin vestido con zapatillas de noche
   async function rehacerViajes() {
     if (rehaciendo || !E.perfil) return; const hoy = diaISO(new Date()), viejos = viajes().filter(v => (v.ver || 1) < VIAJE_V && v.desde >= hoy); if (!viejos.length) return; rehaciendo = true;
     try { for (const v of viejos) { try {
