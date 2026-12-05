@@ -1346,7 +1346,7 @@ if (AT) (() => {
   }
   const VIAJE_V = 5; let rehaciendo = false; // 5 (05/12): la maleta con criterio (estrenar, zapatillas para andar, sin americana de abrigo en ocio); // 4 (04/12): maleta económica, frío de verdad y planes «en casa» sin look (Gabriela, 3723); // 3 (20/11, 21:3x): los viajes de antes se rehacen con las noches que escribió y sin vestido con zapatillas de noche
   async function rehacerViajes() {
-    if (rehaciendo || !E.perfil) return; const hoy = diaISO(new Date()), viejos = viajes().filter(v => (v.ver || 1) < VIAJE_V && v.desde >= hoy); if (!viejos.length) return; rehaciendo = true;
+    if (rehaciendo || !E.perfil) return; const hoy = diaISO(new Date()), viejos = viajes().filter(v => (v.ver || 1) < Math.min(VIAJE_V, 4) && v.desde >= hoy && !v.editado); // 05/12 (Gabriela: «tenía seleccionados yo los looks… me los quitaste»): solo los de antes del cuestionario y nunca uno que ella haya tocado if (!viejos.length) return; rehaciendo = true;
     try { for (const v of viejos) { try {
       const n = await hacerViaje({ destino: v.destino, pais: v.pais, lat: v.lat, lon: v.lon, desde: v.desde, dias: v.dias, motivo: v.motivo, lugar: v.lugar, planes: v.planes, salidas: v.salidas, zap: v.zap, abajo: v.abajo, abr: v.abr, extras: v.motivo !== 'Oficina' && v.dias >= 3 && !(v.extras || []).includes('Noche') ? [...(v.extras || []), 'Noche'] : v.extras || [] });
       const ids = new Set([...n.plan.flatMap(d => d.ids), ...n.bano]); Object.assign(n, { id: v.id, destino: v.destino, pais: v.pais || n.pais, creado: v.creado, listo: (v.listo || []).filter(k => ids.has(k) || ['bano', 'paraguas'].includes(k)) });
@@ -1415,7 +1415,7 @@ if (AT) (() => {
       // se cambia por él (solo la ropa: cada rato se queda con su día, su hora y su tiempo); tocar el mismo otra vez lo deja
       const mv = cap.dataset.mover, otroT = mv != null && mv !== '' && e.target.closest('[data-vjt]');
       if (otroT && !e.target.closest('[data-vjotro],[data-vjed]')) { const a = v.plan[+mv], z = v.plan[+otroT.dataset.vjt]; cap.dataset.mover = ''; if (!a || !z || a === z) { cap.querySelectorAll('.at-vj-mv').forEach(x => x.classList.remove('at-vj-mv')); cap.querySelectorAll('[data-vjt]').forEach(x => x.style.outline = ''); return; }
-        for (const k of ['ids', 'zspec', 'como', 'otros']) { const x = a[k]; a[k] = z[k]; z[k] = x; }
+        for (const k of ['ids', 'zspec', 'como', 'otros']) { const x = a[k]; a[k] = z[k]; z[k] = x; } v.editado = 1;
         viajeFueraDelCalendario(v); viajeAlCalendario(v); E.propuestas = []; await guardar(); abrirViaje(v.id); return toast(t('Looks intercambiados', 'Looks swapped')); }
       const b = e.target.closest('.x,[data-vjk],[data-vjotra],[data-vjborrar],[data-vjcambia],[data-vjed],[data-vjotro],[data-vjmover]'); if (!b) return;
       if (b.dataset.vjmover != null) { const fig = b.closest('[data-vjt]'); cap.querySelectorAll('[data-vjt]').forEach(x => x.style.outline = ''); cap.dataset.mover = b.dataset.vjmover; if (fig) { fig.style.outline = '3px solid var(--oro, #C9A24B)'; fig.style.outlineOffset = '2px'; }
@@ -1428,12 +1428,12 @@ if (AT) (() => {
         let r; try { r = Motor.planViaje({ prendas: activas(), perfil: E.perfil, desde: v.desde, dias, lugar: v.lugar || 'ciudad', motivo: v.motivo, extras, nocheMano: !!v.nocheMano, planes: (v.planes || []).filter(x => x.i < v.dias), pro: true, colorEstacion: EST_COLOR[E.perfil?.colores?.est], maleta, ...(Number.isInteger(v.salidas) ? { noches: v.salidas } : {}),
           solo: { i: dias.findIndex((_, x) => masDias(v.desde, x) === d.fecha), hora: d.hora, sub: d.sub, oc: d.oc, senal: ['Nochebuena', 'Nochevieja'].includes(d.nombre) }, previos: v.plan, excluir: excl }); } catch (x) { r = null; }
         const n = r?.plan?.[0]; if (!n?.ids?.length) return toast(t('Con tu ropa no sale otra opción para este momento.', 'Your clothes don’t make another option for this moment.'));
-        Object.assign(d, { ids: n.ids, zspec: n.zspec, como: n.como, otros: excl.slice(-20) }); anotarCambio(null, null, n.ids, d.oc);
+        Object.assign(d, { ids: n.ids, zspec: n.zspec, como: n.como, otros: excl.slice(-20) }); v.editado = 1; anotarCambio(null, null, n.ids, d.oc);
         viajeFueraDelCalendario(v); viajeAlCalendario(v); E.propuestas = []; await guardar(); abrirViaje(v.id); return toast(t('Otra opción', 'Another option')); }
       // 05/12 (Gabriela, panel: «que te deje editar si quieres llevarte una cosa u otra»): en cada look del viaje, cambiar una prenda (como en Hoy); la maleta y el
       // calendario se ponen al día solos
       if (b.dataset.vjed != null) { const d = v.plan[+b.dataset.vjed]; if (!d) return; const ps = d.ids.map(P).filter(Boolean), pr = { ids: d.ids.slice(), ocasion: d.oc };
-        const hecho = async ids => { d.ids = ids; viajeFueraDelCalendario(v); viajeAlCalendario(v); E.propuestas = []; await guardar(); abrirViaje(v.id); };
+        const hecho = async ids => { d.ids = ids; v.editado = 1; viajeFueraDelCalendario(v); viajeAlCalendario(v); E.propuestas = []; await guardar(); abrirViaje(v.id); };
         const celda = (q, k) => `<button class="at-cel${conCat(q) ? '' : ' sin-cat'}" ${k}="${q.id}" aria-label="${esc(q.nombre)}"><img src="${urlCat(q) || ''}" alt=""></button>`;
         // 05/12 (Gabriela, panel: «tenía que estar una sudadera pero no quería ir con sudadera… no me deja elegir, por ejemplo, otro abrigo»): se puede cambiar por
         // cualquier prenda suya, de cualquier tipo (primero las del mismo tipo), quitarla o añadir otra. Es su maleta: lo que elige manda sobre los topes
