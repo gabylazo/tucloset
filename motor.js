@@ -1464,6 +1464,7 @@ const Motor = (() => {
   const diaMas = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
   function planViaje(o) {
     const N = o.dias.length, ocio = o.motivo !== 'Oficina', lugar = o.lugar || 'ciudad', fecha = i => diaMas(o.desde, i), extras = o.extras || [];
+    const altas = (o.prendas || []).map(p => String(p.creada || '').slice(0, 10)).filter(Boolean).sort(), ALTA_MEDIA = altas[Math.floor(altas.length / 2)] || '9999';
     const byId = new Map((o.prendas || []).map(p => [p.id, p])), T = N <= 4 || (o.maleta?.Calzado && o.maleta.Calzado <= 2) ? N : Math.max(2, Math.min(Math.ceil(N / 2), 5)), usos = new Map(), usosDia = new Map(), hechos = new Set(), plan = [];
     // 21/11: la ropa de cada día sin bolso ni accesorios; de día y de noche del mismo día, no la misma ropa con otro bolso (con lo aprendido de cada persona, el look que más le
     // gusta salía dos veces el mismo día)
@@ -1520,13 +1521,19 @@ const Motor = (() => {
       // (o.maleta: Calzado, Abajo, Abrigo) es su tope y pasarse cuesta el triple
       const MAL = o.maleta || {}, LIM = { Abrigo: MAL.Abrigo || (N <= 4 ? 1 : 2), Calzado: MAL.Calzado || (N <= 4 ? 2 : 3), Abajo: MAL.Abajo || (N <= 3 ? 2 : N <= 6 ? 3 : 4), Vestidos: N <= 3 ? 1 : 2, Bolsos: N <= 6 ? 2 : 3 }, CARO = { Abrigo: .36, Calzado: .24, Abajo: .3, Vestidos: .15, Bolsos: .18 };
       // de día, si hay noches, un par menos: el otro es el de la noche
-      const limDe = t => t === 'Calzado' && hora < 19 && noches.length ? Math.max(1, LIM[t] - 1) : LIM[t];
+      // (05/12) igual con lo de abajo: de día, uno menos, para que las cenas no salgan con los vaqueros del día
+      const limDe = t => (t === 'Calzado' || t === 'Abajo') && hora < 19 && noches.length ? Math.max(1, LIM[t] - 1) : LIM[t];
       // 05/12 (Gabriela, panel: «cuando digo 2 pantalones o falda es para abajo 2 cosas nada más máximo… dije dos abrigos, me pone una americana, una chaqueta y una
       // gabardina… abrigo incluye todo»): lo que contesta es un tope de verdad; en «abrigos» cuenta todo lo que va encima (abrigo, chaqueta, americana, cárdigan)
       const grupoMal = p => !p ? null : p.tipo === 'Abrigo' || (p.tipo === 'Arriba' && ficha(p, {}).cat === 'capa') ? 'Abrigo' : p.tipo;
       const enGrupo = {}; for (const id of usos.keys()) { const g = grupoMal(byId.get(id)); if (g) enGrupo[g] = (enGrupo[g] || 0) + 1; }
       const cabe = c => Object.entries(MAL).every(([g, n]) => (enGrupo[g] || 0) + c.x.ids.filter(id => !usos.has(id) && grupoMal(byId.get(id)) === g).length <= n);
       const nuevaCuesta = t => limDe(t) != null && (enMaleta[t] || 0) >= limDe(t) ? CARO[t] * (MAL[t] ? 3 : 1) / (q.senal ? .03 : K) * ((enMaleta[t] || 0) - limDe(t) + 1) : 0;
+      // 05/12 (Gabriela, panel: «una americana… tiene muchísimos más abrigos que abriguen más… no va a salir a un evento… es ocio»): en un viaje de ocio, primero sin
+      // americanas, salvo en una noche señalada o un evento; si sin ellas no sale nada con un zapato suyo, con ellas
+      if (ocio && !q.senal && !q.sinAm && q.plan !== 'Evento' && !/^E/.test(q.sub || '') && (q.prendas || o.prendas).some(p => ficha(p, {}).subtipo === 'americana')) {
+        const m = elegir(i, { ...q, sinAm: 1, prendas: (q.prendas || o.prendas).filter(p => ficha(p, {}).subtipo !== 'americana') }, hora);
+        if (m && m.l.calzado && !m.l.calzado.muestra) return m; }
       // 04/12 (Gabriela, 3723): con frío (de noche, la mínima; de día, la media, 15° o menos), primero sin vestidos ni faldas, salvo en una noche señalada
       const w0 = o.dias[i], tR = hora >= 19 ? w0.min + 1 : (w0.t ?? Math.round((2 * w0.max + w0.min) / 3));
       if (!q.senal && !q.conFrio && tR <= 15 && q.plan !== 'Playa' && !/^S/.test(q.sub || '')) {
@@ -1560,8 +1567,21 @@ const Motor = (() => {
       if (!ls.length) return null;
       const K = q.K || .03, max = Math.max(...ls.map(({ l }) => l.nota ?? 0)), noche = hora >= 19;
       let mejor = null, min = 1e9;
+      // 05/12 (Gabriela, panel, la maleta de Pablo: «tiene que jugar también con las últimas cosas que se añaden… se quieren estrenar»; «le puse dos pares y en todo
+      // el viaje solamente lleva unas botas… va a caminar por la ciudad»; «una americana… tiene muchísimos más abrigos que abriguen más… es ocio»), en nota:
+      // estrenar lo último que se subió (−0,05 cada prenda, hasta 3), zapato para andar en los planes de día (zapatillas −0,2; tacón +0,2;
+      // de vestir +0,12), de noche sin zapatillas (+0,1), en un viaje de ocio la americana no es el abrigo (+0,2, salvo noche señalada o evento) y el abrigo nuevo
+      // que no abriga para la mínima del viaje (+0,1)
+      const Kef = q.senal ? .03 : K, dia = hora < 19, andar = dia && q.plan !== 'Playa' && !/^[SOE]/.test(q.sub || ''), tMinViaje = Math.min(...o.dias.map(w => w.min));
+      // «lo último que se añade»: lo subido en los 21 días de antes del viaje y después del grueso del clóset (la mediana de las fechas de alta), sin estrenar
+      const estrena = p => p && !(p.usos?.length) && p.creada && String(p.creada).slice(0, 10) > ALTA_MEDIA && Date.parse(o.desde) - Date.parse(p.creada) <= 21 * 864e5;
+      const extraViaje = c => { let x = 0, n = 0; for (const id of c.x.ids) { const p = byId.get(id); if (estrena(p) && n < 3) { n++; x -= .05; } if (p?.tipo === 'Abrigo' && !usos.has(id) && (ficha(p, {}).tmin ?? 0) > tMinViaje + 2) x += .1; }
+        const z = c.l.calzado && !c.l.calzado.muestra ? c.l.calzado._f : null;
+        if (z && andar) x += z.subtipo === 'zapatillas' ? -.2 : (z.tacon_num || 0) >= 2 ? .2 : (z.form ?? 2) >= 3 ? .12 : 0; else if (z && !dia && !/^S/.test(q.sub || '') && z.subtipo === 'zapatillas') x += .1;
+        if (ocio && !q.senal && q.plan !== 'Evento' && !/^E/.test(q.sub || '') && c.x.ids.some(id => ficha(byId.get(id) || {}, {}).subtipo === 'americana')) x += .2;
+        return x / Kef; };
       for (const c of ls) {
-        let s = (max - (c.l.nota ?? 0)) / K + calz(c.l);
+        let s = (max - (c.l.nota ?? 0)) / K + calz(c.l) + extraViaje(c);
         for (const id of c.x.ids) { const p = byId.get(id); if (!p) continue; const n = usos.get(id) || 0;
           if (!n) s += 1 + nuevaCuesta(p.tipo); else if (p.tipo === 'Arriba' && ficha(p, {}).cat !== 'capa') s += 2.2 * n;
           if (!noche && ['Calzado', 'Bolsos'].includes(p.tipo) && (usosDia.get(id) || 0) >= T) s += 1.5 * ((usosDia.get(id) || 0) - T + 1); } // cada uso de más, más caro
