@@ -1462,13 +1462,29 @@ const Motor = (() => {
     return { partes: out, marcas };
   }
   const diaMas = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  // 06/12 (Gabriela, panel: «en los hombres puedes preguntar si quieren llevar camisas, sudaderas, camisetas y polos… las preguntas no son iguales para un perfil de hombre
+  // o de mujer»): lo que marca en «¿Qué llevas para arriba?» (o.arriba) deja en la maleta solo esas partes de arriba (y, en mujer, vestidos solo si los marca). Si con eso no
+  // queda ninguna, no se filtra. Las capas (cárdigan, chaleco) y lo de deporte no cuentan
+  const GR_ARR = { camisetas: /^(camiseta(?!_tirantes)|henley)/, camisas: /^(camisa|blusa)/, polos: /^polo/, sudaderas: /^sudadera/, jerseis: /^jersey/, tops: /^(top(?!_deportivo)|body|camiseta_tirantes)/ };
+  function conArriba(o) {
+    const sel = (o.arriba || []).filter(k => GR_ARR[k] || k === 'vestidos'); if (!sel.length) return o;
+    const H = o.perfil?.ropa === 'hombre', grA = H ? { ...GR_ARR, camisetas: /^(camiseta|henley)/ } : GR_ARR;
+    const es = p => { const f = ficha(p, {}); return p.tipo === 'Vestidos' ? 'vestido' : p.tipo === 'Arriba' && f.cat !== 'capa' && f.subtipo !== 'top_deportivo' ? f.subtipo || '' : null; };
+    const vale = p => { const s = es(p); if (s == null) return true; if (s === 'vestido') return H || sel.includes('vestidos'); return sel.some(k => grA[k] && grA[k].test(s)); };
+    const ps = (o.prendas || []).filter(vale);
+    return ps.some(p => p.tipo === 'Arriba' && es(p) != null) ? { ...o, prendas: ps } : o;
+  }
   function planViaje(o) {
+    o = conArriba(o);
     const N = o.dias.length, ocio = o.motivo !== 'Oficina', lugar = o.lugar || 'ciudad', fecha = i => diaMas(o.desde, i), extras = o.extras || [];
     const altas = (o.prendas || []).map(p => String(p.creada || '').slice(0, 10)).filter(Boolean).sort(), ALTA_MEDIA = altas[Math.floor(altas.length / 2)] || '9999';
     const byId = new Map((o.prendas || []).map(p => [p.id, p])), T = N <= 4 || (o.maleta?.Calzado && o.maleta.Calzado <= 2) ? N : Math.max(2, Math.min(Math.ceil(N / 2), 5)), usos = new Map(), usosDia = new Map(), hechos = new Set(), plan = [];
     // 21/11: la ropa de cada día sin bolso ni accesorios; de día y de noche del mismo día, no la misma ropa con otro bolso (con lo aprendido de cada persona, el look que más le
     // gusta salía dos veces el mismo día)
     const ropaDia = new Map(), nuc = x => x.ids.filter(id => !['Bolsos', 'Accesorios'].includes(byId.get(id)?.tipo)).sort().join();
+    // 06/12 (Gabriela, panel: «si te pongo que quiero un pantalón y un par de zapatos, intenta cambiar la parte de arriba, pero no me pongas lo mismo de noche… las personas
+    // se bañan y se cambian de ropa»): la parte de arriba (o el vestido) de cada día, para que la noche no la repita, y en todo el viaje, primero las que aún no han salido
+    const arribaDia = new Map(), tops = ids => ids.filter(id => { const p = byId.get(id); return p && (p.tipo === 'Vestidos' || (p.tipo === 'Arriba' && ficha(p, {}).cat !== 'capa')); });
     // 18/11 (Gabriela, panel: «que le puedas decir si vas a salir de fiesta qué día, si vas a cenar y ese tipo de planes y lo tenga en cuenta»): los planes con su día
     // (o.planes = [{ i, sub }]): los de noche (N*, E1, E3, E4, V4) son una noche fija ese día; los de día (D*, E2, E6, V3, «Playa») cambian el plan de ese día
     const SUBN = /^(N\d|E[134]|V4)$/, nomSub = id => { const x = SUBS.get(id); return x ? { nombre: x.nombre, en: x.en || x.nombre } : {}; };
@@ -1531,6 +1547,9 @@ const Motor = (() => {
       const nuevaCuesta = t => limDe(t) != null && (enMaleta[t] || 0) >= limDe(t) ? CARO[t] * (MAL[t] ? 3 : 1) / (q.senal ? .03 : K) * ((enMaleta[t] || 0) - limDe(t) + 1) : 0;
       // 05/12 (Gabriela, panel: «una americana… tiene muchísimos más abrigos que abriguen más… no va a salir a un evento… es ocio»): en un viaje de ocio, primero sin
       // americanas, salvo en una noche señalada o un evento; si sin ellas no sale nada con un zapato suyo, con ellas
+      // 06/12: primero, sin las partes de arriba (ni vestidos) que ya han salido en el viaje; si así no sale un look con un zapato suyo, con todas (la noche nunca repite la del día)
+      if (!q.topNuevo) { const ya = new Set([...usos.keys()].filter(id => tops([id]).length));
+        if (ya.size) { const m = elegir(i, { ...q, topNuevo: 1, prendas: (q.prendas || o.prendas).filter(p => !ya.has(p.id)) }, hora); if (m && m.l.calzado && !m.l.calzado.muestra) return m; } }
       if (ocio && !q.senal && !q.sinAm && q.plan !== 'Evento' && !/^E/.test(q.sub || '') && (q.prendas || o.prendas).some(p => ficha(p, {}).subtipo === 'americana')) {
         const m = elegir(i, { ...q, sinAm: 1, prendas: (q.prendas || o.prendas).filter(p => ficha(p, {}).subtipo !== 'americana') }, hora);
         if (m && m.l.calzado && !m.l.calzado.muestra) return m; }
@@ -1564,6 +1583,8 @@ const Motor = (() => {
       if (hora >= 19 && !/^S/.test(q.sub || '')) { const feo = ({ l }) => l.calzado?._f?.subtipo === 'zapatillas' && (!!l.vestido || /^falda/.test(l.abajo?._f?.subtipo || '')); if (ls.some(c => !feo(c))) ls = ls.filter(c => !feo(c)); }
       const yaHoy = ropaDia.get(i); if (yaHoy && ls.some(c => !yaHoy.has(nuc(c.x)))) ls = ls.filter(c => !yaHoy.has(nuc(c.x)));
       if (Object.keys(MAL).length) ls = ls.filter(cabe); // el tope que contestó no se pasa nunca: sin ningún look que quepa, ese rato se queda sin look
+      { const hoy = arribaDia.get(i), deHoy = c => !!hoy && tops(c.x.ids).some(id => hoy.has(id)), estrena = c => tops(c.x.ids).length > 0 && tops(c.x.ids).every(id => !usos.has(id));
+        if (ls.some(c => !deHoy(c))) ls = ls.filter(c => !deHoy(c)); if (ls.some(estrena)) ls = ls.filter(estrena); }
       if (!ls.length) return null;
       const K = q.K || .03, max = Math.max(...ls.map(({ l }) => l.nota ?? 0)), noche = hora >= 19;
       let mejor = null, min = 1e9;
@@ -1595,14 +1616,14 @@ const Motor = (() => {
     const poner = (i, q, hora) => {
       let m = elegir(i, q, hora); for (let r = reserva(q); !m && r; r = reserva(r)) m = elegir(i, r, hora);
       if (!m) return; const w = o.dias[i], noche = hora >= 19;
-      m.x.ids.forEach(id => { usos.set(id, (usos.get(id) || 0) + 1); if (!noche) usosDia.set(id, (usosDia.get(id) || 0) + 1); }); hechos.add(m.x.ids.slice().sort().join()); (ropaDia.get(i) || ropaDia.set(i, new Set()).get(i)).add(nuc(m.x));
+      m.x.ids.forEach(id => { usos.set(id, (usos.get(id) || 0) + 1); if (!noche) usosDia.set(id, (usosDia.get(id) || 0) + 1); }); hechos.add(m.x.ids.slice().sort().join()); (ropaDia.get(i) || ropaDia.set(i, new Set()).get(i)).add(nuc(m.x)); tops(m.x.ids).forEach(id => (arribaDia.get(i) || arribaDia.set(i, new Set()).get(i)).add(id));
       plan.push({ fecha: fecha(i), oc: q.oc, sub: q.sub || null, ...(q.nombre ? { nombre: q.nombre, en: q.en } : {}), ...(q.txt ? { txt: q.txt } : {}), hora, ids: m.x.ids, zspec: m.x.zspec, como: m.x.como, w: { max: w.max, min: w.min, lluvia: w.lluvia, clave: w.clave } });
     };
     // 05/12 (Gabriela, panel: «que se pudiese volver a hacer uno de los outfits de un día… reintentar, recrear el outfit para ver si me gusta más otra opción»): con
     // o.solo = { i, hora, sub, oc, senal }, solo ese rato, con el resto del viaje (o.previos) ya en la maleta y sin repetir lo que no le gustó (o.excluir, claves de ids)
     if (o.solo) { const { i, hora, sub, oc, senal } = o.solo;
       for (const d of o.previos || []) { if (d.fecha === fecha(i) && d.hora === hora) continue; const k = (d.ids || []).slice().sort().join(); (d.ids || []).forEach(id => { usos.set(id, (usos.get(id) || 0) + 1); if (d.hora < 19) usosDia.set(id, (usosDia.get(id) || 0) + 1); });
-        hechos.add(k); const j = (o.dias || []).findIndex((_, x) => fecha(x) === d.fecha); if (j >= 0) (ropaDia.get(j) || ropaDia.set(j, new Set()).get(j)).add(nuc({ ids: d.ids || [] })); }
+        hechos.add(k); const j = (o.dias || []).findIndex((_, x) => fecha(x) === d.fecha); if (j >= 0) { (ropaDia.get(j) || ropaDia.set(j, new Set()).get(j)).add(nuc({ ids: d.ids || [] })); tops(d.ids || []).forEach(id => (arribaDia.get(j) || arribaDia.set(j, new Set()).get(j)).add(id)); } }
       for (const k of o.excluir || []) hechos.add(k);
       const q = hora >= 19 ? (senal ? { plan: sub === 'E7' ? 'Evento' : 'Viaje', sub, oc, senal: 1, K: .001 } : { ...qDe(sub || 'V4', true), K: .01 }) : sub && sub !== 'V1' && sub !== 'V2' ? qDe(sub, false) : deDia(i, o.dias[i]);
       poner(i, q, hora); return { plan, T }; }

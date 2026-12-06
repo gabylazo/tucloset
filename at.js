@@ -1363,7 +1363,7 @@ if (AT) (() => {
   async function rehacerViajes() {
     if (rehaciendo || !E.perfil) return; const hoy = diaISO(new Date()), viejos = viajes().filter(v => (v.ver || 1) < Math.min(VIAJE_V, 4) && v.desde >= hoy && !v.editado); // 05/12 (Gabriela: «tenía seleccionados yo los looks… me los quitaste»): solo los de antes del cuestionario y nunca uno que ella haya tocado if (!viejos.length) return; rehaciendo = true;
     try { for (const v of viejos) { try {
-      const n = await hacerViaje({ destino: v.destino, pais: v.pais, lat: v.lat, lon: v.lon, desde: v.desde, dias: v.dias, motivo: v.motivo, lugar: v.lugar, planes: v.planes, salidas: v.salidas, zap: v.zap, abajo: v.abajo, abr: v.abr, extras: v.motivo !== 'Oficina' && v.dias >= 3 && !(v.extras || []).includes('Noche') ? [...(v.extras || []), 'Noche'] : v.extras || [] });
+      const n = await hacerViaje({ destino: v.destino, pais: v.pais, lat: v.lat, lon: v.lon, desde: v.desde, dias: v.dias, motivo: v.motivo, lugar: v.lugar, planes: v.planes, salidas: v.salidas, zap: v.zap, abajo: v.abajo, abr: v.abr, arriba: v.arriba, extras: v.motivo !== 'Oficina' && v.dias >= 3 && !(v.extras || []).includes('Noche') ? [...(v.extras || []), 'Noche'] : v.extras || [] });
       const ids = new Set([...n.plan.flatMap(d => d.ids), ...n.bano]); Object.assign(n, { id: v.id, destino: v.destino, pais: v.pais || n.pais, creado: v.creado, listo: (v.listo || []).filter(k => ids.has(k) || ['bano', 'paraguas'].includes(k)) });
       const vs = viajes(), i = vs.indexOf(v); if (i < 0) continue; viajeFueraDelCalendario(v); vs[i] = n; viajeAlCalendario(n);
       if ($('at-viaje')?.dataset.vj === v.id) abrirViaje(v.id);
@@ -1399,8 +1399,8 @@ if (AT) (() => {
     // son las que escribe; si no escribe nada, la app pone las suyas, como antes
     const extras = planes.some(x => x.f) ? (f.extras || []).filter(x => x !== 'Noche') : f.salidas != null ? [...(f.extras || []).filter(x => x !== 'Noche'), 'Noche'] : f.extras;
     // 04/12 (cuestionario): sus respuestas, como tope de la maleta y número de salidas
-    const maleta = Object.fromEntries([['Calzado', f.zap], ['Abajo', f.abajo], ['Abrigo', f.abr]].filter(([, n]) => n > 0)), resp = { salidas: f.salidas ?? null, zap: f.zap ?? null, abajo: f.abajo ?? null, abr: f.abr ?? null };
-    const { plan } = Motor.planViaje({ prendas: activas(), perfil: E.perfil, desde: f.desde, dias: tv.dias, lugar: f.lugar || 'ciudad', motivo: f.motivo, extras, nocheMano: !!f.nocheMano, planes, pro: true, colorEstacion: EST_COLOR[E.perfil?.colores?.est], maleta, ...(Number.isInteger(f.salidas) ? { noches: f.salidas } : {}) });
+    const maleta = Object.fromEntries([['Calzado', f.zap], ['Abajo', f.abajo], ['Abrigo', f.abr]].filter(([, n]) => n > 0)), resp = { salidas: f.salidas ?? null, zap: f.zap ?? null, abajo: f.abajo ?? null, abr: f.abr ?? null, arriba: f.arriba?.length ? f.arriba.slice() : null };
+    const { plan } = Motor.planViaje({ prendas: activas(), perfil: E.perfil, desde: f.desde, dias: tv.dias, lugar: f.lugar || 'ciudad', motivo: f.motivo, extras, nocheMano: !!f.nocheMano, planes, pro: true, arriba: f.arriba, colorEstacion: EST_COLOR[E.perfil?.colores?.est], maleta, ...(Number.isInteger(f.salidas) ? { noches: f.salidas } : {}) });
     const tmin = Math.min(...tv.dias.map(w => w.min)), tmax = Math.max(...tv.dias.map(w => w.max));
     if (!plan.length) { const e = new Error('sinlooks'); const g = n => String(n).replace('-', '−'); e.temp = t(`de ${g(tmin)}° a ${g(tmax)}°`, `${g(tmin)}° to ${g(tmax)}°`); e.falta = tmax < 12 ? t('te hace falta ropa de más abrigo', 'you need warmer clothes') : tmin > 22 ? t('te hace falta ropa más fresca', 'you need lighter clothes') : ''; throw e; }
     // de playa: la ropa de baño va en la maleta aunque no salga en ningún look (una pieza por cada dos días, hasta cuatro; primero las que más se pone)
@@ -1453,7 +1453,7 @@ if (AT) (() => {
         const dias = Array.from({ length: v.dias }, (_, x) => { const f = masDias(v.desde, x), w = (v.plan.find(y => y.fecha === f) || d).w; return { ...w, t: Math.round((2 * w.max + w.min) / 3), viento: 8, uv: 3 }; });
         const maleta = Object.fromEntries([['Calzado', v.zap], ['Abajo', v.abajo], ['Abrigo', v.abr]].filter(([, n]) => n > 0)), conTxt = (v.planes || []).some(x => x.f);
         const extras = conTxt ? (v.extras || []).filter(x => x !== 'Noche') : v.salidas != null ? [...(v.extras || []).filter(x => x !== 'Noche'), 'Noche'] : v.extras;
-        let r; try { r = Motor.planViaje({ prendas: activas(), perfil: E.perfil, desde: v.desde, dias, lugar: v.lugar || 'ciudad', motivo: v.motivo, extras, nocheMano: !!v.nocheMano, planes: (v.planes || []).filter(x => x.i < v.dias), pro: true, colorEstacion: EST_COLOR[E.perfil?.colores?.est], maleta, ...(Number.isInteger(v.salidas) ? { noches: v.salidas } : {}),
+        let r; try { r = Motor.planViaje({ prendas: activas(), perfil: E.perfil, desde: v.desde, dias, lugar: v.lugar || 'ciudad', motivo: v.motivo, extras, nocheMano: !!v.nocheMano, planes: (v.planes || []).filter(x => x.i < v.dias), pro: true, arriba: v.arriba, colorEstacion: EST_COLOR[E.perfil?.colores?.est], maleta, ...(Number.isInteger(v.salidas) ? { noches: v.salidas } : {}),
           solo: { i: dias.findIndex((_, x) => masDias(v.desde, x) === d.fecha), hora: d.hora, sub: d.sub, oc: d.oc, senal: ['Nochebuena', 'Nochevieja'].includes(d.nombre) }, previos: v.plan, excluir: excl }); } catch (x) { r = null; }
         const n = r?.plan?.[0]; if (!n?.ids?.length) return toast(t('Con tu ropa no sale otra opción para este momento.', 'Your clothes don’t make another option for this moment.'));
         apuntarViaje(v); Object.assign(d, { ids: n.ids, zspec: n.zspec, como: n.como, otros: excl.slice(-20) }); v.editado = 1; anotarCambio(null, null, n.ids, d.oc);
@@ -1490,7 +1490,7 @@ if (AT) (() => {
             toast(n ? t(`Guardado en este look y en ${n} más`, `Saved in this look and ${n} more`) : t('Guardado en este look', 'Saved in this look'), [t('Deshacer', 'Undo'), () => deshacerViaje(v)]); }));
         return; }
       // 18/11 (Gabriela: los planes con su día también en un viaje ya hecho): el formulario con sus datos; al guardarlo se rehace la maleta y se queda lo marcado
-      if (b.dataset.vjcambia != null) { E.vjForm = { destino: v.destino, destino0: v.destino, lat: v.lat, lon: v.lon, pais: v.pais, desde: v.desde, dias: v.dias, motivo: v.motivo, extras: [...(v.extras || [])], nocheMano: v.nocheMano, salidas: v.salidas ?? null, zap: v.zap ?? null, abajo: v.abajo ?? null, abr: v.abr ?? null, lugar: v.lugar || 'ciudad', planes: (v.planes || []).map(x => ({ ...x })), textos: v.textos ? v.textos.map(x => ({ ...x })) : null, itin: v.itin || '', modo: v.modo || 'dias', edita: v.id }; return formViaje(cap, X, cerrar); }
+      if (b.dataset.vjcambia != null) { E.vjForm = { destino: v.destino, destino0: v.destino, lat: v.lat, lon: v.lon, pais: v.pais, desde: v.desde, dias: v.dias, motivo: v.motivo, extras: [...(v.extras || [])], nocheMano: v.nocheMano, salidas: v.salidas ?? null, zap: v.zap ?? null, abajo: v.abajo ?? null, abr: v.abr ?? null, arriba: v.arriba ? [...v.arriba] : null, lugar: v.lugar || 'ciudad', planes: (v.planes || []).map(x => ({ ...x })), textos: v.textos ? v.textos.map(x => ({ ...x })) : null, itin: v.itin || '', modo: v.modo || 'dias', edita: v.id }; return formViaje(cap, X, cerrar); }
       if (b.classList.contains('x')) return cerrar();
       if (b.dataset.vjk) { const k = b.dataset.vjk, on = !v.listo.includes(k); v.listo = on ? [...v.listo, k] : v.listo.filter(x => x !== k); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); return guardar(); }
       if (b.dataset.vjotra != null) return abrirViaje();
@@ -1539,11 +1539,18 @@ if (AT) (() => {
     const idaTxt = () => t('Ida: ', 'Leaving ') + fDia(F.desde, { weekday: 'short', day: 'numeric', month: 'short' });
     // 04/12 (Gabriela, notas de voz 3731–3734: «en vez de pasar el itinerario… genera un cuestionario: cuántos tipos de zapatos quieres, cuántas noches vas a salir,
     // cuántos jeans… y quitamos lo del itinerario»): cuatro preguntas; sin contestar, la maleta económica de la app
+    // 06/12 (Gabriela, panel: «en los hombres puedes preguntar si quieren llevar camisas, sudaderas, camisetas y polos… las preguntas no son iguales»): según el perfil,
+    // «Pantalones» o «Pantalones y faldas», y «¿Qué llevas para arriba?» con lo suyo; sin marcar nada, lo que haga falta
+    const HV = E.perfil?.ropa === 'hombre';
+    const ARR_VJ = HV ? [['camisetas', t('Camisetas', 'T-shirts')], ['camisas', t('Camisas', 'Shirts')], ['polos', t('Polos', 'Polo shirts')], ['sudaderas', t('Sudaderas', 'Sweatshirts')], ['jerseis', t('Jerséis', 'Jumpers')]]
+      : [['camisetas', t('Camisetas', 'T-shirts')], ['camisas', t('Blusas y camisas', 'Blouses and shirts')], ['tops', t('Tops', 'Tops')], ['jerseis', t('Jerséis', 'Jumpers')], ['sudaderas', t('Sudaderas', 'Sweatshirts')], ['vestidos', t('Vestidos', 'Dresses')]];
+    F.arriba = (F.arriba || []).filter(k => ARR_VJ.some(([x]) => x === k));
     const PREG_VJ = [['salidas', 'luna', t('Salidas de noche', 'Nights out'), null, () => Math.max(0, Math.min(F.dias - 1, 7))], ['zap', 'zapato', t('Pares de zapatos', 'Pairs of shoes'), null, 4],
-      ['abajo', 'pantalon', t('Pantalones y faldas', 'Trousers and skirts'), null, 5], ['abr', 'abrigo', t('Abrigos', 'Coats'), null, 3]];
+      ['abajo', 'pantalon', HV ? t('Pantalones', 'Trousers') : t('Pantalones y faldas', 'Trousers and skirts'), null, 5], ['abr', 'abrigo', t('Abrigos', 'Coats'), null, 3]];
     function nomPreg(k, n) {
       if (k === 'salidas') return n == null ? t('Salidas de noche: las que toquen', 'Nights out: as usual') : n === 0 ? t('Sin salidas de noche', 'No nights out') : t(`${n} ${n === 1 ? 'salida' : 'salidas'} de noche`, `${n} night${n === 1 ? '' : 's'} out`);
       if (k === 'zap') return n == null ? t('Zapatos: los que hagan falta', 'Shoes: as needed') : t(`${n} ${n === 1 ? 'par' : 'pares'} de zapatos`, `${n} pair${n === 1 ? '' : 's'} of shoes`);
+      if (k === 'abajo' && HV) return n == null ? t('Pantalones: los que hagan falta', 'Trousers: as needed') : n === 1 ? t('1 pantalón', '1 pair of trousers') : t(`${n} pantalones`, `${n} trousers`);
       if (k === 'abajo') return n == null ? t('Pantalones y faldas: los que hagan falta', 'Trousers and skirts: as needed') : n === 1 ? t('1 pantalón o falda', '1 pair of trousers or a skirt') : t(`${n} pantalones o faldas`, `${n} trousers or skirts`);
       return n == null ? t('Abrigos: los que hagan falta', 'Coats: as needed') : t(`${n} ${n === 1 ? 'abrigo' : 'abrigos'}`, `${n} coat${n === 1 ? '' : 's'}`);
     }
@@ -1556,6 +1563,7 @@ if (AT) (() => {
         ${fila('pin', 'vj-lugar', nomLugar(F.lugar), `<select id="vj-lugar" class="ag-nat" aria-label="${t('Plan del viaje', 'Kind of trip')}">${LUGARES.map(([k]) => `<option value="${k}"${k === F.lugar ? ' selected' : ''}>${nomLugar(k)}</option>`).join('')}</select>`)}
         ${fila('percha', 'vj-motivo', nomMotivo(F.motivo), `<select id="vj-motivo" class="ag-nat" aria-label="${t('Motivo del viaje', 'Purpose of the trip')}">${['Diario', 'Oficina'].map(m => `<option value="${m}"${m === F.motivo ? ' selected' : ''}>${nomMotivo(m)}</option>`).join('')}</select>`)}
         ${PREG_VJ.map(([k, ic, et, , max]) => fila(ic, 'vj-' + k, nomPreg(k, F[k]), `<select id="vj-${k}" class="ag-nat" aria-label="${et}"><option value=""${F[k] == null ? ' selected' : ''}>${nomPreg(k, null)}</option>${Array.from({ length: (typeof max === 'function' ? max() : max) + 1 }, (_, n) => n).filter(n => k === 'salidas' || n > 0).map(n => `<option value="${n}"${F[k] === n ? ' selected' : ''}>${nomPreg(k, n)}</option>`).join('')}</select>`)).join('')}
+        <div class="at-uso at-vj-arr" role="group" aria-labelledby="vj-arr-t" style="gap: 6px"><span class="at-uso-t" id="vj-arr-t">${t('¿Qué llevas para arriba?', 'Which tops are you packing?')}</span>${ARR_VJ.map(([k, txt]) => `<button type="button" class="at-uso-b" data-vjarr="${k}" aria-pressed="${F.arriba.includes(k)}" style="border-left-width: 1px">${txt}</button>`).join('')}</div>
         <p class="at-vj-error" role="alert"></p>
         <button class="at-btn" type="submit">${edita ? t('Rehacer la maleta', 'Repack my suitcase') : t('Preparar la maleta', 'Pack my suitcase')}</button>
       </form>${viajes().length && !edita ? `<h2 class="at-vj-h2">${t('Tus viajes', 'Your trips')}</h2><div class="at-enlaces at-vj-lista">${viajes().map(v => `<button class="at-enlace" data-vjver="${v.id}">${esc(v.destino)} · ${rango(v)}</button>`).join('')}</div>` : ''}`;
@@ -1580,7 +1588,8 @@ if (AT) (() => {
       $('vj-desde-v').textContent = idaTxt(); $('vj-dias-v').textContent = nDias(F.dias); $('vj-lugar-v').textContent = nomLugar(F.lugar); $('vj-motivo-v').textContent = nomMotivo(F.motivo);
       for (const k of ['salidas', 'zap', 'abajo', 'abr']) if ($('vj-' + k + '-v')) $('vj-' + k + '-v').textContent = nomPreg(k, F[k]); pideClima(); };
     cap.onclick = e => {
-      const b = e.target.closest('.x,[data-vjver],[data-vjmodo]'); if (!b) return; e.preventDefault(); lee();
+      const b = e.target.closest('.x,[data-vjver],[data-vjmodo],[data-vjarr]'); if (!b) return; e.preventDefault(); lee();
+      if (b.dataset.vjarr) { const k = b.dataset.vjarr, on = !F.arriba.includes(k); F.arriba = on ? [...F.arriba, k] : F.arriba.filter(x => x !== k); return b.setAttribute('aria-pressed', on); }
       if (b.dataset.vjmodo) { if (F.modo === b.dataset.vjmodo) return; F.modo = b.dataset.vjmodo; formViaje(cap, X, cerrar); return cap.querySelector(F.modo === 'itin' ? '#vj-itin' : '[data-vjtd="0"]')?.focus(); }
       if (b.classList.contains('x')) { E.vjForm = null; return cerrar(); }
       if (b.dataset.vjver) return abrirViaje(b.dataset.vjver);
