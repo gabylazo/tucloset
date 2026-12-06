@@ -462,8 +462,8 @@ if (AT) (() => {
         : `<p class="at-con-txt">${t('No tienes otra prenda de este tipo en tu clóset.', 'You have no other garment of this kind in your closet.')}</p>`);
     abrirPanel(t('Cambiar esta prenda', 'Swap this garment'), html, cap => {
       cap.querySelector('[data-camficha]').onclick = () => { cap.remove(); abrirFicha(id); };
-      const qz = cap.querySelector('[data-quitapz]'); if (qz) qz.onclick = () => { cap.remove(); if (alHecho) { alHecho(pr.ids.filter(x => x !== id)); return toast(t(`Sin ${p.nombre.toLowerCase()}`, `Without ${p.nombre.toLowerCase()}`)); } const nuevo = { ...pr, ids: pr.ids.filter(x => x !== id), cambiada: 1, orig: pr.orig || pr }; if (nuevo.tipo === 'conjunto') { delete nuevo.tipo; delete nuevo.c; } alPlanDeHoy(pr, nuevo.ids);
-        const i = E.propuestas.indexOf(pr); if (i >= 0) E.propuestas[i] = nuevo; else { E.propuestas.unshift(nuevo); E.hoyIdx = 0; } pintarHoy(); toast(t(`Sin ${p.nombre.toLowerCase()}`, `Without ${p.nombre.toLowerCase()}`)); };
+      const qz = cap.querySelector('[data-quitapz]'); if (qz) qz.onclick = async () => { if (!await confirmar(t(`¿Quitar ${p.nombre.toLowerCase()} del look?`, `Remove ${p.nombre.toLowerCase()} from the look?`), t('Se quita solo de este look.', 'It leaves this look only.'), t('Quitar', 'Remove'))) return; cap.remove(); if (alHecho) { const antes = pr.ids.slice(); alHecho(pr.ids.filter(x => x !== id)); return toast(t(`Sin ${p.nombre.toLowerCase()}`, `Without ${p.nombre.toLowerCase()}`), [t('Deshacer', 'Undo'), () => alHecho(antes)]); } const nuevo = { ...pr, ids: pr.ids.filter(x => x !== id), cambiada: 1, orig: pr.orig || pr }; if (nuevo.tipo === 'conjunto') { delete nuevo.tipo; delete nuevo.c; } alPlanDeHoy(pr, nuevo.ids);
+        const i = E.propuestas.indexOf(pr); if (i >= 0) E.propuestas[i] = nuevo; else { E.propuestas.unshift(nuevo); E.hoyIdx = 0; } pintarHoy(); toast(t(`Sin ${p.nombre.toLowerCase()}`, `Without ${p.nombre.toLowerCase()}`), [t('Deshacer', 'Undo'), () => { const j = E.propuestas.indexOf(nuevo); if (j >= 0) E.propuestas[j] = pr; alPlanDeHoy(pr, pr.ids); pintarHoy(); }]); };
       cap.addEventListener('click', e => { const b = e.target.closest('[data-otrapz]'); if (!b) return; cap.remove();
         const q = P(b.dataset.otrapz), ids = pr.ids.includes(id) ? pr.ids.map(x => x === id ? q.id : x) : [...pr.ids, q.id];
         anotarCambio(pr.ids.includes(id) ? id : null, q.id, pr.ids, pr.ocasion); guardar();
@@ -501,9 +501,11 @@ if (AT) (() => {
     const qs = quitables(pr, ps); if (!qs.length) return;
     const celda = q => `<button class="at-cel${conCat(q) ? '' : ' sin-cat'}" data-qtpz="${q.id}" aria-label="${t('Quitar', 'Remove')} ${esc(q.nombre.toLowerCase())}"><img src="${urlCat(q) || ''}" alt=""></button>`;
     const html = `<p class="at-con-txt">${t('Toca la que quieres quitar.', 'Tap the one you want to remove.')}</p><div class="at-con-rej">${qs.map(celda).join('')}</div>`;
-    abrirPanel(t('Quitar una prenda', 'Remove a garment'), html, cap => cap.addEventListener('click', e => { const b = e.target.closest('[data-qtpz]'); if (!b) return; cap.remove();
-      const q = P(b.dataset.qtpz); anotarCambio(q.id, null, pr.ids, pr.ocasion); guardar(); alHecho(pr.ids.filter(x => x !== q.id)); toast(t(`Sin ${q.nombre.toLowerCase()}`, `Without ${q.nombre.toLowerCase()}`)); })); // 04/12: lo quitado con «−», apuntado (Moda C1)
+    abrirPanel(t('Quitar una prenda', 'Remove a garment'), html, cap => cap.addEventListener('click', async e => { const b = e.target.closest('[data-qtpz]'); if (!b) return; const q = P(b.dataset.qtpz);
+      if (!await confirmar(t(`¿Quitar ${q.nombre.toLowerCase()} del look?`, `Remove ${q.nombre.toLowerCase()} from the look?`), t('Se quita solo de este look.', 'It leaves this look only.'), t('Quitar', 'Remove'))) return; cap.remove();
+      const antes = pr.ids.slice(); anotarCambio(q.id, null, pr.ids, pr.ocasion); guardar(); alHecho(pr.ids.filter(x => x !== q.id)); toast(t(`Sin ${q.nombre.toLowerCase()}`, `Without ${q.nombre.toLowerCase()}`), [t('Deshacer', 'Undo'), () => alHecho(antes)]); })); // 04/12: lo quitado con «−», apuntado (Moda C1)
   }
+  window.atPrueba && (window.atPrueba.quitarPrenda = (pr, ps, alHecho) => quitarPrenda(pr, ps, alHecho)); // herramientas/pruebas/probar-confirmar.mjs
 
   /* ---------- HOY: el nombre, la fecha con el tiempo, el look grande y quieto; debajo, la ocasión y «Me lo pongo» ---------- */
   pintarHoy = function () {
@@ -575,6 +577,7 @@ if (AT) (() => {
     // 12/11 (Sheila, mensajes 2072, 2111 y 2119: «dónde está la opción para rechazar look»): una ✕ en la esquina del look, sin el texto «No me gusta»
     // que Gabriela quitó el 03/11. Una propuesta descartada no vuelve; un look guardado o del calendario solo se aparta por hoy. Con «Deshacer».
     $('at-desc').onclick = async () => {
+      if (!await confirmar(t('¿Descartar este look?', 'Discard this look?'), pr.tipo === 'propuesta' ? t('No volverá a salir.', 'It won’t come back.') : t('Se aparta solo por hoy.', 'It’s set aside for today only.'), t('Descartar', 'Discard'))) return;
       const k = claveLook(pr.ids), i = E.hoyIdx || 0; anotarGusto(pr.ids, 'no'); const g = E.perfil.gustos;
       if (pr.tipo === 'propuesta') g.fuera = [...(g.fuera || []), k].slice(-300); else { if (g.hoy?.d !== hoyISO()) g.hoy = { d: hoyISO(), k: [] }; g.hoy.k.push(k); }
       lista.splice(i, 1); if (E.hoyIdx >= lista.length) E.hoyIdx = 0; if (!lista.length) { E.propuestas = []; E.hoyIdx = 0; }
@@ -808,8 +811,8 @@ if (AT) (() => {
         const NOM = { diario: t('diario', 'everyday'), trabajo: t('trabajo', 'work'), salir: t('salir', 'going out') }, lista = nuevo.map(x => NOM[x]).join(t(' y ', ' and '));
         guardar().then(() => { programarNube(); abrirFicha(id); toast(nuevo.length ? t(`Solo saldrá en looks de ${lista}`, `It will only appear in ${lista} looks`) : t('Saldrá en looks de todo tipo', 'It will appear in all kinds of looks')); $('at-ficha')?.querySelector(`[data-atfacc="uso"][data-v="${v}"]`)?.focus({ preventScroll: true }); }); }
       else if (k === 'usos') { usosAbierta = usosAbierta === id ? null : id; const l = r.querySelector('.at-usos-l'), a = usosAbierta === id; l.hidden = !a; b.setAttribute('aria-expanded', a); }
-      else if (k === 'quitauso') { const d = b.dataset.d; p.usos = (p.usos || []).filter(u => u !== d); E.propuestas = []; usosAbierta = p.usos.length ? id : null;
-        guardar().then(() => { abrirFicha(id); toast(t(`Quitada la puesta del ${diaUso(d)}`, `Removed the wear on ${diaUso(d)}`)); r.querySelector(p.usos.length ? '.at-usos-b' : '.at-chips')?.focus?.({ preventScroll: true }); }); }
+      else if (k === 'quitauso') { const d = b.dataset.d; confirmar(t(`¿Quitar la puesta del ${diaUso(d)}?`, `Remove the wear on ${diaUso(d)}?`), t('Deja de contar ese día.', 'That day no longer counts.'), t('Quitar', 'Remove')).then(ok => { if (!ok) return; const antes = (p.usos || []).slice(); p.usos = antes.filter(u => u !== d); E.propuestas = []; usosAbierta = p.usos.length ? id : null;
+        guardar().then(() => { abrirFicha(id); toast(t(`Quitada la puesta del ${diaUso(d)}`, `Removed the wear on ${diaUso(d)}`), [t('Deshacer', 'Undo'), () => { p.usos = antes; E.propuestas = []; usosAbierta = id; guardar().then(() => abrirFicha(id)); }]); r.querySelector(p.usos.length ? '.at-usos-b' : '.at-chips')?.focus?.({ preventScroll: true }); }); }); }
       else if (k === 'cuidar') { cuidarAbierta = cuidarAbierta === id ? null : id; const l = r.querySelector('.at-cuidar-l'), a = cuidarAbierta === id; l.hidden = !a; b.classList.toggle('on', a); b.setAttribute('aria-pressed', a); if (a) l.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
       else $('f-acciones').querySelector(`[data-accion="${k}"]`)?.click();
     };
@@ -1283,7 +1286,7 @@ if (AT) (() => {
       if (b.dataset.ideaoc) { E.ideaOc = b.dataset.ideaoc; E.ideaVendria = false; E.ideaMas = null; marcarYa(b, velo()); await trasPintar(); if (E.ideaOc !== b.dataset.ideaoc) return; await fondoIdeas(); if (E.ideaOc !== b.dataset.ideaoc) return; pintarLooks(); return raiz.querySelector(`[data-ideaoc="${b.dataset.ideaoc}"]`)?.focus({ preventScroll: true }); }
       if (b.dataset.ideasub) { const o = E.ideaOc || 'Todos'; E.ideaSub = E.ideaSub || {}; E.ideaMas = null; E.ideaSub[o] = E.ideaSub[o] === b.dataset.ideasub ? null : b.dataset.ideasub; marcarYa(b, velo()); await trasPintar(); const yaSub = E.ideaSub[o]; await fondoIdeas(); if (E.ideaSub[o] !== yaSub || (E.ideaOc || 'Todos') !== o) return; pintarLooks(); return raiz.querySelector(`[data-ideasub="${b.dataset.ideasub}"]`)?.focus({ preventScroll: true }); }
       if (b.dataset.ideavendria != null) { E.ideaVendria = !E.ideaVendria; return pintarLooks(); }
-      if (b.dataset.ideadesc != null) return descartarIdea(lista[+b.dataset.ideadesc], +b.dataset.ideadesc);
+      if (b.dataset.ideadesc != null) { const x = lista[+b.dataset.ideadesc], i = +b.dataset.ideadesc; return confirmar(t('¿Descartar esta idea?', 'Discard this idea?'), t('No volverá a salir.', 'It won’t come back.'), t('Descartar', 'Discard')).then(ok => ok && descartarIdea(x, i)); }
       if (b.dataset.ideafav != null) { const x = lista[+b.dataset.ideafav]; await alternarFav(x.ids, x.ocasion); await datosLook(x); const on = esFav(x.ids); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); return; }
       abrirIdea(lista[+b.dataset.idea]);
     };
@@ -1307,7 +1310,7 @@ if (AT) (() => {
     const cerrar = () => { cap.remove(); pintarLooks(); (document.querySelector('#p-looks [data-descartados]') || document.querySelector('#p-looks [data-ideaoc][aria-current]'))?.focus({ preventScroll: true }); };
     cap.onkeydown = e => { if (e.key === 'Escape') cerrar(); };
     cap.onclick = async e => { const b = e.target.closest('.x,[data-recup],[data-vaciar]'); if (!b) return; if (b.classList.contains('x')) return cerrar();
-      if (b.dataset.vaciar != null) { const g = E.perfil.gustos, antes = g.vaciada, vivas = new Set([...(g.fuera || []), ...(g.hoy?.k || [])]);
+      if (b.dataset.vaciar != null) { if (!await confirmar(t('¿Vaciar la papelera?', 'Empty the bin?'), t('Lo descartado ya no se podrá recuperar.', 'Discarded looks can’t be recovered.'), t('Vaciar', 'Empty'))) return; const g = E.perfil.gustos, antes = g.vaciada, vivas = new Set([...(g.fuera || []), ...(g.hoy?.k || [])]);
         g.vaciada = [...new Set([...(antes || []).filter(k => vivas.has(k)), ...descartados().map(x => x.k)])]; await guardar(); programarNube(); abrirDescartados();
         return toast(t('Papelera vaciada', 'Bin emptied'), [t('Deshacer', 'Undo'), async () => { g.vaciada = antes; await guardar(); programarNube(); if ($('at-descartes')) abrirDescartados(); }]); }
       const x = xs[+b.dataset.recup], g = E.perfil.gustos; g.fuera = (g.fuera || []).filter(y => y !== x.k); if (g.hoy?.k) g.hoy.k = g.hoy.k.filter(y => y !== x.k);
@@ -1476,6 +1479,7 @@ if (AT) (() => {
             const ids = [...d.ids.filter(x => !quitar.has(x)), ...poner]; if (!ids.length) return toast(t('El look no puede quedarse vacío', 'The look can’t be empty'));
             const otros = v.plan.filter((x, k) => k !== i && [...quitar].some(q => x.ids.includes(q))).length;
             let todo = false; if (otros) { const r = await alcance(otros); if (r == null) return; todo = r; }
+            else if (quitar.size && !await confirmar(quitar.size === 1 ? t(`¿Quitar ${(P([...quitar][0])?.nombre || '').toLowerCase()} de este look?`, `Remove ${(P([...quitar][0])?.nombre || '').toLowerCase()} from this look?`) : t(`¿Quitar ${quitar.size} prendas de este look?`, `Remove ${quitar.size} garments from this look?`), t('Lo podrás deshacer después.', 'You can undo it afterwards.'), t('Quitar', 'Remove'))) return;
             p.remove(); apuntarViaje(v);
             const par = quitar.size === 1 && poner.size === 1 && P([...quitar][0])?.tipo === P([...poner][0])?.tipo ? [[...quitar][0], [...poner][0]] : null;
             if (par) anotarCambio(par[0], par[1], ids, d.oc); else { quitar.forEach(q => anotarCambio(q, null, ids, d.oc)); poner.forEach(q => anotarCambio(null, q, ids, d.oc)); }
@@ -1989,7 +1993,7 @@ if (AT) (() => {
       if (b.dataset.parelige) { const [id, i] = b.dataset.parelige.split('.'), q = prop(id); if (!q) return; E.parFoco = `[data-parok="${id}"]`; return hecho(b, { id, v: q.v, elige: E.parEd?.[id]?.[i] || q.yo.opc[+i] }); }
       if (b.dataset.parpz) { const [id, i] = b.dataset.parpz.split('.'), q = prop(id); if (q) elegirPrenda(q, +i, E.parEd?.[id]?.[i] || q.yo.opc[+i]); return; }
       if (b.dataset.parno) { const q = prop(b.dataset.parno); if (q) return hecho(b, { id: q.id, v: q.v, no: 1 }); return; }
-      if (b.dataset.parquita) { const q = prop(b.dataset.parquita); if (q) return hecho(b, q.mia ? { id: q.id, v: q.v, borrar: 1 } : { id: q.id, v: q.v, elige: null }); return; }
+      if (b.dataset.parquita) { const q = prop(b.dataset.parquita); if (q) return confirmar(t('¿Quitar esta propuesta?', 'Remove this proposal?'), q.mia ? t('Se borra para los dos.', 'It’s deleted for both of you.') : t('Se quita tu elección.', 'Your choice is removed.'), t('Quitar', 'Remove')).then(ok => ok && hecho(b, q.mia ? { id: q.id, v: q.v, borrar: 1 } : { id: q.id, v: q.v, elige: null })); return; }
       if (b.dataset.parotras) { // otras tres para lo que ya mandaste, mientras no haya elegido
         const q = prop(b.dataset.parotras); if (!q) return; const V = E.parVistosP = E.parVistosP || {}, vist = V[q.id] = V[q.id] || new Set(); (q.el.opc || []).forEach(l => vist.add(claveLook(l)));
         const z = tresPara(E.parR.d, q, { x: { ids: q.yo.ids, ocasion: q.oc }, ps: psDe({ ids: q.yo.ids, ocasion: q.oc }) }, vist);

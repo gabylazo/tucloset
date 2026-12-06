@@ -2367,7 +2367,8 @@ function pintarAgenda(raiz) {
     else if (q.agmios !== undefined) E.cal.mios = !E.cal.mios;
     else if (q.agcambia !== undefined) { E.cal.cambia = true; E.cal.idea = 0; }
     else if (q.agedita !== undefined) { const ev = eventosDe(dia).find(x => x.id === evId); if (ev) { E.cal.form = { dia, oc: ev.oc, hora: ev.hora, rep: 'una', dias: [], nombre: ev.nombre, url: ev.url, desc: ev.desc, edita: ev.ref, ocTocada: true, sub: subPlan(ev) || '', subTocada: ev.sub != null }; E.cal.ev = null; } }
-    else if (q.agquitalook !== undefined) { const a = ag(dia); if (a.looks) delete a.looks[evId]; if (a.look && eventosDe(dia)[0]?.id === evId) delete a.look; await guardar(); E.propuestas = []; }
+    else if (q.agquitalook !== undefined) { if (!await confirmar(t('¿Quitar el look de este plan?', 'Remove the look from this plan?'), t('El plan se queda; solo se quita su look.', 'The plan stays; only its look goes.'), t('Quitar', 'Remove'))) return; const a = ag(dia), antes = { looks: a.looks?.[evId], look: a.look }; if (a.looks) delete a.looks[evId]; if (a.look && eventosDe(dia)[0]?.id === evId) delete a.look; await guardar(); E.propuestas = [];
+      toast(t('Look quitado del plan', 'Look removed from the plan'), [t('Deshacer', 'Undo'), async () => { const b = ag(dia); if (antes.looks) b.looks = { ...(b.looks || {}), [evId]: antes.looks }; if (antes.look) b.look = antes.look; await guardar(); E.propuestas = []; pintarLooks(); }]); }
     else if (q.agquita !== undefined) { const ev = eventosDe(dia).find(x => x.id === evId); if (ev && !await confirmar(t('¿Borrar este plan?', 'Delete this plan?'), t('Se quita del calendario con su look. Tu ropa no se toca.', 'It leaves the calendar with its look. Your clothes stay.'), t('Borrar', 'Delete'))) return; if (ev) { /* 05/12 (Gabriela: «cada vez que se quiera eliminar un look, que te pregunte para confirmar») */ const a = ag(dia); if (ev.fijo) a.sin = [...(a.sin || []), ev.id]; else a.planes.splice(ev.i, 1); if (a.looks) delete a.looks[ev.id]; E.cal.ev = null; await guardar(); E.propuestas = []; toast(ev.fijo ? t('Quitado de este día', 'Removed from this day') : t('Evento borrado', 'Event deleted')); } }
     else if (q.agvjver) { return abrirViaje(q.agvjver); }
     else if (q.agbviaje) { if (borrarViaje(q.agbviaje)) { E.cal.ev = null; await guardar(); E.propuestas = []; toast(t('Viaje borrado', 'Trip deleted')); } }
@@ -2917,7 +2918,8 @@ function pintarSubida() {
     const d = b.dataset, auto = det && det.nombre === nombreAuto(det.tipo, det.color), prev = det?.color;
     if (d.sdet) { E.sDet = d.sdet; pintarSubida(); raiz.scrollTop = 0; }
     else if (d.svolver !== undefined) { E.sDet = null; pintarSubida(); }
-    else if (d.squita !== undefined) { E.subida = E.subida.filter(i => i !== det); E.sDet = null; pintarSubida(); }
+    else if (d.squita !== undefined) { if (!await confirmar(t('¿Quitar esta foto?', 'Remove this photo?'), t('No se guardará en tu clóset.', 'It won’t be saved to your closet.'), t('Quitar', 'Remove'))) return; const k = E.subida.indexOf(det); E.subida = E.subida.filter(i => i !== det); E.sDet = null; pintarSubida();
+      toast(t('Foto quitada', 'Photo removed'), [t('Deshacer', 'Undo'), () => { if (!E.subida.includes(det)) E.subida.splice(Math.max(0, k), 0, det); pintarSubida(); }]); }
     else if (d.ssi !== undefined) { det.siPrenda = true; pintarSubida(); }
     else if (d.sguardar !== undefined) guardarSubida();
     else if (d.scolor) { const c = catDe(det); det.color = d.scolor; if (det.x && NOMBRE_AUTO.test(det.nombre) && SUBCATS[c]?.includes(det.x)) det.nombre = nombreReconocido(det.x, det.color); else if (auto || (c === 'Faldas' && det.nombre === nombreSubida(Object.assign({}, det, { color: prev }), c))) det.nombre = nombreSubida(det, c); pintarSubida(); }
@@ -4326,7 +4328,8 @@ function panelParecido() {
     const listo = () => { cap.querySelector('#pr-ok').disabled = !cap.querySelector('[data-par][aria-pressed="true"]') && !cap.querySelector('#pr-pal').value.trim(); };
     cap.querySelector('#pr-pal').addEventListener('input', listo);
     cap.addEventListener('click', e => { const b = e.target.closest('[data-par]'), q = e.target.closest('[data-prq]');
-      if (q) { E.perfil.avatarNotas = (E.perfil.avatarNotas || []).filter((x, i) => i !== +q.dataset.prq); guardar().catch(() => { }); cap.querySelector('#pr-ya').innerHTML = notasAvatarHtml(); cap.querySelector('#pr-pal').focus(); return; }
+      if (q) { const i0 = +q.dataset.prq; confirmar(t('¿Quitar esta nota?', 'Remove this note?'), t('El avatar dejará de tenerla en cuenta.', 'The avatar will stop taking it into account.'), t('Quitar', 'Remove')).then(ok => { if (!ok) return; const antes = (E.perfil.avatarNotas || []).slice(); E.perfil.avatarNotas = antes.filter((x, i) => i !== i0); guardar().catch(() => { }); cap.querySelector('#pr-ya').innerHTML = notasAvatarHtml(); cap.querySelector('#pr-pal').focus();
+        toast(t('Nota quitada', 'Note removed'), [t('Deshacer', 'Undo'), () => { E.perfil.avatarNotas = antes; guardar().catch(() => { }); const y = cap.querySelector('#pr-ya'); if (y) y.innerHTML = notasAvatarHtml(); }]); }); return; }
       // 18/11: «Solo la ropa» va sola (cambia la ropa sin tocar la cara); si se elige con otra cosa, se desmarca lo otro
       if (b) { const on = b.getAttribute('aria-pressed') !== 'true', pon = (x, v) => { x.setAttribute('aria-pressed', v); x.classList.toggle('on', v); }; pon(b, on);
         if (on) cap.querySelectorAll('[data-par][aria-pressed="true"]').forEach(x => { if (x !== b && (x.dataset.par === 'ropa') !== (b.dataset.par === 'ropa')) pon(x, false); });
@@ -5183,7 +5186,8 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('click', async e => {
   const x = e.target.closest('[data-inspox]'), a = e.target.closest('[data-inspoadd]'); if (!x && !a) return;
-  if (x) { E.perfil.inspo = (E.perfil.inspo || []).filter((_, i) => i !== +x.dataset.inspox); await guardar(); E.propuestas = []; return pintarEstilo(); }
+  if (x) { if (!await confirmar(t('¿Quitar este look?', 'Remove this look?'), t('Deja de servir de inspiración.', 'It stops being used as inspiration.'), t('Quitar', 'Remove'))) return; const antes = (E.perfil.inspo || []).slice(); E.perfil.inspo = antes.filter((_, i) => i !== +x.dataset.inspox); await guardar(); E.propuestas = []; pintarEstilo();
+    return toast(t('Look quitado', 'Look removed'), [t('Deshacer', 'Undo'), async () => { E.perfil.inspo = antes; await guardar(); E.propuestas = []; pintarEstilo(); }]); }
   const el = E.esBorr || [], nuevos = a.dataset.inspoadd.split(',').filter(k => !el.includes(k)), caben = nuevos.slice(0, Math.max(0, MAX_ESTILOS - el.length));
   if (!caben.length) return toast(t('Ya tienes cinco estilos. Quita uno para añadir otro.', 'You already have five styles. Remove one to add another.'));
   E.esBorr = [...el, ...caben]; pintarEstilo();
