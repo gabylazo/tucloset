@@ -12,6 +12,7 @@ const Motor = (() => {
   const re = w => { const q = norm(w), entera = q.endsWith('$'), t = entera ? q.slice(0, -1) : q; return new RegExp('(^|[^a-z0-9])' + esc(t) + (entera ? '($|[^a-z0-9])' : '')); };
   // ropa de deporte (Gabriela, 06/11: «hay minifaldas que son de deporte»): por el nombre o por el detalle «Deporte» de la subida
   const TOP_ESP = /lencer|peplum|halter|cruzad|volant|babydoll|encaje|saten|seda|vuelo|asimetric|un hombro|abullon/;
+  const PELO_RE = /(^|[^a-z0-9])(crochet|ganchillo|pelo|cabeza|cabello)([^a-z0-9]|$)/; // 09/12: pañuelo de pelo (inferir)
   const DEPORTE_RE = /(^|[^a-z0-9])(deporte|deportiv|tenis|padel|running|correr|trail|yoga|pilates|gimnasio|gym|fitness|crossfit|entreno|entrenamiento|futbol|baloncesto|senderismo|trekking|ciclismo|atletismo)/; // 14/11 (clóset de hombre de prueba): «zapatillas de correr» no contaban y el look de deporte salía sin calzado
   const A_DEPORTE = { falda_mini: 'falda_deportiva', falda_midi: 'falda_deportiva', falda_plisada: 'falda_deportiva', falda_generica: 'falda_deportiva', camiseta: 'camiseta_tecnica', camiseta_tirantes: 'top_deportivo', top: 'top_deportivo', top_corto: 'top_deportivo', chaqueta: 'chaqueta_deportiva', pantalon_generico: 'jogger' };
   const SUB_EST = { pantalon_de_vestir: 'pantalon_vestir', camiseta_sin_mangas: 'camiseta_tirantes' }; // el vocabulario de la ficha de la estilista (28/10)
@@ -95,9 +96,13 @@ const Motor = (() => {
     if (sub && ['camiseta_tirantes', 'camiseta'].includes(sub.id) && TOP_ESP.test(norm((p.nombre || '') + ' ' + (p.detalles || []).join(' ')))) sub = I.subtipos.find(s => s.id === 'top') || sub;
     // 19/11: un reloj «con correa de piel» no es un cinturón (la correa casaba con el cinturón y el reloj salía de cinturón en los looks y en Eleva)
     if (sub?.id === 'cinturon' && /\breloj|\bwatch/.test(norm(p.nombre || ''))) sub = null;
+    // 09/12 (Gabriela, nota de voz 3897: «los pañuelos triangulares de crochet… son del pelo… el avatar me lo puso en el cuello»): un pañuelo o una bandana con crochet,
+    // ganchillo, pelo o cabeza en el nombre es de pelo, aunque el nombre no diga «pañuelo de pelo» («Pañuelo triangular de crochet beige»)
+    if (sub?.id === 'panuelo' && PELO_RE.test(norm(p.nombre || ''))) sub = I.subtipos.find(s => s.id === 'panuelo_pelo') || sub;
     let conSub = !!sub;
     const dicho = est.sub && I.subtipos.find(s => s.id === (SUB_EST[est.sub] || est.sub));
-    if (dicho && !(sub && (sub.id.startsWith(dicho.id) || (dicho.id === 'camiseta' && sub.id === 'henley')))) { sub = dicho; conSub = true; }
+    // lo que ella marca en la ficha («Lo llevas: Al cuello · En el pelo») manda también entre pañuelo y pañuelo de pelo
+    if (dicho && !(sub && ((sub.id.startsWith(dicho.id) && !(sub.id === 'panuelo_pelo' && dicho.id === 'panuelo')) || (dicho.id === 'camiseta' && sub.id === 'henley')))) { sub = dicho; conSub = true; }
     // 14/11 (Sheila, mensaje 2240: «subí un bikini y no me lo reconoce… debe ponerlo solo como bikini»): la ropa de baño (bikini, bañador) es una pieza con su sitio en
     // el clóset y ninguna fórmula la admite: no entra en los looks de diario. Manda la categoría que ella elija a mano: lo que pone en «Ropa de baño» lo es, se llame
     // como se llame, y un bikini que pasa a otra categoría (lo lleva de top) deja de serlo

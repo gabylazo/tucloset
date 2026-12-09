@@ -4376,7 +4376,12 @@ const selLook = ps => ps.filter(p => !p.muestra && (p.cat instanceof Blob || p.f
 // 12/11: si ella elige otra manera de llevar la de arriba que la del look («~media», «~por dentro»), es otra prueba con su propia foto; lo de después de la última «|» sigue siendo el avatar
 const clavePuesto = (ps, cm) => { const sel = selLook(ps); return sel.length ? sel.map(p => p.id + (p.est?.cierre ? '.' + p.est.cierre[0] : '')).sort().join('+') + (cm ? '~' + cm : '') + '|' + (E.perfil?.avatarF || '') : ''; };
 // 18/11 (Sheila, 2755): a la IA del «Verlo puesto» se le dice si la prenda va cerrada o abierta (el servidor lo lee del nombre, puestoCapas); la clave cambia solo si ella lo eligió
-const nombrePuesto = p => { const n = p.nombre || ''; if (typeof Motor === 'undefined') return n; const f = Motor.ficha(p); return f.abrochable && f.cierre ? `${n} (${f.cierre})` : n; };
+// 09/12 (Gabriela, nota de voz 3897: el avatar le ponía al cuello sus pañuelos de crochet, que son del pelo): al pañuelo se le dice dónde va («para el pelo» o «al cuello»),
+// y el servidor lo describe así a la IA (puestoPelo de servidor/src/index.js)
+const nombrePuesto = p => { const n = p.nombre || ''; if (typeof Motor === 'undefined') return n; const f = Motor.ficha(p);
+  if (f.subtipo === 'panuelo_pelo') return /\b(pelo|cabeza|cabello)\b/i.test(n) ? n : `${n} para el pelo`;
+  if (f.subtipo === 'panuelo') return /crochet|ganchillo|\b(pelo|cabeza|cabello)\b/i.test(n) ? `${n} al cuello` : n;
+  return f.abrochable && f.cierre ? `${n} (${f.cierre})` : n; };
 // 10/11 (Gabriela: «los conjuntos que ya tengan avatar se quedan así… distinguiéndolo con el maniquí que indica avatar coloreado, como que ya tienes esa prueba»)
 const yaProbado = ps => { if (planDemo() !== 'pro' || !tieneAvatar()) return false; const k = clavePuesto(ps); if (!k) return false; const ks = [k, ...MANERAS.map(v => clavePuesto(ps, v))]; return ks.some(q => E.puestos?.[q] instanceof Blob || (E.perfil?.probados || []).some(x => x.k === q && x.s)); }; // 19/11: también lo guardado con la manera en la clave
 // 19/11 (Sheila, 3084: «una vez ya está creada, te vuelve a vestir si cambias… no deberían cobrarnos por hacer algo que ya está hecho»): lo que ya se ha visto
