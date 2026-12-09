@@ -246,11 +246,17 @@ const Motor = (() => {
       const u = new Date(y, m, 0), off = (u.getDay() - dw + 7) % 7; return new Date(y, m - 1, u.getDate() - off); }
     return null;
   }
+  // la regla de la fecha que vale en ese lugar (país y, en las fiestas locales, ciudad), o null
+  function reglaDe(fe, lugar) {
+    const regla = fe.porPais ? fe.porPais.find(q => q.paises.includes(lugar.pais)) : fe.paises.includes('*') || fe.paises.includes(lugar.pais) ? fe : null;
+    if (!regla) return null;
+    if (fe.ciudades?.length && !fe.ciudades.some(c => lugar.ciudad && (lugar.ciudad === c || lugar.ciudad.startsWith(c + ' ') || lugar.ciudad.endsWith(' ' + c)))) return null;
+    return regla;
+  }
   function fechaVale(fe, lugar = lugarAhora(), hoy = hoyFechas()) {
     if (!fe) return false;
-    const regla = fe.porPais ? fe.porPais.find(q => q.paises.includes(lugar.pais)) : fe.paises.includes('*') || fe.paises.includes(lugar.pais) ? fe : null;
+    const regla = reglaDe(fe, lugar);
     if (!regla) return false;
-    if (fe.ciudades?.length && !fe.ciudades.some(c => lugar.ciudad && (lugar.ciudad === c || lugar.ciudad.startsWith(c + ' ') || lugar.ciudad.endsWith(' ' + c)))) return false;
     const t = hoy.getTime(), dia = 864e5;
     for (const y of [hoy.getFullYear() - 1, hoy.getFullYear(), hoy.getFullYear() + 1]) { const d = diaDeFecha(regla, y); if (!d) continue;
       const a = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (fe.antes || 0)).getTime(), b = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (fe.despues || 0)).getTime();
@@ -258,6 +264,13 @@ const Motor = (() => {
     return false;
   }
   const subocasiones = oc => [...SUBS.values()].filter(x => !oc ? true : x.oc === oc && (x.fecha ? fechaVale(x.fecha) : !x.solo_viaje)).map(x => ({ id: x.id, oc: x.oc, nombre: x.nombre, en: x.en }));
+  // 09/12 (Gabriela, panel: «como sale el calendario de los móviles… con puntico en la fecha festiva… y que tú elijas añadir ese evento y preparar el outfit»):
+  // las fechas señaladas de un año en el lugar de la persona, con su día, para marcarlas en el calendario (sin ventana: se ven todo el año)
+  const dosC = n => String(n).padStart(2, '0');
+  const fechasDe = (y, lugar) => { const l = lugar ? lugarDe(lugar) : lugarAhora(), r = [];
+    for (const x of SUBS.values()) { if (!x.fecha) continue; const regla = reglaDe(x.fecha, l), d = regla && diaDeFecha(regla, y); if (!d) continue;
+      r.push({ dia: `${d.getFullYear()}-${dosC(d.getMonth() + 1)}-${dosC(d.getDate())}`, id: x.id, oc: x.oc, nombre: x.nombre, en: x.en || x.nombre, hora: x.hora ?? null }); }
+    return r.sort((a, b) => a.dia.localeCompare(b.dia)); };
   // las fechas señaladas que tocan hoy (para las pruebas y para quien quiera saberlo): ids de subocasión
   const fechasHoy = (lugar, hoy) => { const d = hoy ? new Date(hoy) : null; return [...SUBS.values()].filter(x => x.fecha && fechaVale(x.fecha, lugar ? lugarDe(lugar) : undefined, d ? new Date(d.getFullYear(), d.getMonth(), d.getDate()) : undefined)).map(x => x.id); };
   function detectarSub(txt, oc, hora, sinFechas) {
@@ -1738,7 +1751,7 @@ const Motor = (() => {
     return { pct: posibles.length ? Math.round(100 * conEl.length / posibles.length) : null, con: conEl.map(x => x.id), posibles: posibles.length, nLooks: vistos.size,
       ocasiones: ocs.filter(x => enOc.has(x)), temps, looks: lista.map(aPropuesta), parecidas, tipos: CON_TIPO[p.tipo] || [], aporta, nNuevos, claves };
   }
-  return { iniciar, subocasiones, fechasHoy, ponerLugar, detectarSub, inferir, planViaje, planesDeTexto, itinerario, afinEstilo, rasgo, txtAfin, ficha: p => ficha(p, {}), ocasionesDe, usoVale, vaHoy, aptoDeporte, soloDeporte, contexto, perfilMotor, looks, juzgar, recrear, aPropuesta, faltas, faltaCon, nombreTipo, claveLook, claveRopa, utilidad, apuntarVistos, recortarVistos, get R() { return R; }, get F() { return F; } };
+  return { iniciar, subocasiones, fechasHoy, fechasDe, ponerLugar, detectarSub, inferir, planViaje, planesDeTexto, itinerario, afinEstilo, rasgo, txtAfin, ficha: p => ficha(p, {}), ocasionesDe, usoVale, vaHoy, aptoDeporte, soloDeporte, contexto, perfilMotor, looks, juzgar, recrear, aPropuesta, faltas, faltaCon, nombreTipo, claveLook, claveRopa, utilidad, apuntarVistos, recortarVistos, get R() { return R; }, get F() { return F; } };
 })();
 if (typeof module !== 'undefined') module.exports = Motor;
 else if (typeof MOTOR_DATOS !== 'undefined') Motor.iniciar(MOTOR_DATOS.R, MOTOR_DATOS.F, MOTOR_DATOS.S);

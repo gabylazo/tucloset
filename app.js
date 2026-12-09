@@ -2296,20 +2296,29 @@ function registrar(tipo, d) { if (!cuenta() || window.top !== window) return; ap
 // poner eventos en algún día como lo hace Google Calendar»): un mes pequeño arriba (un punto en los días con eventos) y, debajo, los eventos
 // del día elegido con su look; «Añadir evento» en ese día, con la opción de repetirlo.
 // 13/11 («Mes, más limpio»): los planes del día, como tarjetas con su look; un solo «+» junto al día (Añadir evento o Planear varios días)
+// 09/12 (Gabriela, panel: «que salga apuntando el calendario como sale el calendario de los móviles… con puntico en la fecha festiva… y que tú elijas añadir ese
+// evento y preparar el outfit»): las fechas señaladas del lugar de la persona (las de Hoy: Nochebuena, Navidad, Reyes…), marcadas en el mes con un punto; al tocar
+// el día salen con «Añadir», que las apunta como un plan más (con su plan concreto, F_<id>) y abre sus looks
+function festivosMes(m) { const r = {}; try { if (!conSubs() || !Motor.fechasDe) return r; for (const f of Motor.fechasDe(m.getFullYear())) { if (+f.dia.slice(5, 7) !== m.getMonth() + 1) continue; (r[f.dia] = r[f.dia] || []).push(f); } } catch (e) { } return r; }
+const festPuesto = (d, f) => eventosDe(d).some(ev => ev.sub === f.id);
 function pintarAgenda(raiz) {
   const en = idioma() === 'en', loc = en ? 'en-GB' : 'es-ES', hoy = diaISO(new Date());
   if (!E.cal.dia) E.cal.dia = hoy;
   const sel = new Date(E.cal.dia + 'T12:00'); if (!E.cal.mes) E.cal.mes = new Date(sel.getFullYear(), sel.getMonth(), 1);
   const m = E.cal.mes, pri = (m.getDay() + 6) % 7, nd = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), f = E.cal.form, d = E.cal.dia;
+  const fest = festivosMes(m), festNom = k => (fest[k] || []).map(x => t(x.nombre, x.en)).join(', ');
   let celdas = ''; for (let i = 0; i < pri; i++) celdas += '<i></i>';
   for (let n = 1; n <= nd; n++) {
-    const k = diaISO(new Date(m.getFullYear(), m.getMonth(), n)), evs = eventosDe(k), conLook = evs.some(ev => lookDe(k, ev)) || E.prendas.some(p => (p.usos || []).includes(k));
-    celdas += `<button class="${k === d ? 'on' : ''}${k === hoy ? ' hoy' : ''}${k < hoy ? ' pasado' : ''}" data-agdia="${k}"${evs.length || conLook ? ` aria-label="${n}, ${evs.length ? t('con planes', 'with plans') : t('con un look', 'with an outfit')}"` : ''}><b>${n}</b>${evs.length || conLook ? `<em class="${conLook ? 'lleno' : ''}"></em>` : ''}</button>`;
+    const k = diaISO(new Date(m.getFullYear(), m.getMonth(), n)), evs = eventosDe(k), conLook = evs.some(ev => lookDe(k, ev)) || E.prendas.some(p => (p.usos || []).includes(k)), fe = !!fest[k];
+    const lab = [evs.length ? t('con planes', 'with plans') : conLook ? t('con un look', 'with an outfit') : '', fe ? festNom(k) : ''].filter(Boolean).join(', ');
+    celdas += `<button class="${k === d ? 'on' : ''}${k === hoy ? ' hoy' : ''}${k < hoy ? ' pasado' : ''}${fe ? ' fest' : ''}" data-agdia="${k}"${lab ? ` aria-label="${n}, ${escH(lab)}"` : ''}><b>${n}</b>${evs.length || conLook ? `<em class="${conLook ? 'lleno' : ''}"></em>` : fe ? '<em class="fest"></em>' : ''}</button>`;
   }
   const sem = (en ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['L', 'M', 'X', 'J', 'V', 'S', 'D']).map(x => `<span>${x}</span>`).join('');
   const evs = eventosDe(d), fijos = E.perfil?.fijos || [];
   const filas = evs.map(ev => { const k = `${d}|${ev.id}`, lk = lookDe(d, ev), ab = E.cal.ev === k;
     return `<div class="ag-ev${ab ? ' ab' : ''}"><button class="ag-fila" data-agev="${k}" aria-expanded="${ab}">${lk ? `<span class="ag-mini"><span class="lk-fig">${figLook({ ids: lk }, true)}</span></span>` : d >= hoy ? `<span class="ag-mini vacio">${agIc('mas')}</span>` : ''}<span class="ag-txt"><b>${escH(nomEv(ev))}${ev.hora ? `<i>${ev.hora}</i>` : ''}</b><small>${escH([ev.nombre && ev.nombre.toLowerCase() !== ocNombre(ev.oc).toLowerCase() ? ocNombre(ev.oc) : '', ev.fijo ? ((f0 => f0.hasta ? rangoEv(f0) : diasTxt(f0.dias || []))(fijos.find(x => x.id === ev.id) || {})) : '', (ev.lugar?.nombre || '').split(',')[0].trim()].filter(Boolean).join(' · '))}</small>${!lk && d >= hoy ? `<em class="ag-elegir">${t('Elegir look', 'Pick a look')}</em>` : ''}</span></button>${ab ? panelEvento(d, ev, hoy) : ''}</div>`; }).join('');
+  const festD = (fest[d] || []).filter(x => !festPuesto(d, x)), dosC = n => String(n).padStart(2, '0');
+  const festFilas = festD.map(x => `<div class="ag-ev ag-fest"><div class="ag-fila"><span class="ag-mini vacio">${agIc('cal')}</span><span class="ag-txt"><b>${escH(t(x.nombre, x.en))}${x.hora != null ? `<i>${dosC(x.hora)}:00</i>` : ''}</b><small>${t('Fecha señalada', 'Special date')}</small></span>${d >= hoy ? `<button class="ag-fest-bt" data-agfest="${x.id}" aria-label="${escH(t('Añadir ', 'Add ') + t(x.nombre, x.en))}">${t('Añadir', 'Add')}</button>` : ''}</div></div>`).join('');
   const puesto = E.prendas.filter(p => (p.usos || []).includes(d));
   // 18/11 (Sheila, 2858: «un registro de los looks que te vas poniendo… uno por ocasión»): desde hoy, lo puesto se guarda por ocasión y se enseña así; los días de antes, como antes
   const pts = Object.entries(E.agenda[d]?.puestos || {}).filter(([, x]) => x.ids.some(P));
@@ -2319,7 +2328,7 @@ function pintarAgenda(raiz) {
     <div class="ag-sem7">${sem}</div><div class="ag-rej">${celdas}</div>`}
     <section class="ag-dia"><div class="ag-dia-cab"><h3${f ? ' role="heading" aria-level="2"' : ''}>${cap(sel.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' }))}</h3>${f ? `<button class="ag-mas" data-agcancela aria-label="${t('Cancelar', 'Cancel')}">${agIc('cerrar')}</button>` : d >= hoy ? `<button class="ag-mas" data-agmenu aria-expanded="${!!E.cal.menu}" aria-label="${t('Añadir', 'Add')}">${agIc('mas')}</button>` : ''}</div>
       ${E.cal.menu && !f && d >= hoy ? `<div class="ag-menu" role="group" aria-label="${t('Añadir', 'Add')}">${agMi('data-agnuevo', 'cal', t('Evento', 'Event'))}${agMi('data-agvarios', 'dias', t('Varios días', 'Several days'))}${typeof abrirViaje === 'function' ? agMi('data-agviaje', 'maleta', t('Viaje', 'Trip')) : ''}</div>` : ''}
-      ${f ? formEvento() : filas || (d >= hoy ? '' : `<p class="cal-vacio">${t('Sin eventos.', 'No events.')}</p>`)}
+      ${f ? formEvento() : (filas + festFilas) || (d >= hoy ? '' : `<p class="cal-vacio">${t('Sin eventos.', 'No events.')}</p>`)}
       ${pts.length ? `<div class="cal-look"><p class="mini-et">${t('Te pusiste', 'You wore')}</p><div class="cal-puestos">${pts.map(([o, x]) => `<div class="cal-p"><div class="lk-fig">${figLook({ ids: x.ids.filter(P) }, true)}</div><p class="mini-et">${ocNombre(o)}</p></div>`).join('')}</div></div>` : puesto.length ? `<div class="cal-look"><p class="mini-et">${t('Te pusiste', 'You wore')}</p><div class="lk-fig">${maniqui(puesto, true)}</div></div>` : ''}</section></div>`;
   // 15/11: el plan concreto se deduce del nombre mientras escribe («cóctel», «gala», «gimnasio»), dentro de su ocasión, hasta que ella lo elige a mano
   const pintaSub = () => { if (!conSubs()) return; if (!f.subTocada) f.sub = Motor.detectarSub(f.nombre || '', f.oc, parseInt(f.hora) || undefined) || ''; else if (f.sub && !Motor.subocasiones(f.oc).some(x => x.id === f.sub)) f.sub = '';
@@ -2334,7 +2343,7 @@ function pintarAgenda(raiz) {
   const recogerForm = () => { f.nombre = $('ag-nom')?.value ?? f.nombre; f.hora = $('ag-hora')?.value ?? f.hora; f.url = $('ag-url')?.value ?? f.url; f.desc = $('ag-desc')?.value ?? f.desc; f.hasta = $('ag-hasta')?.value || f.hasta || diaMas(d, 4); };
   const rp = $('ag-rep'); if (rp) rp.onchange = () => { recogerForm(); f.rep = rp.value; pintarAgenda(raiz); $('ag-rep')?.focus({ preventScroll: true }); };
   raiz.onclick = async e => {
-    const b = e.target.closest('[data-lktab],[data-agvjver],[data-agmes],[data-agdia],[data-agnuevo],[data-agdow],[data-agguarda],[data-agcancela],[data-agev],[data-agpon],[data-cotra],[data-cprev],[data-agmios],[data-agmio],[data-agcambia],[data-agedita],[data-agquitalook],[data-agquita],[data-agbfijo],[data-agbviaje],[data-agvarios],[data-agviaje],[data-agplan],[data-agmenu],[data-agborra],[data-agpuesto]'); if (b?.dataset.agpuesto) return window.atPuesto?.ver(b, b.dataset.agpuesto.split(',')); if (!b) { if (E.cal.menu) { E.cal.menu = false; pintarAgenda(raiz); } return; }
+    const b = e.target.closest('[data-lktab],[data-agvjver],[data-agmes],[data-agdia],[data-agnuevo],[data-agdow],[data-agguarda],[data-agcancela],[data-agev],[data-agpon],[data-cotra],[data-cprev],[data-agmios],[data-agmio],[data-agcambia],[data-agedita],[data-agquitalook],[data-agquita],[data-agbfijo],[data-agbviaje],[data-agvarios],[data-agviaje],[data-agplan],[data-agmenu],[data-agborra],[data-agpuesto],[data-agfest]'); if (b?.dataset.agpuesto) return window.atPuesto?.ver(b, b.dataset.agpuesto.split(',')); if (!b) { if (E.cal.menu) { E.cal.menu = false; pintarAgenda(raiz); } return; }
     const menuAb = E.cal.menu, borraAb = E.cal.borra; E.cal.menu = E.cal.borra = false;
     const q = b.dataset, [dia, evId] = (E.cal.ev || '|').split('|'), ag = k => (E.agenda[k] = E.agenda[k] || { planes: [] }); let planear = null;
     if (q.lktab) { E.lkTab = q.lktab; E.lkTocado = true; E.lkI = 0; return pintarLooks(); }
@@ -2345,6 +2354,9 @@ function pintarAgenda(raiz) {
     else if (q.agnuevo !== undefined) { E.cal.form = { dia: d, oc: 'Diario', hora: '', rep: 'una', dias: [sel.getDay()], nombre: '' }; E.cal.ev = null; }
     else if (q.agvarios !== undefined) { E.cal.form = { dia: d, oc: 'Oficina', hora: '', rep: 'varios', hasta: diaMas(d, 4), dias: [sel.getDay()], nombre: '' }; E.cal.ev = null; }
     else if (q.agviaje !== undefined) { E.vjForm = { destino: '', dias: 3, motivo: 'Diario', extras: [], ...(E.vjForm || {}), desde: d }; pintarAgenda(raiz); return abrirViaje(); } // el viaje (at.js), con el día elegido como día de ida
+    else if (q.agfest) { const x = (fest[d] || []).find(y => y.id === q.agfest); if (x && !festPuesto(d, x)) { const hora = x.hora != null ? dosC(x.hora) + ':00' : '', obj = { id: uid(), nombre: t(x.nombre, x.en), oc: x.oc, hora, fr: frDe(hora), sub: x.id };
+      ag(d).planes.push(obj); E.cal.ev = `${d}|${obj.id}`; E.cal.idea = 0; E.cal.mios = false; E.cal.cambia = false; await guardar(); E.propuestas = []; if (d === hoy) E.hoySalto = 'oc';
+      toast(t('Añadido al calendario: elige su look', 'Added to your calendar: pick the outfit')); registrar('plan', { dia: d, hora, oc: x.oc, sub: x.id, nombre: obj.nombre, desc: '', url: '', repite: '', fecha: 1 }); } }
     else if (q.agplan !== undefined) { const ev = eventosDe(dia).find(x => x.id === evId); if (ev) planear = [ev, dia]; }
     else if (q.agdow) { const x = +q.agdow; f.dias = f.dias.includes(x) ? f.dias.filter(y => y !== x) : [...f.dias, x]; b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); return; }
     else if (q.agcancela !== undefined) E.cal.form = null;

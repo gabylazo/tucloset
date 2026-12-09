@@ -1310,6 +1310,10 @@ img{-webkit-user-drag:none}
 .ag-rej .on b{border-color:var(--tinta)}
 .ag-rej em{position:absolute;bottom:1px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;border:1px solid var(--oro);box-sizing:border-box}
 .ag-rej em.lleno{background:var(--oro)}
+/* 09/12 (Gabriela): fechas señaladas en el mes, con un punto como en los calendarios del móvil, y en el día con «Añadir» */
+.ag-rej em.fest{border-color:var(--sec);background:var(--sec)}
+.ag-fest .ag-txt{flex:1;min-width:0}
+.ag-fest-bt{flex:none;font:inherit;font-size:13px;font-weight:400;color:var(--tinta);background:none;border:1px solid var(--tinta);border-radius:0;padding:8px 14px;min-height:36px;cursor:pointer}
 .ag .ag-dia{margin-top:14px;padding-top:14px;border-top:1px solid var(--linea);border-bottom:0}
 /* 13/11 (Gabriela eligió «Mes, más limpio»): debajo del mes, el día con un solo «+» y sus planes como tarjetas con su look; el plan abierto, con el look
    en grande y sus acciones en una fila de iconos con rótulo. Solo variables de color: el modo oscuro sale de aquí */

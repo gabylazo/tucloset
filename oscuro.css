@@ -585,6 +585,8 @@ html.oscuro .ag-rej .pasado b{color:var(--ter)}
 html.oscuro .ag-rej .on b{border-color:var(--tinta)}
 html.oscuro .ag-rej em{border-radius:50%;border:1px solid var(--oro)}
 html.oscuro .ag-rej em.lleno{background:var(--oro)}
+html.oscuro .ag-rej em.fest{border-color:var(--sec);background:var(--sec)}
+html.oscuro .ag-fest-bt{color:var(--tinta);background:none;border:1px solid var(--tinta);border-radius:0}
 html.oscuro .ag .ag-dia{border-top:1px solid var(--linea);border-bottom:0}
 html.oscuro .ag.con-form .ag-dia{border-top:0}
 html.oscuro .ag-ic{fill:none;stroke:currentColor}
