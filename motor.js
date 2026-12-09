@@ -53,7 +53,19 @@ const Motor = (() => {
     F.porId = Object.fromEntries(F.formulas.map(f => [f.id, f]));
     VETA_ZAPATO = new Set(R.vetos.lista.filter(v => v.duro && JSON.stringify(v.si).includes('calzado.')).map(v => v.id));
     SUBS = new Map((R.subocasiones?.lista || []).map(x => [x.id, x]));
-    const zm = ([k, sub, color, tacon]) => {
+    // 09/12 (Gabriela, panel: «lo que se hizo con Nochevieja debería hacerse con eventos así del año… según la ubicación»): cada fecha señalada de
+    // equipo/moda/fechas-senaladas/fechas.json es una subocasión más («F_<id>»), copia de la de Moda que le va («base»), con su nombre y su ventana;
+    // Nochevieja sigue siendo E7. Las ve Hoy solo en su ventana y en su país (o su ciudad); las copias existen siempre, también en el Worker, para los looks
+    const GR = R.fechas?.grupos || {}, paises = l => (l || []).flatMap(p => GR[p] || [p]);
+    for (const f of R.fechas?.lista || []) {
+      const fe = { ...f, paises: paises(f.paises), porPais: f.porPais?.map(q => ({ ...q, paises: paises(q.paises) })), ciudades: (f.ciudades || []).map(norm) };
+      if (f.sub) { const s = SUBS.get(f.sub); if (s) s.fecha = fe; continue; }
+      const b = SUBS.get(f.base); if (!b) continue;
+      const id = 'F_' + f.id, c = { ...b, id, base: b.id, nombre: f.nombre, en: f.en || f.nombre, detectar: (f.detectar || []).map(norm), fecha: fe };
+      for (const k of ['form', 'hora', 'calzado_si', 'calzado_no', 'tacon_no']) if (f[k] != null) c[k] = f[k];
+      delete c.solo_viaje; SUBS.set(id, c);
+    }
+    const zm =([k, sub, color, tacon]) => {
       const s = R.inferencia.subtipos.find(x => x.id === sub), f = { ...R.inferencia.defecto_atributos, ...s.def, subtipo: sub, cat: 'calzado', conf: {}, tacon, tacon_num: TACON[tacon], estilos: [] };
       if (sub.startsWith('sandalias')) f.abierto = true;
       return { id: 'zm-' + k, muestra: k, _f: conColor(f, color) };
@@ -200,7 +212,7 @@ const Motor = (() => {
   const BAJO_TECHO = new Set(['E1', 'E2', 'E3', 'E4', 'N2', 'N4', 'V4', 'E7']);
   function subCtx(Sb) {
     if (!Sb) return { sub: null, bajo_techo: false }; // Moda 17/11 (Z10): sin matiz, el plan es en la calle; si no, «bajo_techo != true» no se cumplía nunca (un campo que no existe da falso) y V08, V11, V13 y V34 dejaban pasar sandalias, tirantes y poco abrigo
-    return { sub: Sb.id, bajo_techo: BAJO_TECHO.has(Sb.id), sub_form_min: Sb.form[0] - .25, sub_form_max: Sb.form[1] + .25, sub_form_duro_min: Sb.form[0] - 1, sub_form_duro_max: Sb.form[1] + 1,
+    return { sub: Sb.id, sub_base: Sb.base || Sb.id, bajo_techo: BAJO_TECHO.has(Sb.base || Sb.id), sub_form_min: Sb.form[0] - .25, sub_form_max: Sb.form[1] + .25, sub_form_duro_min: Sb.form[0] - 1, sub_form_duro_max: Sb.form[1] + 1,
       sub_calzado_si: Sb.calzado_si, sub_calzado_no: Sb.calzado_no, sub_tacon_no: Sb.tacon_no, sub_capa_si: Sb.capa_si, sub_capa_no: Sb.capa_no, sub_abajo_si: Sb.abajo_si, sub_abajo_no: Sb.abajo_no,
       sub_vestido_si: Sb.vestido_si, sub_bolso: Sb.bolso, sub_bolso_no: Sb.bolso_no, sub_sin_estampado: !!Sb.sin_estampado, sub_capa_lisa: !!Sb.capa_lisa, sub_denim: !!Sb.abajo_si_denim, sub_ocs: Sb.ocs };
   }
@@ -208,14 +220,47 @@ const Motor = (() => {
   // (SUB5 de Moda: sin palabra del calendario ni elección suya, no se adivina) y la palabra más larga gana («concierto clásico» antes que «concierto»)
   // 17/11: la fiesta de Nochevieja (E7, solo_viaje) no sale en la fila de planes: solo en «Tu viaje» y en un plan del calendario que la nombre
   // 09/12 (Gabriela y Sheila: «Nochevieja en Hoy»): la fiesta de Nochevieja (E7) sale también en la fila de planes de Evento y Noche del 20/12 al 01/01; antes, solo en «Tu viaje»
-  const enNochevieja = () => { const d = globalThis.__tcHoy ? new Date(globalThis.__tcHoy) : new Date(), m = d.getMonth() + 1, n = d.getDate(); return (m === 12 && n >= 20) || (m === 1 && n <= 1); };
-  const subocasiones = oc => [...SUBS.values()].filter(x => (!oc || x.oc === oc) && (!x.solo_viaje || (x.id === 'E7' && enNochevieja()))).map(x => ({ id: x.id, oc: x.oc, nombre: x.nombre, en: x.en }));
-  function detectarSub(txt, oc, hora) {
+  // 09/12 (Gabriela, panel): generalizado a todas las fechas señaladas (R.fechas, de fechas.json): cada una sale en la fila de su ocasión solo dentro de su
+  // ventana («antes» y «despues» en días) y si el país —y, en las fiestas locales, la ciudad— es el de la persona (ponerLugar, desde el tiempo de Hoy);
+  // sin ubicación, España. Sin ocasión (para buscar un plan por su id), salen todas: un plan del calendario conserva su nombre fuera de la ventana
+  let LUGAR = null;
+  const ponerLugar = o => { LUGAR = o && o.pais ? { pais: String(o.pais).toUpperCase(), ciudad: norm(o.ciudad || '') } : null; };
+  const lugarDe = o => ({ pais: String(o?.pais || 'ES').toUpperCase(), ciudad: norm(o?.ciudad || '') });
+  // primero el de una prueba (__tcLugar); después el de la app en ese momento (lugarFechas de app.js, que lee el tiempo de Hoy); en el Worker, el último puesto o España
+  const lugarAhora = () => { if (globalThis.__tcLugar) return lugarDe(globalThis.__tcLugar); try { if (typeof globalThis.lugarFechas === 'function') return lugarDe(globalThis.lugarFechas()); } catch (e) { } return LUGAR || { pais: 'ES', ciudad: '' }; };
+  const hoyFechas = () => { const d = globalThis.__tcHoy ? new Date(globalThis.__tcHoy) : new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+  function pascua(y) { // Domingo de Pascua (gregoriano, algoritmo anónimo de Meeus/Jones/Butcher)
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
+      i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(y, mes - 1, dia);
+  }
+  function diaDeFecha(r, y) { // r: { dia: 'MM-DD' } | { nth: [mes, díaSemana 0–6, n (−1 = el último)] } | { pascua: días }
+    if (r.dia) { const [m, d] = r.dia.split('-').map(Number); return new Date(y, m - 1, d); }
+    if (r.pascua != null) { const p = pascua(y); return new Date(y, p.getMonth(), p.getDate() + r.pascua); }
+    if (r.nth) { const [m, dw, n] = r.nth; if (n > 0) { const p = new Date(y, m - 1, 1), off = (dw - p.getDay() + 7) % 7; return new Date(y, m - 1, 1 + off + 7 * (n - 1)); }
+      const u = new Date(y, m, 0), off = (u.getDay() - dw + 7) % 7; return new Date(y, m - 1, u.getDate() - off); }
+    return null;
+  }
+  function fechaVale(fe, lugar = lugarAhora(), hoy = hoyFechas()) {
+    if (!fe) return false;
+    const regla = fe.porPais ? fe.porPais.find(q => q.paises.includes(lugar.pais)) : fe.paises.includes('*') || fe.paises.includes(lugar.pais) ? fe : null;
+    if (!regla) return false;
+    if (fe.ciudades?.length && !fe.ciudades.some(c => lugar.ciudad && (lugar.ciudad === c || lugar.ciudad.startsWith(c + ' ') || lugar.ciudad.endsWith(' ' + c)))) return false;
+    const t = hoy.getTime(), dia = 864e5;
+    for (const y of [hoy.getFullYear() - 1, hoy.getFullYear(), hoy.getFullYear() + 1]) { const d = diaDeFecha(regla, y); if (!d) continue;
+      const a = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (fe.antes || 0)).getTime(), b = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (fe.despues || 0)).getTime();
+      if (t >= a && t <= b) return true; }
+    return false;
+  }
+  const subocasiones = oc => [...SUBS.values()].filter(x => !oc ? true : x.oc === oc && (x.fecha ? fechaVale(x.fecha) : !x.solo_viaje)).map(x => ({ id: x.id, oc: x.oc, nombre: x.nombre, en: x.en }));
+  // las fechas señaladas que tocan hoy (para las pruebas y para quien quiera saberlo): ids de subocasión
+  const fechasHoy = (lugar, hoy) => { const d = hoy ? new Date(hoy) : null; return [...SUBS.values()].filter(x => x.fecha && fechaVale(x.fecha, lugar ? lugarDe(lugar) : undefined, d ? new Date(d.getFullYear(), d.getMonth(), d.getDate()) : undefined)).map(x => x.id); };
+  function detectarSub(txt, oc, hora, sinFechas) {
     const t = ' ' + norm(txt).replace(/[^a-z0-9ñ ]/g, ' ') + ' '; let mejor = null, largo = 0;
     // sin ocasión (oc null): en todas, para deducirla del nombre («ópera», «cóctel»)
     // 17/11: E7 (Nochevieja), solo en «Tu viaje» hasta que digan sí a verla en el calendario. 20/11: este comentario iba al final de la línea de abajo y dejaba
     // el «if» dentro del comentario: desde el 17/11 no se reconocía ningún plan por su nombre (ni en el calendario)
-    for (const x of SUBS.values()) if ((!oc || x.oc === oc) && (!x.solo_viaje || x.id === 'E7')) for (const w of x.detectar || []) if (w.length > largo && t.includes(' ' + w + (w.length > 5 ? '' : ' '))) { mejor = x.id; largo = w.length; }
+    for (const x of SUBS.values()) if ((!oc || x.oc === oc) && (!x.solo_viaje || x.id === 'E7') && !(sinFechas && x.base)) for (const w of x.detectar || []) if (w.length > largo && t.includes(' ' + w + (w.length > 5 ? '' : ' '))) { mejor = x.id; largo = w.length; }
     if (mejor === 'E2' && hora >= 19) mejor = 'E3'; // una boda por la noche
     return mejor;
   }
@@ -987,7 +1032,7 @@ const Motor = (() => {
     V4: { corto: .05, midi: .06, largo: -.02, diario: -.12, liso: .03 }
   };
   function etiqueta(l, ctx) {
-    const v = l.vestido, E = ctx.sub && ETIQ[ctx.sub]; if (!v || v.muestra || !E) return 0;
+    const v = l.vestido, E = ctx.sub && ETIQ[ctx.sub_base || ctx.sub]; if (!v || v.muestra || !E) return 0;
     const f = v._f, lg = f.subtipo === 'vestido_largo' ? 'largo' : f.subtipo === 'vestido_midi' ? 'midi' : 'corto', col = norm(f.color);
     let s = (E[lg] || 0) + (E[f.dibujo || 'liso'] || 0);
     if (/^(blanc|crudo|marfil)/.test(f.base || '') || ['blanco', 'crudo', 'marfil'].includes(col)) s += E.blanco || 0;
@@ -998,7 +1043,7 @@ const Motor = (() => {
   }
   const CORB_SUB = new Set(['O1', 'N2', 'N4', 'V4']), CORB_NO = /jersey|cardigan|chaleco_punto|polo|camiseta|sudadera/;
   const corbataVale = (l, ctx) => { const st = ['capa', 'arriba', 'base_interior'].map(k => l[k]).filter(Boolean).map(p => p._f.subtipo || '');
-    return (ctx.ocasion === 'Evento' || CORB_SUB.has(ctx.sub)) && st.includes('camisa') && st.includes('americana') && !st.some(x => CORB_NO.test(x)); };
+    return (ctx.ocasion === 'Evento' || CORB_SUB.has(ctx.sub_base || ctx.sub)) && st.includes('camisa') && st.includes('americana') && !st.some(x => CORB_NO.test(x)); };
   function evaluar(l, ctx, pf, hoy) {
     const c = camposLook(l, ctx, pf, hoy), e = entorno(l, c, ctx, pf), veto = vetar(e), pts = puntuar(l, c, e), uso = ajusteUso(l, pts, pf, hoy);
     if (ctx.h_americana && !l.vestido && ![l.capa, l.arriba].some(p => p && !p.muestra && p._f.subtipo === 'americana')) veto.duros = [...veto.duros, { id: 'H01', porque: 'a un cóctel, una boda, una gala o una ceremonia, con americana' }];
@@ -1246,7 +1291,7 @@ const Motor = (() => {
      («Lo ideal para este plan») no sube nunca por esto y solo es el primero si no hay otro. */
   const quiereVestido = id => ['E1', 'E2'].includes(id) ? l => !!l.vestido : ['E3', 'E4'].includes(id) ? l => ['vestido_largo', 'vestido_noche'].includes(l.vestido?._f.subtipo) : null;
   function propioDelPlan(cs, sb, ctx0, o, plan, pf, hoy) {
-    const bueno = R.puntos.umbrales.bueno, subs = [...SUBS.values()].filter(x => x.oc === sb.oc), otros = [null, ...subs.filter(x => x.id !== sb.id)];
+    const bueno = R.puntos.umbrales.bueno, subs = [...SUBS.values()].filter(x => x.oc === sb.oc && !x.base), otros = [null, ...subs.filter(x => x.id !== sb.id)];
     const ctxs = otros.map(S => contexto(o.tiempo, plan, { hora: ctx0.hora, t_ref: ctx0.t_ref, evento: S?.evento, lugar: S?.lugar, sub: S?.id }));
     const top = cs.filter(l => !l.veto.duros.length && !l.casi && l.nota >= bueno).sort((a, b) => b.nota - a.nota).slice(0, 40); if (!top.length) return;
     const notas = top.map(l => new Map([[sb.id, l.nota], ...otros.map((S, i) => { const e = evaluar(l, ctxs[i], pf, hoy); return [S?.id || '-', e.veto.duros.length ? -Infinity : e.nota]; })]));
@@ -1432,7 +1477,7 @@ const Motor = (() => {
   // «museo», «paseo») es la cena del viaje (V4: tacón, sandalia de tacón, botín, mocasín o bailarina); el viaje (V1), el deporte, la noche y los eventos se quedan
   const nocheSub = s => !s || /^[NES]/.test(s) || s === 'V1' || s === 'V4' ? s : 'V4';
   function trozoPlan(txt, noche) {
-    const n = ' ' + norm(txt).replace(/[^a-z0-9ñ ]/g, ' ') + ' ', d = detectarSub(txt, null, noche ? 21 : 12), de = L => (L.find(([, r]) => r.test(n)) || [])[0] || null;
+    const n = ' ' + norm(txt).replace(/[^a-z0-9ñ ]/g, ' ') + ' ', d = detectarSub(txt, null, noche ? 21 : 12, true), de = L => (L.find(([, r]) => r.test(n)) || [])[0] || null;
     if (d && /^[EOS]/.test(d)) return { sub: d, noche: noche || ['E1', 'E3', 'E4', 'E7'].includes(d) };
     if (noche) { const x = de(PV_N) || de(PV_D.filter(([k]) => k !== 'Playa')) || (d === 'D2' ? 'N1' : d); return { sub: nocheSub(x), noche: true }; }
     const x = de(PV_D); if (x) return { sub: x, noche: false };
@@ -1688,7 +1733,7 @@ const Motor = (() => {
     return { pct: posibles.length ? Math.round(100 * conEl.length / posibles.length) : null, con: conEl.map(x => x.id), posibles: posibles.length, nLooks: vistos.size,
       ocasiones: ocs.filter(x => enOc.has(x)), temps, looks: lista.map(aPropuesta), parecidas, tipos: CON_TIPO[p.tipo] || [], aporta, nNuevos, claves };
   }
-  return { iniciar, subocasiones, detectarSub, inferir, planViaje, planesDeTexto, itinerario, afinEstilo, rasgo, txtAfin, ficha: p => ficha(p, {}), ocasionesDe, usoVale, vaHoy, aptoDeporte, soloDeporte, contexto, perfilMotor, looks, juzgar, recrear, aPropuesta, faltas, faltaCon, nombreTipo, claveLook, claveRopa, utilidad, apuntarVistos, recortarVistos, get R() { return R; }, get F() { return F; } };
+  return { iniciar, subocasiones, fechasHoy, ponerLugar, detectarSub, inferir, planViaje, planesDeTexto, itinerario, afinEstilo, rasgo, txtAfin, ficha: p => ficha(p, {}), ocasionesDe, usoVale, vaHoy, aptoDeporte, soloDeporte, contexto, perfilMotor, looks, juzgar, recrear, aPropuesta, faltas, faltaCon, nombreTipo, claveLook, claveRopa, utilidad, apuntarVistos, recortarVistos, get R() { return R; }, get F() { return F; } };
 })();
 if (typeof module !== 'undefined') module.exports = Motor;
 else if (typeof MOTOR_DATOS !== 'undefined') Motor.iniciar(MOTOR_DATOS.R, MOTOR_DATOS.F, MOTOR_DATOS.S);

@@ -1487,7 +1487,7 @@ function ubicacionMovil(siempre) {
 }
 async function cargarTiempo(forzar) {
   let cache = null; try { cache = JSON.parse(localStorage.getItem('tc_tiempo') || 'null'); } catch (e) { } // 06/11: la pantalla «Diseño» guardaba ahí su eje «tiempo» ("emoji"…) y rompía el tiempo
-  if (!forzar && cache && cache.v && cache.k === 41 && Date.now() - cache.ts < 30 * 60000 && new Date(cache.ts).getHours() === new Date().getHours()) { E.tiempo = cache.v; return E.tiempo; } // 18/11: también caduca al cambiar la hora
+  if (!forzar && cache && cache.v && cache.k === 42 && Date.now() - cache.ts < 30 * 60000 && new Date(cache.ts).getHours() === new Date().getHours()) { E.tiempo = cache.v; lugarAlMotor(); return E.tiempo; } // 18/11: también caduca al cambiar la hora
   try {
     let lat = E.perfil?.lat, lon = E.perfil?.lon, nombre = E.perfil?.ciudad || E.perfil?.lugar || '';
     // 0.38 (Sheila, 22/10: «me sale Madrid y yo estoy en Huelva»): sin ciudad ni ubicación ya no se da Madrid por hecho;
@@ -1500,11 +1500,24 @@ async function cargarTiempo(forzar) {
     const r = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,apparent_temperature,wind_speed_10m,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&hourly=precipitation_probability&timezone=auto&forecast_days=1`)).json();
     const cod = r.current.weather_code; const txt = cod === 0 ? ['despejado', 'clear'] : cod <= 2 ? ['nubes y claros', 'partly cloudy'] : cod === 3 ? ['nublado', 'cloudy'] : cod < 50 ? ['niebla', 'fog'] : cod < 70 ? ['lluvia', 'rain'] : cod < 80 ? ['nieve', 'snow'] : cod < 90 ? ['chubascos', 'showers'] : ['tormenta', 'storm'];
     const hc = /T(\d\d)/.exec(r.current?.time || ''), ahora = hc ? +hc[1] : new Date().getHours(); const probs = r.hourly?.precipitation_probability || []; let lluviaH = null; for (let h = ahora; h < Math.min(24, probs.length); h++) if (probs[h] >= 50) { lluviaH = h; break; }
-    E.tiempo = { sens: r.current.apparent_temperature, viento: r.current.wind_speed_10m, hum: r.current.relative_humidity_2m, uv: r.daily.uv_index_max?.[0], t: Math.round(r.current.temperature_2m), max: Math.round(r.daily.temperature_2m_max[0]), min: Math.round(r.daily.temperature_2m_min[0]), lluvia: r.daily.precipitation_probability_max?.[0] ?? 0, txt, nombre, cod, clave: claveTiempo(cod), lluviaH, off: r.utc_offset_seconds, dia: (r.current?.time || '').slice(0, 10) || null, lat, lon };
-    localStorage.setItem('tc_tiempo', JSON.stringify({ ts: Date.now(), k: 41, v: E.tiempo }));
+    E.tiempo = { sens: r.current.apparent_temperature, viento: r.current.wind_speed_10m, hum: r.current.relative_humidity_2m, uv: r.daily.uv_index_max?.[0], t: Math.round(r.current.temperature_2m), max: Math.round(r.daily.temperature_2m_max[0]), min: Math.round(r.daily.temperature_2m_min[0]), lluvia: r.daily.precipitation_probability_max?.[0] ?? 0, txt, nombre, cod, clave: claveTiempo(cod), lluviaH, off: r.utc_offset_seconds, dia: (r.current?.time || '').slice(0, 10) || null, lat, lon, zona: r.timezone || null };
+    localStorage.setItem('tc_tiempo', JSON.stringify({ ts: Date.now(), k: 42, v: E.tiempo }));
   } catch (e) { E.tiempo = null; }
-  return E.tiempo;
+  lugarAlMotor(); return E.tiempo;
 }
+// 09/12 (Gabriela, panel: «lo que se hizo con Nochevieja debería hacerse con eventos así del año… según la ubicación»): el país de las fechas señaladas
+// sale de la zona horaria del tiempo de Hoy (Open-Meteo, timezone=auto), sin pedir nada; si no se reconoce, del idioma del móvil (es-MX → MX); sin nada, España.
+// La ciudad (para las fiestas locales: Fallas, Feria de Abril) es la del tiempo o la de su perfil
+const PAIS_ZONA = [[/^(Europe\/Madrid|Atlantic\/Canary|Africa\/Ceuta)$/, 'ES'], [/^America\/(Mexico_City|Cancun|Merida|Monterrey|Matamoros|Chihuahua|Ciudad_Juarez|Ojinaga|Mazatlan|Bahia_Banderas|Hermosillo|Tijuana)$/, 'MX'],
+  [/^(America\/(New_York|Detroit|Chicago|Menominee|Denver|Boise|Phoenix|Los_Angeles|Anchorage|Juneau|Sitka|Metlakatla|Yakutat|Nome|Adak|Indiana\/.+|Kentucky\/.+|North_Dakota\/.+)|Pacific\/Honolulu)$/, 'US'],
+  [/^America\/Puerto_Rico$/, 'PR'], [/^America\/Bogota$/, 'CO'], [/^America\/Argentina\//, 'AR'], [/^(America\/(Santiago|Punta_Arenas)|Pacific\/Easter)$/, 'CL'], [/^America\/Lima$/, 'PE'], [/^America\/Caracas$/, 'VE'],
+  [/^America\/Havana$/, 'CU'], [/^(America\/Guayaquil|Pacific\/Galapagos)$/, 'EC'], [/^America\/Montevideo$/, 'UY'], [/^America\/Santo_Domingo$/, 'DO'], [/^America\/La_Paz$/, 'BO'], [/^America\/Asuncion$/, 'PY'],
+  [/^America\/Guatemala$/, 'GT'], [/^America\/El_Salvador$/, 'SV'], [/^America\/Panama$/, 'PA'], [/^America\/Costa_Rica$/, 'CR'], [/^America\/Managua$/, 'NI'], [/^America\/Tegucigalpa$/, 'HN']];
+function lugarFechas() {
+  const z = E.tiempo?.zona || '', porZona = (PAIS_ZONA.find(([r]) => r.test(z)) || [])[1], porIdioma = (/^[a-z]{2,3}-([A-Z]{2})\b/.exec(navigator.language || '') || [])[1];
+  return { pais: porZona || porIdioma || 'ES', ciudad: E.tiempo?.nombre || E.perfil?.ciudad || '' };
+}
+function lugarAlMotor() { try { if (typeof Motor !== 'undefined' && Motor.ponerLugar) Motor.ponerLugar(lugarFechas()); } catch (e) { } }
 // icono y aviso de lluvia: códigos WMO de Open-Meteo
 const ICO_T = {
   sol: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>',
