@@ -927,6 +927,16 @@ html.oscuro .est-rot{color:var(--tinta)}
 html.oscuro .nl-barra{background:var(--o-fondo);border-top:1px solid var(--linea)}
 html.oscuro .nl-elegidas img{border:1px solid var(--linea2);background:var(--o-fondo)}
 html.oscuro .nl-elegidas p{color:var(--sec)}
+html.oscuro .ag-chip{border:1px solid rgba(241,233,222,.24);color:var(--tinta);text-decoration:none;background:none}
+html.oscuro .ag-chip svg{fill:none;stroke:currentColor}
+html.oscuro .ag-carru .lk-fig{background:none}
+html.oscuro .ag-fl{border:0;background:none;color:var(--tinta)}
+html.oscuro .ag-fl svg{fill:none;stroke:currentColor}
+html.oscuro .ag-pts i{background:rgba(241,233,222,.25)}
+html.oscuro .ag-pts i.on{background:var(--oro)}
+html.oscuro .ag-nota{color:var(--sec)}
+html.oscuro .ag-nota svg{fill:none;stroke:var(--tinta)}
+html.oscuro .ag-nota b{color:var(--tinta)}
 /* at.css */
 html.at.oscuro :focus-visible{outline:2px solid var(--oro-tinta);outline-offset:2px}
 html.at.oscuro.at-toque :is(button,html.oscuro a,html.oscuro [role="button"],html.oscuro label.ag-ac):focus-visible,html.at.oscuro.at-toque .at-ib:focus-visible .at-ib-c{outline:none!important}
@@ -1272,6 +1282,8 @@ html.at.oscuro .at-par-av svg{fill:none;stroke:currentColor}
 html.at.oscuro .at-par-av.on{color:var(--tinta)}
 html.at.oscuro .at-par-av.on svg{fill:currentColor}
 html.at.oscuro .at-par-av:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+html.at.oscuro .at-el-con input[type="checkbox"]{accent-color:var(--nogal)}
+html.at.oscuro .at-el-pista{color:var(--sec)}
 /* ---------- a mano (herramientas/hacer-oscuro.py lo pega al final de oscuro.css) ----------
    Modo oscuro de TuCloset (propuesta, 06/11 noche): los mismos colores de la marca, al revés. Fondo nogal noche; texto y botones en marfil; el dorado igual;
    «Tu» de la marca en nogal claro y «Closet» en dorado; la misma letra. Las prendas, sobre una tarjeta de nogal algo más clara que el fondo y con un filo de luz

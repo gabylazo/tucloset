@@ -2093,7 +2093,9 @@ if (AT) (() => {
      (Motor.utilidad): de tus prendas que irían con ella, con cuántas sale en algún look bueno; cuántos looks, para qué ocasiones, si ya tienes algo igual y
      los mejores looks. No se guarda nada: si la compras, «La he comprado» la lleva a Subir con todo rellenado ---------- */
   const NOM_CON = { Arriba: ['prendas de abajo', 'bottoms'], Abajo: ['prendas de arriba', 'tops'], Vestidos: ['zapatos y abrigos', 'shoes and coats'], Abrigo: ['prendas', 'garments'], Calzado: ['prendas', 'garments'], Bolsos: ['prendas', 'garments'], Accesorios: ['prendas', 'garments'] };
+  // 23/11 (Gabriela: «el jersey pone 100 % utilidad y tiene uno parecido? eso no tiene sentido»): con algo parecido, la cifra es lo que aporta de nuevo (Motor.utilidad, `aporta`)
   const fraseUtil = u => u.bano ? t('Es ropa de baño: no entra en tus looks de diario', 'It’s swimwear: it stays out of your everyday looks') : !u.nLooks ? t('Con tu ropa no sale ningún look con ella', 'Your clothes don’t make any look with it')
+    : u.aporta != null ? (u.aporta < 20 ? t('Ya tienes algo parecido, así que te aporta poco', 'You already have something similar, so it adds little') : t('Ya tienes algo parecido, pero suma looks nuevos', 'You already have something similar, but it adds new looks'))
     : u.pct >= 70 ? t('Le sacarías mucho partido', 'You’d get a lot of wear from it') : u.pct >= 45 ? t('Le sacarías partido', 'You’d get good wear from it')
     : u.pct >= 20 ? t('Combina con poco de lo que tienes', 'It goes with little of what you have') : t('Casi no combina con tu ropa', 'It barely goes with your clothes');
   function prendaCompra(it) { // la prenda tal y como la vería el motor, sin guardarla
@@ -2123,10 +2125,11 @@ if (AT) (() => {
       cap.innerHTML = `${X}${h1}
         <div class="at-cm-prenda"><img src="${urlCat(C.p)}" alt="${esc(it.nombre)}"></div>
         <p class="at-cm-nom">${esc(it.nombre)}</p>
-        ${u.pct != null ? `<p class="at-cm-pct"><b>${u.pct}</b><span>%</span></p><p class="at-cm-frase">${fraseUtil(u)}</p>` : `<p class="at-cm-frase">${fraseUtil(u)}</p>`}
+        ${u.pct != null ? `<p class="at-cm-pct"><b>${u.aporta ?? u.pct}</b><span>%</span></p><p class="at-cm-frase">${fraseUtil(u)}</p>` : `<p class="at-cm-frase">${fraseUtil(u)}</p>`}
         <ul class="at-cm-datos">
           ${u.posibles ? `<li>${t(`Va con ${u.con.length} de tus ${u.posibles} ${L(nom)} de su temporada`, `Goes with ${u.con.length} of your ${u.posibles} ${L(nom)} for its season`)}</li>` : ''}
-          ${u.nLooks ? `<li>${t(`${u.nLooks} ${u.nLooks === 1 ? 'look' : 'looks'}: ${u.ocasiones.map(ocNombre).join(', ').toLowerCase()}`, `${u.nLooks} looks: ${u.ocasiones.map(ocNombre).join(', ').toLowerCase()}`)}</li>` : ''}
+          ${u.nLooks && u.nNuevos != null ? `<li>${u.nNuevos ? t(`${u.nNuevos} de sus ${u.nLooks} looks no ${u.nNuevos === 1 ? 'lo' : 'los'} sacas ya con tu ropa`, `${u.nNuevos} of its ${u.nLooks} looks you can’t already make`) : (u.nLooks === 1 ? t('Su look ya lo sacas con tu ropa', 'You can already make its look') : t(`Sus ${u.nLooks} looks ya los sacas con tu ropa`, `You can already make its ${u.nLooks} looks`))}</li>`
+            : u.nLooks ? `<li>${t(`${u.nLooks} ${u.nLooks === 1 ? 'look' : 'looks'}: ${u.ocasiones.map(ocNombre).join(', ').toLowerCase()}`, `${u.nLooks} looks: ${u.ocasiones.map(ocNombre).join(', ').toLowerCase()}`)}</li>` : ''}
         </ul>
         ${forma ? `<div class="at-cm-fb"><p class="at-cm-et" id="at-cm-fe">${forma[0]}</p><div class="at-fila at-cm-forma" role="group" aria-labelledby="at-cm-fe" style="--n:${forma[2].length > 3 ? 2 : forma[2].length}">${forma[2].map(([k, n]) => `<button class="${it.est?.[forma[1]] === k ? 'on' : ''}" data-cmforma="${k}" aria-pressed="${it.est?.[forma[1]] === k}">${n}${DOS}</button>`).join('')}</div>${it.est?.[forma[1]] ? '' : `<p class="at-cm-pie">${t('Márcalo: cambia mucho con qué lo puedes llevar.', 'Mark it: it changes a lot what you can wear it with.')}</p>`}</div>` : ''}
         ${par.length ? `<div class="at-cm-par"><p>${t('Ya tienes algo muy parecido', 'You already have something very similar')}</p><div>${par.map(q => `<button class="at-cm-parb" data-cmficha="${q.id}" aria-label="${esc(q.nombre)}"><img src="${urlCat(q)}" alt=""><span>${esc(q.nombre)}</span></button>`).join('')}</div></div>` : ''}

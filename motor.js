@@ -144,7 +144,7 @@ const Motor = (() => {
     const e = I.estacion_a_rango[p.estacion], botas = ['botines', 'botas_altas', 'botas_agua', 'botas_montana'].includes(f.subtipo) && p.estacion === 'Entretiempo';
     if (e) { if (!botas) f.tmin = Math.max(f.tmin, e.tmin); f.tmax = Math.min(f.tmax, e.tmax); }
     // 01/12 (Gabriela, cena a 9 °C: «zapatos donde los pies me cogerían frío»): un zapato con el talón o la punta al aire (destalonado, slingback, mule, peep toe) es de
-    // entretiempo templado: desde 13 °C (con la tolerancia de 3 °C, no sale por debajo de 10 °C; los looks de nota 5 de Gabriela a 12 °C se mantienen)
+    // entretiempo templado: desde 13 °C (con la tolerancia de 3 °C, no sale por debajo de 10 °C; los looks de nota 5 de Gabriela a 12 °C se mantienen) 
     if (f.cat === 'calzado' && /destalon|slingback|sling back|sin talon|\bmules?\b|peep.?toe|punta abierta|talon abierto/.test(norm((p.nombre || '') + ' ' + (p.x || '')))) { f.tmin = Math.max(f.tmin ?? 0, 13); }
     f.estacion = p.estacion;
     for (const [k, v] of Object.entries(est)) if (v != null && !['conf', 'sub', 'pal', 'estilos', 'rol'].includes(k)) { f[k] = v; f.conf[k] = 'usuaria'; }
@@ -207,13 +207,15 @@ const Motor = (() => {
   // las subocasiones de una ocasión (para la segunda fila de Hoy y del calendario) y la que nombra el texto de un evento: solo dentro de su ocasión
   // (SUB5 de Moda: sin palabra del calendario ni elección suya, no se adivina) y la palabra más larga gana («concierto clásico» antes que «concierto»)
   // 17/11: la fiesta de Nochevieja (E7, solo_viaje) no sale en la fila de planes: solo en «Tu viaje» y en un plan del calendario que la nombre
-  const subocasiones = oc => [...SUBS.values()].filter(x => (!oc || x.oc === oc) && !x.solo_viaje).map(x => ({ id: x.id, oc: x.oc, nombre: x.nombre, en: x.en }));
+  // 09/12 (Gabriela y Sheila: «Nochevieja en Hoy»): la fiesta de Nochevieja (E7) sale también en la fila de planes de Evento y Noche del 20/12 al 01/01; antes, solo en «Tu viaje»
+  const enNochevieja = () => { const d = globalThis.__tcHoy ? new Date(globalThis.__tcHoy) : new Date(), m = d.getMonth() + 1, n = d.getDate(); return (m === 12 && n >= 20) || (m === 1 && n <= 1); };
+  const subocasiones = oc => [...SUBS.values()].filter(x => (!oc || x.oc === oc) && (!x.solo_viaje || (x.id === 'E7' && enNochevieja()))).map(x => ({ id: x.id, oc: x.oc, nombre: x.nombre, en: x.en }));
   function detectarSub(txt, oc, hora) {
     const t = ' ' + norm(txt).replace(/[^a-z0-9ñ ]/g, ' ') + ' '; let mejor = null, largo = 0;
     // sin ocasión (oc null): en todas, para deducirla del nombre («ópera», «cóctel»)
     // 17/11: E7 (Nochevieja), solo en «Tu viaje» hasta que digan sí a verla en el calendario. 20/11: este comentario iba al final de la línea de abajo y dejaba
     // el «if» dentro del comentario: desde el 17/11 no se reconocía ningún plan por su nombre (ni en el calendario)
-    for (const x of SUBS.values()) if ((!oc || x.oc === oc) && !x.solo_viaje) for (const w of x.detectar || []) if (w.length > largo && t.includes(' ' + w + (w.length > 5 ? '' : ' '))) { mejor = x.id; largo = w.length; }
+    for (const x of SUBS.values()) if ((!oc || x.oc === oc) && (!x.solo_viaje || x.id === 'E7')) for (const w of x.detectar || []) if (w.length > largo && t.includes(' ' + w + (w.length > 5 ? '' : ' '))) { mejor = x.id; largo = w.length; }
     if (mejor === 'E2' && hora >= 19) mejor = 'E3'; // una boda por la noche
     return mejor;
   }
@@ -1671,8 +1673,20 @@ const Motor = (() => {
     for (const l of todos) { if (lista.length >= N) break; if (!lista.includes(l)) lista.push(l); }
     // lo que ya tienes igual: mismo tipo, color y manga (una camiseta roja de manga corta no es la de manga larga abullonada)
     const parecidas = resto.filter(x => { const g = ficha(x, {}); return g.subtipo === f.subtipo && g.color === f.color && (g.manga || '') === (f.manga || '') && !!g.foco === !!f.foco; }).map(x => x.id);
+    // 23/11 (Gabriela, por Coordinación: «el jersey pone 100 % utilidad y tiene uno parecido? eso no tiene sentido»): con algo parecido, lo que cuenta es lo que
+    // aporta de nuevo. La parecida (las dos primeras) se prueba igual con tu ropa; `aporta` = de tus prendas que irían con ella, las que van con la nueva y con
+    // ninguna parecida; `nNuevos` = los looks cuyas otras prendas no salen ya con una parecida. Sin parecidas, null (como antes)
+    const pareja = CON_TIPO[p.tipo] || [], otras = (l, sin) => PIEZAS.map(k => l[k]).filter(x => x && !x.muestra && x.id !== sin && (!pareja.length || pareja.includes(x.p.tipo))).map(x => x.id).sort().join();   // la combinación que cuenta: con qué prendas va (lo de abajo para una de arriba…), no el bolso ni los zapatos
+    let aporta = null, nNuevos = null, claves = null;
+    if (o.claves) claves = [...vistos.values()].map(l => otras(l, p.id));
+    if (parecidas.length && !o.sinPar) {
+      const yaCon = new Set(), yaK = new Set();
+      for (const id of parecidas.slice(0, 2)) { const q = resto.find(x => x.id === id), v = utilidad({ ...o, prenda: q, prendas: resto, sinPar: true, claves: true }); v.con.forEach(x => yaCon.add(x)); v.claves.forEach(k => yaK.add(k)); }
+      aporta = posibles.length ? Math.round(100 * conEl.filter(x => !yaCon.has(x.id)).length / posibles.length) : 0;
+      nNuevos = [...vistos.values()].filter(l => !yaK.has(otras(l, p.id))).length;
+    }
     return { pct: posibles.length ? Math.round(100 * conEl.length / posibles.length) : null, con: conEl.map(x => x.id), posibles: posibles.length, nLooks: vistos.size,
-      ocasiones: ocs.filter(x => enOc.has(x)), temps, looks: lista.map(aPropuesta), parecidas, tipos: CON_TIPO[p.tipo] || [] };
+      ocasiones: ocs.filter(x => enOc.has(x)), temps, looks: lista.map(aPropuesta), parecidas, tipos: CON_TIPO[p.tipo] || [], aporta, nNuevos, claves };
   }
   return { iniciar, subocasiones, detectarSub, inferir, planViaje, planesDeTexto, itinerario, afinEstilo, rasgo, txtAfin, ficha: p => ficha(p, {}), ocasionesDe, usoVale, vaHoy, aptoDeporte, soloDeporte, contexto, perfilMotor, looks, juzgar, recrear, aPropuesta, faltas, faltaCon, nombreTipo, claveLook, claveRopa, utilidad, apuntarVistos, recortarVistos, get R() { return R; }, get F() { return F; } };
 })();

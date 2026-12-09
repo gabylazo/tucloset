@@ -2220,7 +2220,7 @@ function accionesEv(ev, fut, antes = '') {
   if (ev.ref?.viaje && vjAc) return `<div class="ag-acc">${antes.replace(/<button class="ag-ac" data-agcambia[^>]*>.*?<\/button>/, '')}${vjAc}</div>`;
   return `<div class="ag-acc">${antes}${vjAc}${ev.fijo && fut && typeof planearVarios === 'function' ? agAc('data-agplan', 'cal', t('Planear', 'Plan'), ev.ref?.hasta ? t('Planear un look para cada día', 'Plan a look for each day') : t('Planear los looks de la semana', 'Plan the week’s looks')) : ''}${fut ? agAc('data-agedita', 'lapiz', t('Editar', 'Edit'), t('Editar el plan', 'Edit the plan')) : ''}${agAc(ev.fijo || ev.ref?.viaje ? 'data-agborra' : 'data-agquita', 'papelera', t('Borrar', 'Delete'), t('Borrar el plan', 'Delete the plan'))}</div>`;
 }
-// 01/12 (Gabriela: no me deja elegir el look): si algo falla al preparar los looks de un plan, el panel no se queda muerto: se avisa y salen igualmente «elegir uno de mis looks» y las acciones del plan
+// 01/12: si algo falla al preparar los looks de un plan, el panel no se queda muerto: se avisa y salen igualmente «elegir uno de mis looks» y las acciones del plan
 function panelEvento(d, ev, hoy) {
   try { return panelEvento0(d, ev, hoy); } catch (x) {
     avisarFallo('evento', x);
