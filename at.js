@@ -420,7 +420,7 @@ if (AT) (() => {
      Su ficha sigue a un toque, arriba del panel ---------- */
   const K_JUEZ = { Abajo: 'abajo', Vestidos: 'vestido', Abrigo: 'capa', Calzado: 'calzado', Bolsos: 'bolso' };
   const juezDe = (ps, plan) => {
-    const o = { tiempo: E.tiempo?.t != null ? E.tiempo : { t: 18, max: 21, min: 12 }, plan: plan || 'Diario', perfil: E.perfil, hoy: hoyISO(), hora: new Date().getHours() };
+    const o = { tiempo: E.tiempo?.t != null ? E.tiempo : { t: 18, max: 21, min: 12 }, plan: plan || 'Diario', perfil: E.perfil, hoy: hoyISO(), hora: new Date().getHours(), prendas: activas() }; // 10/12: con su clóset, el juez cuenta lo aprendido de ella (motor.js, juzgar)
     for (const p of ps) { if (p.muestra) continue;
       if (p.tipo === 'Arriba') { if (esCapa(p) && !o.capa) o.capa = p; else if (!o.arriba) o.arriba = p; else if (!o.base_interior) o.base_interior = p; }
       else if (p.tipo === 'Accesorios') { if (!o.accesorio) o.accesorio = p; }
@@ -443,6 +443,7 @@ if (AT) (() => {
   function cambiarPieza(pr, ps, id, oc, alHecho, extra) { // 19/11: con alHecho(ids), en una idea o un look guardado (Sheila, 2632); sin él, en Hoy. 20/11: extra(prendas) da el
     // motivo por el que además combina menos (en En pareja, que ya no va con el look de tu pareja) o ''
     const p = ps.find(x => x.id === id) || P(id); if (!p || !pr) return;
+    const prA = !alHecho && pr.tipo === 'propuesta' && E.plan && E.plan !== 'Todos' && !pr.sub ? { ...pr, sub: subHoy(E.plan) || undefined } : pr; // 10/12 (A1): el plan de Hoy, para apuntarlo con el cambio
     const resto = ps.filter(x => x.id !== id && !x.muestra);
     // solo cuentan los vetos que trae la prenda nueva: los que ya tenía el look (p. ej. «falta una capa») no son culpa suya
     const ya = new Set(juezDe(ps, oc).duros.map(v => v.id));
@@ -462,11 +463,11 @@ if (AT) (() => {
         : `<p class="at-con-txt">${t('No tienes otra prenda de este tipo en tu clóset.', 'You have no other garment of this kind in your closet.')}</p>`);
     abrirPanel(t('Cambiar esta prenda', 'Swap this garment'), html, cap => {
       cap.querySelector('[data-camficha]').onclick = () => { cap.remove(); abrirFicha(id); };
-      const qz = cap.querySelector('[data-quitapz]'); if (qz) qz.onclick = async () => { if (!await confirmar(t(`¿Quitar ${p.nombre.toLowerCase()} del look?`, `Remove ${p.nombre.toLowerCase()} from the look?`), t('Se quita solo de este look.', 'It leaves this look only.'), t('Quitar', 'Remove'))) return; cap.remove(); if (alHecho) { const antes = pr.ids.slice(); alHecho(pr.ids.filter(x => x !== id)); return toast(t(`Sin ${p.nombre.toLowerCase()}`, `Without ${p.nombre.toLowerCase()}`), [t('Deshacer', 'Undo'), () => alHecho(antes)]); } const nuevo = { ...pr, ids: pr.ids.filter(x => x !== id), cambiada: 1, orig: pr.orig || pr }; if (nuevo.tipo === 'conjunto') { delete nuevo.tipo; delete nuevo.c; } alPlanDeHoy(pr, nuevo.ids);
-        const i = E.propuestas.indexOf(pr); if (i >= 0) E.propuestas[i] = nuevo; else { E.propuestas.unshift(nuevo); E.hoyIdx = 0; } pintarHoy(); toast(t(`Sin ${p.nombre.toLowerCase()}`, `Without ${p.nombre.toLowerCase()}`), [t('Deshacer', 'Undo'), () => { const j = E.propuestas.indexOf(nuevo); if (j >= 0) E.propuestas[j] = pr; alPlanDeHoy(pr, pr.ids); pintarHoy(); }]); };
+      const qz = cap.querySelector('[data-quitapz]'); if (qz) qz.onclick = async () => { if (!await confirmar(t(`¿Quitar ${p.nombre.toLowerCase()} del look?`, `Remove ${p.nombre.toLowerCase()} from the look?`), t('Se quita solo de este look.', 'It leaves this look only.'), t('Quitar', 'Remove'))) return; cap.remove(); const ent = anotarCambio(id, null, pr.ids, pr.ocasion, prA); guardar(); /* 10/12 (A2): como el «−» */ if (alHecho) { const antes = pr.ids.slice(); alHecho(pr.ids.filter(x => x !== id)); return toast(t(`Sin ${p.nombre.toLowerCase()}`, `Without ${p.nombre.toLowerCase()}`), [t('Deshacer', 'Undo'), () => { quitarCambio(ent); alHecho(antes); guardar(); }]); } const nuevo = { ...pr, ids: pr.ids.filter(x => x !== id), cambiada: 1, orig: pr.orig || pr }; if (nuevo.tipo === 'conjunto') { delete nuevo.tipo; delete nuevo.c; } alPlanDeHoy(pr, nuevo.ids);
+        const i = E.propuestas.indexOf(pr); if (i >= 0) E.propuestas[i] = nuevo; else { E.propuestas.unshift(nuevo); E.hoyIdx = 0; } pintarHoy(); toast(t(`Sin ${p.nombre.toLowerCase()}`, `Without ${p.nombre.toLowerCase()}`), [t('Deshacer', 'Undo'), () => { quitarCambio(ent); guardar(); const j = E.propuestas.indexOf(nuevo); if (j >= 0) E.propuestas[j] = pr; alPlanDeHoy(pr, pr.ids); pintarHoy(); }]); };
       cap.addEventListener('click', e => { const b = e.target.closest('[data-otrapz]'); if (!b) return; cap.remove();
         const q = P(b.dataset.otrapz), ids = pr.ids.includes(id) ? pr.ids.map(x => x === id ? q.id : x) : [...pr.ids, q.id];
-        anotarCambio(pr.ids.includes(id) ? id : null, q.id, pr.ids, pr.ocasion); guardar();
+        anotarCambio(pr.ids.includes(id) ? id : null, q.id, pr.ids, pr.ocasion, prA); guardar();
         if (alHecho) { const x = cands.find(c => c.q.id === q.id); alHecho(ids); return toast(avisoCon(q, x)); }
         const nuevo = { ...pr, ids, cambiada: 1, orig: pr.orig || pr }; if (nuevo.tipo === 'conjunto') { delete nuevo.tipo; delete nuevo.c; } alPlanDeHoy(pr, ids);
         const i = E.propuestas.indexOf(pr); if (i >= 0) E.propuestas[i] = nuevo; else { E.propuestas.unshift(nuevo); E.hoyIdx = 0; }
@@ -490,7 +491,7 @@ if (AT) (() => {
       + grupos.map(([c, l]) => `<h2 class="at-cam-sub">${esc(catTxt(c))}</h2><div class="at-con-rej">${l.map(celda).join('')}</div>`).join('')
       : `<p class="at-con-txt">${t('No te quedan prendas que añadir a este look.', 'You have no garments left to add to this look.')}</p>`;
     abrirPanel(t('Añadir una prenda', 'Add a garment'), html, cap => cap.addEventListener('click', e => { const b = e.target.closest('[data-anpz]'); if (!b) return; cap.remove();
-      const q = P(b.dataset.anpz), x = cands.find(c => c.q.id === q.id); anotarCambio(null, q.id, pr.ids, pr.ocasion); guardar(); alHecho([...pr.ids, q.id]); toast(avisoCon(q, x)); }));
+      const q = P(b.dataset.anpz), x = cands.find(c => c.q.id === q.id); anotarCambio(null, q.id, pr.ids, pr.ocasion, pr); guardar(); alHecho([...pr.ids, q.id]); toast(avisoCon(q, x)); }));
   }
   // 26/11 (Gabriela, panel: «como mismo puedes añadir una prenda deberías también poder quitarla»): junto al «+», el «−» abre las prendas que se pueden quitar del look.
   // Las mismas que «Quitar del look» de cada prenda (19/11, Sheila, 2842 y 3061): complementos, bolso, abrigo o chaqueta y una de arriba si queda otra o un vestido;
@@ -503,7 +504,7 @@ if (AT) (() => {
     const html = `<p class="at-con-txt">${t('Toca la que quieres quitar.', 'Tap the one you want to remove.')}</p><div class="at-con-rej">${qs.map(celda).join('')}</div>`;
     abrirPanel(t('Quitar una prenda', 'Remove a garment'), html, cap => cap.addEventListener('click', async e => { const b = e.target.closest('[data-qtpz]'); if (!b) return; const q = P(b.dataset.qtpz);
       if (!await confirmar(t(`¿Quitar ${q.nombre.toLowerCase()} del look?`, `Remove ${q.nombre.toLowerCase()} from the look?`), t('Se quita solo de este look.', 'It leaves this look only.'), t('Quitar', 'Remove'))) return; cap.remove();
-      const antes = pr.ids.slice(); anotarCambio(q.id, null, pr.ids, pr.ocasion); guardar(); alHecho(pr.ids.filter(x => x !== q.id)); toast(t(`Sin ${q.nombre.toLowerCase()}`, `Without ${q.nombre.toLowerCase()}`), [t('Deshacer', 'Undo'), () => alHecho(antes)]); })); // 04/12: lo quitado con «−», apuntado (Moda C1)
+      const antes = pr.ids.slice(), ent = anotarCambio(q.id, null, pr.ids, pr.ocasion, pr); guardar(); alHecho(pr.ids.filter(x => x !== q.id)); toast(t(`Sin ${q.nombre.toLowerCase()}`, `Without ${q.nombre.toLowerCase()}`), [t('Deshacer', 'Undo'), () => { quitarCambio(ent); alHecho(antes); guardar(); }]); })); // 10/12 (A3): «Deshacer» saca la quita apuntada // 04/12: lo quitado con «−», apuntado (Moda C1)
   }
   window.atPrueba && (window.atPrueba.quitarPrenda = (pr, ps, alHecho) => quitarPrenda(pr, ps, alHecho)); // herramientas/pruebas/probar-confirmar.mjs
 
@@ -589,8 +590,8 @@ if (AT) (() => {
         await guardar(); programarNube(); pintarHoy(); }]);
     };
     // 19/11 (Sheila, 3082: «si tú editas mucho los outfits… tiene que haber un botón de volver a la recomendación original»): en Hoy, en las ideas y en tus looks
-    if ($('at-orig')) $('at-orig').onclick = () => { const i = E.propuestas.indexOf(pr); if (i >= 0) E.propuestas[i] = pr.orig; pintarHoy(); toast(t('El look original', 'The original look')); };
-    $('at-pongo').onclick = async e => { const b = e.currentTarget; await ponerse(pr.ids, pr.c, (['propuesta', 'con'].includes(pr.tipo) && E.plan !== 'Todos' ? E.plan : null) || pr.ocasion || pr.c?.ocasion); /* 18/11: uno por ocasión y día */ await datosLook(pr); b.classList.add('hecho'); b.setAttribute('aria-pressed', 'true'); b.textContent = t('Puesto hoy', 'Worn today'); };
+    if ($('at-orig')) $('at-orig').onclick = () => { cambiosAlOriginal(pr.orig?.ids); guardar(); /* 10/12 (A4) */ const i = E.propuestas.indexOf(pr); if (i >= 0) E.propuestas[i] = pr.orig; pintarHoy(); toast(t('El look original', 'The original look')); };
+    $('at-pongo').onclick = async e => { const b = e.currentTarget; await ponerse(pr.ids, pr.c, (['propuesta', 'con'].includes(pr.tipo) && E.plan !== 'Todos' ? E.plan : null) || pr.ocasion || pr.c?.ocasion, !!pr.cambiada); /* 18/11: uno por ocasión y día */ await datosLook(pr); b.classList.add('hecho'); b.setAttribute('aria-pressed', 'true'); b.textContent = t('Puesto hoy', 'Worn today'); };
     // el corazón, y el doble toque sobre el look como en Instagram (un toque sobre una prenda abre su ficha, un instante después para distinguirlos)
     const fv = $('at-fav'), alternar = async quiero => { if (quiero != null && esFav(pr.ids) === quiero) { fv.classList.remove('late'); void fv.offsetWidth; fv.classList.add('late'); return; }
       await alternarFav(pr.ids, oc); await datosLook(pr); const on = esFav(pr.ids); fv.classList.toggle('on', on); fv.setAttribute('aria-pressed', on); fv.classList.remove('late'); void fv.offsetWidth; if (on) fv.classList.add('late'); };
@@ -977,7 +978,7 @@ if (AT) (() => {
       if (k === 'quitar') return quitarPrenda(c, psDe(c), alLook);
       if (k === 'pareja') return mandarPareja(c.ids, c.ocasion, c.como);
       if (k === 'elevar') return abrirElevar(c.ids, c.ocasion || 'Diario', async nuevos => { const antes = [...c.ids]; if (!c.orig) c.orig = [...c.ids]; c.ids = [...c.ids, ...nuevos]; await guardar(); trasElevar(antes, c.ids, c.ocasion || 'Diario'); abrirLook(id); });
-      if (k === 'orig') { if (c.orig?.every(P)) c.ids = c.orig; delete c.orig; await guardar(); toast(t('El look original', 'The original look')); return abrirLook(id); }
+      if (k === 'orig') { cambiosAlOriginal(c.orig); /* 10/12 (A4) */ if (c.orig?.every(P)) c.ids = c.orig; delete c.orig; await guardar(); toast(t('El look original', 'The original look')); return abrirLook(id); }
       if (k === 'pongo') $('lk-pongo').click(); else if (k === 'borrar') $('lk-borrar').click(); else { E.atCal = !E.atCal; abrirLook(id); }
     };
   };
@@ -1488,7 +1489,8 @@ if (AT) (() => {
             else if (quitar.size && !await confirmar(quitar.size === 1 ? t(`¿Quitar ${(P([...quitar][0])?.nombre || '').toLowerCase()} de este look?`, `Remove ${(P([...quitar][0])?.nombre || '').toLowerCase()} from this look?`) : t(`¿Quitar ${quitar.size} prendas de este look?`, `Remove ${quitar.size} garments from this look?`), t('Lo podrás deshacer después.', 'You can undo it afterwards.'), t('Quitar', 'Remove'))) return;
             p.remove(); apuntarViaje(v);
             const par = quitar.size === 1 && poner.size === 1 && P([...quitar][0])?.tipo === P([...poner][0])?.tipo ? [[...quitar][0], [...poner][0]] : null;
-            if (par) anotarCambio(par[0], par[1], ids, d.oc); else { quitar.forEach(q => anotarCambio(q, null, ids, d.oc)); poner.forEach(q => anotarCambio(null, q, ids, d.oc)); }
+            const prV = { ids: d.ids, tipo: 'viaje', w: d.w?.max != null && d.w?.min != null ? { t: Math.round((2 * d.w.max + d.w.min) / 3), min: d.w.min, max: d.w.max } : null }; // 10/12 (A1): el look de partida, de dónde viene y el tiempo de ese día del viaje (no el de aquí)
+            if (par) anotarCambio(par[0], par[1], ids, d.oc, prV); else { quitar.forEach(q => anotarCambio(q, null, ids, d.oc, prV)); poner.forEach(q => anotarCambio(null, q, ids, d.oc, prV)); }
             d.ids = ids; let n = 0;
             if (todo) for (const [k, x] of v.plan.entries()) { if (k === i || ![...quitar].some(q => x.ids.includes(q))) continue;
               const nx = par && x.ids.includes(par[0]) ? [...new Set(x.ids.map(y => y === par[0] ? par[1] : y))] : x.ids.filter(y => !quitar.has(y)); if (nx.length) { x.ids = nx; n++; } }
@@ -2603,9 +2605,9 @@ if (AT) (() => {
       if (b.dataset.atfav != null) { await alternarFav(x.ids, x.ocasion); await datosLook(x); return abrirIdea(x); }
       if (b.dataset.atl === 'porque') { E.ideaPorque = !E.ideaPorque; return abrirIdea(x); }
       if (b.dataset.atl === 'elevar') return abrirElevar(x.ids, x.ocasion, nuevos => { if (!x.orig) x.orig = { ids: [...x.ids], tipo: x.tipo, c: x.c }; x.ids = [...x.ids, ...nuevos]; abrirIdea(x); });
-      if (b.dataset.atl === 'orig') { const o = x.orig; delete x.orig; if (o) { x.ids = o.ids; if (o.tipo) { x.tipo = o.tipo; x.c = o.c; } } toast(t('El look original', 'The original look')); return abrirIdea(x); }
+      if (b.dataset.atl === 'orig') { const o = x.orig; cambiosAlOriginal(o?.ids); guardar(); /* 10/12 (A4) */ delete x.orig; if (o) { x.ids = o.ids; if (o.tipo) { x.tipo = o.tipo; x.c = o.c; } } toast(t('El look original', 'The original look')); return abrirIdea(x); }
       if (b.dataset.atl === 'puesto') return verPuesto(b, r.querySelector('.at-centro'), psDe(x), x.como);
-      await ponerse(x.ids, null, x.ocasion); await datosLook(x); E.propuestas = []; b.textContent = t('Puesto hoy', 'Worn today'); b.classList.add('hecho');
+      await ponerse(x.ids, null, x.ocasion, !!x.orig && claveLook(x.orig.ids) !== claveLook(x.ids)); await datosLook(x); E.propuestas = []; b.textContent = t('Puesto hoy', 'Worn today'); b.classList.add('hecho');
     };
   }
 

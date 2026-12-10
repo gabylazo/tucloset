@@ -1708,12 +1708,30 @@ function anotarGusto(ids, clave) {
 // queda sumada en g.si (las parejas que le gustan, que no caducan), así el fichero no crece sin fin y lo aprendido se queda
 // 04/12 (Moda, estudio 2026-12-04-sin-quitar-piezas, C1–C2; objetivo de Gabriela: «que no eliminen ninguna pieza de los looks»): también lo que se quita con «−»
 // (pone: null) y, en cada cambio, la ocasión del look y la temperatura de ese momento. El motor solo aprende de los cambios que ponen algo
-function anotarCambio(quita, pone, resto, oc) {
-  if (!E.perfil || (!pone && !quita)) return; const g = E.perfil.gustos = E.perfil.gustos || { si: {}, no: {} }, tt = E.tiempo?.t;
-  const todos = [...(g.cam || []), { d: hoyISO(), quita: quita || null, pone: pone || null, resto: resto.filter(x => x !== quita && x !== pone), ...(oc ? { oc } : {}), ...(tt != null ? { t: Math.round(tt) } : {}) }];
-  if (todos.length > 300) { g.si = g.si || {}; for (const c of todos.slice(0, todos.length - 300)) for (const r of c.resto || []) { if (!c.pone || !r || r === c.pone) continue; const k = [c.pone, r].sort().join('|'); g.si[k] = (g.si[k] || 0) + 1; } }
-  g.cam = todos.slice(-300);
+// 10/12 (Gabriela, panel: que la app aprenda «de los looks que crea, de sus favoritos y de lo que quita»; estudio de Producto 2026-12-10, A1, A6 y A7): devuelve la entrada
+// (para que «Deshacer» la saque) y guarda además k0 (el look de partida sin bolso ni accesorios, en corto: agrupa las pruebas de un mismo look), h (la hora), mn y mx (la
+// mínima y la máxima del día), sub (el plan), src (de dónde venía el look: propuesta, idea, look guardado, agenda, viaje) y f (su fórmula). Unos 60 bytes más por cambio.
+// Con más de 300, las quitas no se pierden: se suman en g.qa['prenda|grupo de ocasión|t/4'] (el motor las lee en quitados)
+const GRUPO_OC = { Diario: 'diario', Deporte: 'diario', Viaje: 'diario', Playa: 'diario', Oficina: 'trabajo', Noche: 'salir', Evento: 'salir' }; // el de USO_OC de motor.js
+const kCorta = ids => { const s = [...ids].sort().join(); let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
+const sinCompl = ids => (ids || []).filter(id => { const p = P(id); return !p || !['Bolsos', 'Accesorios'].includes(p.tipo); });
+function anotarCambio(quita, pone, resto, oc, pr) {
+  if (!E.perfil || (!pone && !quita)) return null; const g = E.perfil.gustos = E.perfil.gustos || { si: {}, no: {} }, w = pr?.w || E.tiempo, tt = w?.t; // pr.w: el tiempo del día del viaje, no el de aquí
+  const o = pr?.orig, ids0 = (Array.isArray(o) ? o : o?.ids) || pr?.ids || resto;
+  const ent = { d: hoyISO(), quita: quita || null, pone: pone || null, resto: resto.filter(x => x !== quita && x !== pone), ...(oc ? { oc } : {}), ...(tt != null ? { t: Math.round(tt) } : {}),
+    k0: kCorta(sinCompl(ids0)), h: new Date().getHours(), ...(w?.min != null ? { mn: Math.round(w.min) } : {}), ...(w?.max != null ? { mx: Math.round(w.max) } : {}),
+    ...(pr?.sub ? { sub: pr.sub } : {}), ...(pr?.tipo ? { src: pr.tipo } : {}), ...(pr?.formula ? { f: pr.formula } : {}) };
+  const todos = [...(g.cam || []), ent];
+  if (todos.length > 300) { g.si = g.si || {}; for (const c of todos.slice(0, todos.length - 300)) { if (c.v) continue;
+    if (!c.pone && c.quita) { g.qa = g.qa || {}; const k = c.quita + '|' + (GRUPO_OC[c.oc] || '') + '|' + (c.t != null ? Math.round(c.t / 4) : ''); g.qa[k] = (g.qa[k] || 0) + 1; continue; }
+    for (const r of c.resto || []) { if (!c.pone || !r || r === c.pone) continue; const k = [c.pone, r].sort().join('|'); g.si[k] = (g.si[k] || 0) + 1; } } }
+  g.cam = todos.slice(-300); return ent;
 }
+// 10/12 (A3): «Deshacer» de un «−» o de «Quitar del look» saca de g.cam la entrada que se apuntó (antes se quedaba como si la hubiera quitado)
+function quitarCambio(ent) { const g = E.perfil?.gustos; if (!ent || !g?.cam) return; const i = g.cam.lastIndexOf(ent); if (i >= 0) g.cam = g.cam.filter((_, j) => j !== i); }
+// 10/12 (A4): «Volver al look original» marca con v:1 los cambios de hoy de ese look: eran pruebas y el motor no aprende de ellos (netoCambios)
+function cambiosAlOriginal(ids0) { const g = E.perfil?.gustos; if (!g?.cam?.length || !ids0?.length) return; const k = kCorta(sinCompl(ids0)), d = hoyISO(); let n = 0;
+  const cam = g.cam.map(c => c.d === d && c.k0 === k && !c.v ? (n++, { ...c, v: 1 }) : c); if (n) g.cam = cam; }
 function mejorAcompanante(lista, base, extra) { // calzado o bolso que mejor puntúa con la base
   let mejor = null, mp = -Infinity;
   for (const x of lista) { const v = puntuar([...base, x]) + (extra ? extra(x) : 0) - Math.random() * .6; if (v > mp) { mp = v; mejor = x; } }
@@ -2105,13 +2123,17 @@ function puestosDeHoy() {
 // 18/11 (Sheila, 2856 y 2858, sobre un probador: «puedes tocar ahí 4 o 5 veces como si te hubieras puesto todos esos looks… uno por ocasión»): un solo look
 // puesto por ocasión y día. Si ya había uno de esa ocasión hoy, se cambia por el nuevo: se quitan los usos de hoy de las prendas que no siguen (salvo las del
 // look de otra ocasión de hoy) y el uso de hoy de su look guardado; el que la app guardó sola al ponérselo («auto»), se borra si ya no tiene usos ni es favorito
-async function ponerse(ids, conj, oc) {
+async function ponerse(ids, conj, oc, tocado) {
   const d = hoyISO(); let n = 0; anotarGusto(ids, 'si');
   const ya = new Date().toISOString(), k = claveLook(ids); conj = conj || E.conjuntos.find(c => claveLook(c.ids) === k);
   const ag = E.agenda[diaISO(new Date())] = E.agenda[diaISO(new Date())] || { planes: [] };
   oc = oc || conj?.ocasion || ocasionDe(ids.map(P).filter(Boolean)) || 'Diario'; ag.puestos = ag.puestos || {};
   const mismo = Object.entries(ag.puestos).find(([, x]) => claveLook(x.ids) === k); if (mismo) oc = mismo[0]; // el mismo look otra vez (Hoy lo enseña el primero): se queda en su ocasión
   const prev = ids.length >= 2 ? ag.puestos[oc] : null, cambio = !!prev && claveLook(prev.ids) !== k; // una prenda sola (desde su ficha) no cambia el look del día
+  // 10/12 (estudio de Producto, A5): los 120 últimos «Me lo pongo» con su ocasión y su temperatura (ropa y calzado; c:1 si el look estaba tocado): lo que acepta tal cual
+  // en un contexto anula lo que quitó en ese mismo contexto (motor.js, quitados). Uno por ocasión y día, como el look del día
+  if (ids.length >= 2 && E.perfil) { const g = E.perfil.gustos = E.perfil.gustos || { si: {}, no: {} }, tt = E.tiempo?.t;
+    g.ok = [...(g.ok || []).filter(x => !(x.d === d && x.oc === oc)), { d, oc, ...(tt != null ? { t: Math.round(tt) } : {}), ids: sinCompl(ids), ...(tocado ? { c: 1 } : {}) }].slice(-120); }
   if (cambio) {
     const otros = new Set(Object.entries(ag.puestos).filter(([o]) => o !== oc).flatMap(([, x]) => x.ids));
     prev.ids.forEach(id => { if (ids.includes(id) || otros.has(id)) return; const p = P(id); if (p?.usos) p.usos = p.usos.filter(u => u !== d); });
@@ -3748,7 +3770,7 @@ function abrirLook(id) {
   $('lk-sub').textContent = c.usos?.length ? `${veces(c.usos.length)} · ${t('última', 'last')} ${fecha(c.usos[c.usos.length - 1], true)}` : t('nunca puesto', 'never worn');
   $('lk-foto').innerHTML = c.img && planDemo() === 'pro' ? `<img src="${c.img}" alt="">` : maniqui(ps, false, COMP === 'simetrica' ? 'collage' : COMP);
   $('lk-piezas').innerHTML = ps.map(p => `<button data-ficha="${p.id}"><img src="${urlFoto(p)}" alt=""><span>${p.nombre}</span></button>`).join('');
-  $('lk-pongo').onclick = () => ponerse(c.ids, c).then(() => abrirLook(id));
+  $('lk-pongo').onclick = () => ponerse(c.ids, c, null, !!c.orig).then(() => abrirLook(id));
   $('lk-borrar').onclick = async () => { if (await confirmar(t('¿Borrar este look?', 'Delete this outfit?'), t('Las prendas se quedan en tu clóset.', 'The garments stay in your closet.'), t('Borrar', 'Delete'))) { if (E.perfil?.propios) E.perfil.propios = E.perfil.propios.filter(x => x.id !== id); E.conjuntos = E.conjuntos.filter(x => x.id !== id); await guardar(); E.propuestas = []; ir('looks'); } };
   ir('look');
 }

@@ -205,7 +205,7 @@ const Motor = (() => {
     if (extra.t_ref == null && Sb?.interior) t_ref = Math.max(t_ref, 18); // gimnasio y yoga: bajo techo (el abrigo para ir es aparte)
     const tr = R.clima.tramos.find(x => t_ref >= x.desde) || R.clima.tramos[R.clima.tramos.length - 1];
     const lluvia = !Sb?.interior && ((tiempo.lluvia ?? 0) >= R.clima.lluvia.umbral_probabilidad || tiempo.lluviaH != null);
-    return { t_ref, t_min: tmin, t_max: tmax, amplitud: tmax - tmin, lluvia, viento: v, humedad: tiempo.hum ?? 50, hora: h, ocasion: plan, evento: extra.evento || null, lugar: extra.lugar || 'normal',
+    return { t_ref, t_aire: tiempo.t ?? t_ref /* 10/12: la temperatura del aire, la que se apunta con cada cambio (lo quitado se compara con ella) */, t_min: tmin, t_max: tmax, amplitud: tmax - tmin, lluvia, viento: v, humedad: tiempo.hum ?? 50, hora: h, ocasion: plan, evento: extra.evento || null, lugar: extra.lugar || 'normal',
       tramo: tr, clo_min: tr.clo[0], clo_max: tr.clo[1], clo_min_menos_0_4: tr.clo[0] - .4, clo_min_menos_1: tr.clo[0] - 1, clo_max_mas_0_35: tr.clo[1] + .35, clo_ir_volver: Math.max(0, 1.22 - .06 * t_ref), sol: (tiempo.uv ?? 0) >= 6, paraguas: !!extra.paraguas, ...subCtx(Sb) };
   }
   /* 15/11 (Sheila, grupo, 12/11, 2135: cóctel, boda, gala, concierto de clásica, gimnasio, merienda…): la subocasión que se elige en Hoy o en el calendario.
@@ -481,6 +481,7 @@ const Motor = (() => {
   let MAXPAR = 12; // 08/11: parejas que se convierten en looks por fórmula; «¿Me lo compro?» mira más (o.parejas) para saber con cuántas prendas combina
   let VIS = null; // 14/11: lo enseñado los 3 días anteriores (looks()), para que el bolso también descanse
   let HOY3 = []; // 03/12: los 3 días anteriores a hoy (looks()), para saber en elegir() qué look se puso hace poco
+  let QTX = null; // 10/12: lo quitado de la persona (quitados), para que complemento() baje el bolso concreto que ella quita
   let COMPL = false; // con o.complementos: las ideas de la ficha de un bolso o un cinturón y, desde el 11/11 (Gabriela lo pidió), Hoy, Ideas, el calendario y la semana
   /* 11/11 (Gabriela: «no quiero que lo que te dije que no pone se agregue ahora a la fuerza, sino que tengan sentido los outfits… teniendo en cuenta todos
      los elementos que tienes a tu alcance»). Un complemento entra solo si le aporta algo al look; si ninguno casa, el look va sin él. Se mira todo: la ocasión,
@@ -517,7 +518,8 @@ const Motor = (() => {
       const ok = grupo(ctx.sub_bolso === 'noche' || (ctx.sub_bolso !== 'dia' && ['Noche', 'Evento'].includes(ctx.ocasion)) ? '@bolso_noche' : '@bolso_dia');
       // 15/11 (Gabriela, 2355: «el look de oficina sale como diario, solo con un bolso»): de noche, el bolso de mano o el clutch antes que la bandolera de diario (Moda, R.ocasiones.Noche.preferido)
       const deNoche = ok === grupo('@bolso_noche') ? p => ['clutch', 'bolso_mano'].includes(p._f.subtipo) ? .3 : 0 : () => 0;
-      return elegir(ents.filter(p => p._f.cat === 'bolso' && ok.includes(p._f.subtipo) && !(p._f.subtipo === 'mochila' && (media >= 3 || ['Oficina', 'Noche', 'Evento'].includes(ctx.ocasion))) /* 18/11: tampoco de noche ni en un evento, aunque el plan sea informal (salía en «cena informal o copas») */), p => deNoche(p) - Math.min(.15, (VIS?.compl.get(p.id) || 0) * .01));
+      const bq = QTX?.bq?.[grupoOc(ctx.ocasion)]; // 10/12: el bolso concreto que ella quita en este grupo de ocasión, −0,1 por quita, para que salga otro
+      return elegir(ents.filter(p => p._f.cat === 'bolso' && ok.includes(p._f.subtipo) && !(p._f.subtipo === 'mochila' && (media >= 3 || ['Oficina', 'Noche', 'Evento'].includes(ctx.ocasion))) /* 18/11: tampoco de noche ni en un evento, aunque el plan sea informal (salía en «cena informal o copas») */), p => deNoche(p) - Math.min(.15, (VIS?.compl.get(p.id) || 0) * .01) - QT.bolsoP * (bq?.get(p.id) || 0));
     }
     if (tipo === 'panuelo') {
       if (ctx.ocasion === 'Evento' || media >= 4 || ropa.some(f => f.foco)) return null;
@@ -722,10 +724,12 @@ const Motor = (() => {
           // 18/11 (auditoría de hombre: «abrigo, camisa, pantalón, derby y mochila» en un evento): F89 admite bolsos de día y de noche; la mochila no va de noche, en un
           // evento ni en la oficina, y la riñonera tampoco en un evento ni en la oficina
           const deDia = p => (p._f.subtipo === 'mochila' && ['Noche', 'Evento', 'Oficina'].includes(ctx.ocasion)) || (p._f.subtipo === 'rinonera' && ['Evento', 'Oficina'].includes(ctx.ocasion));
-          const [hb] = H('bolso'); if (hb && c) { const bs = cands(hb, ents).filter(p => !deDia(p)), bc = COMPL && bs.length > 1 ? complemento('bolso', { ...l2, estilos: formula.estilos || [] }, ents, ctx) : null, b = bc && bs.includes(bc) ? bc : bs[0]; if (b) l2.bolso = b; }
+          // 10/12: en el grupo de ocasión en que ella quita el bolso (3 veces seguidas) o el cinturón (2), ya no se ponen solos; vuelven con un «+» (quitados)
+          const offQ = pf.qt?.off?.[grupoOc(ctx.ocasion)] || {};
+          const [hb] = H('bolso'); if (hb && c && !offQ.bolso) { const bs = cands(hb, ents).filter(p => !deDia(p)), bc = COMPL && bs.length > 1 ? complemento('bolso', { ...l2, estilos: formula.estilos || [] }, ents, ctx) : null, b = bc && bs.includes(bc) ? bc : bs[0]; if (b) l2.bolso = b; }
           const le = () => ({ ...l2, estilos: formula.estilos || [] });
-          if (COMPL && c && !l2.bolso) { const b = complemento('bolso', le(), ents, ctx); if (b) l2.bolso = b; }
-          if (COMPL && c && !l2.accesorio && pf.publico !== 'masculino') { const a = complemento('cinturon', { ...le(), como: comoDe(formula, l2), silueta: pf.silueta }, ents, ctx); if (a) l2.accesorio = a; }
+          if (COMPL && c && !l2.bolso && !offQ.bolso) { const b = complemento('bolso', le(), ents, ctx); if (b) l2.bolso = b; }
+          if (COMPL && c && !l2.accesorio && pf.publico !== 'masculino' && !offQ.cinturon) { const a = complemento('cinturon', { ...le(), como: comoDe(formula, l2), silueta: pf.silueta }, ents, ctx); if (a) l2.accesorio = a; }
           // 29/11 (Gabriela, panel: «las bandanas… no me las pongas más, solamente en «Eleva tu look»… lo que son los accesorios siempre ponlos en «Eleva tu look», porque yo todos los días no uso accesorios»):
           // el pañuelo, la bandana y las joyas ya no entran solos en los looks; los propone «Eleva tu look» (at.js, elevar()), que los elige entre lo que tiene
           salida.push(l2);
@@ -766,20 +770,91 @@ const Motor = (() => {
   const MEMORIA = { piso: .6, mitad: 90 };
   const pesoTiempo = (d, hoy) => d && hoy ? MEMORIA.piso + (1 - MEMORIA.piso) * Math.pow(.5, Math.max(0, diasDesde(d, hoy)) / MEMORIA.mitad) : 1;
   const RASGOS = f => ['color:' + f.color, 'sub:' + f.subtipo, 'est:' + f.estampado];
+  /* 10/12 (Gabriela, panel: «esto se debe implementar ya en la app; lo de aprender es algo que te vengo diciendo hace mucho tiempo», que aprenda «de los looks que
+     crea, de sus favoritos y de lo que quita»; objetivo del 4/12: que nadie quite ninguna prenda de los looks que enseñamos. Estudio de Producto del 10/12,
+     equipo/producto/2026-12-10-aprender-de-cada-persona.md, apartados 3.1–3.4).
+     · netoCambios: de los cambios de prenda guardados (g.cam) solo se aprende el resultado. Por día, look de partida (k0 o, en los de antes, el resto ordenado) y hueco,
+       del primero que quita al último que pone queda un cambio neto; si vuelve a la original, nada; las del medio son «probadas y devueltas» (solo cuentan, poco, en lo
+       quitado); lo repetido el mismo día cuenta una vez y lo marcado con v:1 («Volver al look original») queda fuera. Un tercio de los cambios eran pruebas, no gusto.
+     · quitados: lo que quita (con «−» o «Quitar del look»), lo que sale de un cambio (la mitad) y lo probado y devuelto (un cuarto), por prenda, grupo de ocasión
+       (diario, trabajo, salir) y temperatura (±4 °C), menos lo que la acepta después en ese contexto («Me lo pongo» de g.ok o un cambio que la pone). Resta 0,10·m/(m+2)
+       por prenda, dentro del gusto: pasa por las puertas de gustoTotal (en contra, sin bajar de «pasable»; nada de vetos nuevos). Bolso y cinturón dejan de ponerse
+       solos en un grupo de ocasión con 3 y 2 quitas seguidas (un «+» del mismo tipo los vuelve a poner) y el bolso concreto quitado baja en complemento(). */
+  const QT = { m: .10, k: 2, dt: 4, sale: .5, prob: .25, cint: 2, bolso: 3, bolsoP: .1 };
+  const grupoOc = oc => USO_OC[oc] || null;
+  const NETO = new WeakMap(), NETO0 = { netos: [], prob: [] };
+  function netoCambios(cam, fOf) {
+    if (!Array.isArray(cam) || !cam.length) return NETO0;
+    const c0 = NETO.get(cam); if (c0) return c0;
+    const grupos = new Map(), hueco = id => { const f = id ? fOf(id) : null; return f ? (f.cat === 'base_interior' ? 'arriba' : f.cat) : null; };
+    for (const c of cam) {
+      if (!c || c.v || (!c.quita && !c.pone) || c.quita === c.pone) continue;
+      const h = hueco(c.quita) || hueco(c.pone) || 'x:' + (c.quita || c.pone), k = c.d + '|' + (c.k0 || [...(c.resto || [])].sort().join()) + '|' + h;
+      let g = grupos.get(k); if (!g) grupos.set(k, g = []); g.push(c);
+    }
+    const netos = [], prob = [], visto = new Set();
+    for (const g of grupos.values()) {
+      const q0 = g[0].quita || null, ult = g[g.length - 1], pL = ult.pone || null;
+      for (let i = 0; i < g.length - 1; i++) { const x = g[i].pone; if (x && x !== pL && x !== q0) prob.push({ id: x, d: g[i].d, oc: g[i].oc, t: g[i].t }); }
+      if (q0 === pL) continue; const kk = ult.d + '|' + q0 + '>' + pL; if (visto.has(kk)) continue; visto.add(kk);
+      netos.push({ ...ult, quita: q0, pone: pL, resto: (g[0].resto || []).filter(x => x !== q0 && x !== pL), oc: ult.oc ?? g[0].oc, t: ult.t ?? g[0].t, n: g.length });
+    }
+    const v = { netos, prob }; NETO.set(cam, v); return v;
+  }
+  const QTC = new WeakMap();
+  function quitados(g, nc, fOf, hoy) {
+    if (!g) return null; const c0 = QTC.get(nc); if (c0 && c0.ok === g.ok && c0.qa === g.qa && c0.hoy === hoy) return c0.v;
+    const por = new Map(), pon = (id, gr, t, w) => { if (!id || !gr || t == null) return; let a = por.get(id); if (!a) por.set(id, a = []); a.push({ g: gr, t, w }); };
+    const tipoAuto = id => { const f = id ? fOf(id) : null; return !f ? null : f.cat === 'bolso' ? 'bolso' : f.subtipo === 'cinturon' ? 'cinturon' : null; };
+    const auto = {}, bq = {}, deGr = gr => auto[gr] || (auto[gr] = { bolso: 0, cinturon: 0 });
+    for (const [k, n] of Object.entries(g.qa || {})) { const [id, gr, tb] = k.split('|'); if (gr && tb !== '' && tb != null) pon(id, gr, 4 * +tb, +n || 0);
+      const ta = tipoAuto(id); if (ta && gr) { deGr(gr)[ta] += +n || 0; if (ta === 'bolso') (bq[gr] = bq[gr] || new Map()).set(id, (bq[gr].get(id) || 0) + (+n || 0)); } }
+    for (const c of nc.netos) { const gr = grupoOc(c.oc), w = pesoTiempo(c.d, hoy);
+      if (c.quita) pon(c.quita, gr, c.t, (c.pone ? QT.sale : 1) * w); if (c.pone) pon(c.pone, gr, c.t, -1);
+      if (!gr) continue; const tq = c.quita && !c.pone ? tipoAuto(c.quita) : null, tp = tipoAuto(c.pone);
+      if (tq) { deGr(gr)[tq]++; if (tq === 'bolso') (bq[gr] = bq[gr] || new Map()).set(c.quita, (bq[gr].get(c.quita) || 0) + 1); }
+      if (tp) { deGr(gr)[tp] = 0; if (tp === 'bolso') bq[gr]?.delete(c.pone); } }
+    for (const x of nc.prob) pon(x.id, grupoOc(x.oc), x.t, QT.prob * pesoTiempo(x.d, hoy));
+    for (const o of Array.isArray(g.ok) ? g.ok : []) for (const id of o.ids || []) pon(id, grupoOc(o.oc), o.t, -1);
+    const off = {}; for (const [gr, a] of Object.entries(auto)) off[gr] = { bolso: a.bolso >= QT.bolso, cinturon: a.cinturon >= QT.cint };
+    const v = por.size || Object.keys(off).length ? { por, off, bq, memo: new Map() } : null; QTC.set(nc, { ok: g.ok, qa: g.qa, hoy, v }); return v;
+  }
+  const PIEZAS_Q = ['arriba', 'base_interior', 'abajo', 'vestido', 'capa', 'calzado', 'bolso', 'accesorio', 'accesorio2'];
+  function quitaLook(l, qt, ctx) {
+    if (!qt?.por.size) return 0; const gr = grupoOc(ctx.ocasion); if (!gr) return 0; const t = Math.round(ctx.t_aire ?? ctx.t_ref); let s = 0;
+    for (const k of PIEZAS_Q) { const x = l[k]; if (!x || x.muestra) continue; const a = qt.por.get(x.id); if (!a) continue;
+      const ck = x.id + '|' + gr + '|' + t; let m = qt.memo.get(ck);
+      if (m == null) { m = 0; for (const e of a) if (e.g === gr && Math.abs(e.t - t) <= QT.dt) m += e.w; m = Math.max(0, m); qt.memo.set(ck, m); }
+      if (m > 0) s += QT.m * m / (m + QT.k); }
+    return s;
+  }
+  // lo aprendido de cada persona, igual en looks() y en juzgar() («Cambiar esta prenda» ordena también por lo que ella suele poner y quitar)
+  function aprender(pf, o, ents, hoy, ctx0) {
+    const todas = new Map((o.prendas || []).map(p => [p.id, p])), fOf = id => { const p = todas.get(id); return p ? ficha(p, pf) : null; }, g = pf.gustos || {};
+    pf.nc = netoCambios(g.cam, fOf);
+    pf.ap = aprendido(g, ents, hoy, pf.nc); pf.tp = tiposAprendidos(g, ents, hoy, pf.estilos, pf.probados, pf.nc); // 21/11: lo aprendido por tipo y el estilo de cada persona
+    pf.pr = o._pr !== undefined ? o._pr : propiosDe(g, pf.probados, ents, hoy, pf.nc); // 02/12: lo que ella se hace y se prueba (las llamadas de dentro, lo de fuera)
+    pf.prV = o._prV !== undefined ? o._prV : vetosSuyos(pf.pr, ctx0, pf, hoy); // 03/12: los vetos de estilo que ella se salta
+    pf.qt = quitados(g, pf.nc, fOf, hoy);
+    // 10/12: U10 (es_favorito) sin el bolso ni los accesorios (estudio, 3.3.2) se probó y se dejó fuera: en la rejugada con la ropa de Gabriela, un favorito suyo con otro
+    // bolso pasaba por delante de la prenda que ella eligió (un cambio resuelto menos, con y sin cortar por fecha). Sigue como antes: el look exacto
+  }
   let apCache = { g: null, n: -1, v: null };
-  function aprendido(g, ents, hoy) {
+  function aprendido(g, ents, hoy, nc) {
     if (!g || (!g.fav?.length && !Object.keys(g.si || {}).length && !g.cam?.length)) return null;
-    if (apCache.g === g && apCache.n === ents.length && apCache.hoy === hoy) return apCache.v;
+    if (apCache.g === g && apCache.n === ents.length && apCache.hoy === hoy && apCache.nc === nc && apCache.fav === g.fav) return apCache.v;
     const f = new Map(ents.map(x => [x.id, x._f])), par = {}, fav = {}, ras = {}, kp = (a, b) => [a, b].sort().join('|'); let datos = 0;
     const sumaRas = (id, w) => { const x = f.get(id); if (x) for (const r of RASGOS(x)) ras[r] = (ras[r] || 0) + w; };
     for (const k of g.fav || []) { const ids = k.split(',').filter(id => f.has(id)); for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) fav[kp(ids[i], ids[j])] = 1; ids.forEach(id => sumaRas(id, 1)); datos += 2; }
     for (const [k, n0] of Object.entries(g.si || {})) { const [a, b] = k.split('|'); if (!f.has(a) || !f.has(b)) continue; par[k] = (par[k] || 0) + AP.puesto; sumaRas(a, .5); sumaRas(b, .5); datos += .5 * Math.min(2, n0); }
     const vistos = {};
-    for (const c of g.cam || []) { if (!f.has(c.pone)) continue; const w = pesoTiempo(c.d, hoy), rep = vistos[c.quita + '>' + c.pone] = (vistos[c.quita + '>' + c.pone] || 0) + 1;
+    // 10/12: solo los cambios netos (netoCambios); lo quitado sin poner nada resta con cada pieza del resto, como la que sale de un cambio (−0,006, hasta −0,012)
+    for (const c of nc ? nc.netos : g.cam || []) { if (!c.pone && f.has(c.quita)) { const w = pesoTiempo(c.d, hoy); for (const r of c.resto || []) { const kq = kp(c.quita, r); par[kq] = Math.max((par[kq] || 0) - AP.cambioNo * w / 2, -AP.cambioNo); } datos += w / 2; continue; }
+      if (!f.has(c.pone)) continue; const w = pesoTiempo(c.d, hoy), rep = vistos[c.quita + '>' + c.pone] = (vistos[c.quita + '>' + c.pone] || 0) + 1;
       for (const r of c.resto || []) { const k = kp(c.pone, r); par[k] = Math.min((par[k] || 0) + AP.cambioSi * w * (rep > 1 ? .5 : 1), AP.cambioSi * 1.5 + AP.puesto * 2); if (c.quita) { const kq = kp(c.quita, r); par[kq] = Math.max((par[kq] || 0) - AP.cambioNo * w / 2, -AP.cambioNo); } }
       sumaRas(c.pone, w); if (c.quita) sumaRas(c.quita, -.5 * w); datos += w; }
     const m = Math.max(1, ...Object.values(ras).map(Math.abs)); for (const r in ras) ras[r] /= m;
-    const v = { par, fav, ras, conf: datos / (datos + AP.k), datos }; apCache = { g, n: ents.length, hoy, v }; return v;
+    const v = { par, fav, ras, conf: datos / (datos + AP.k), datos }; apCache = { g, n: ents.length, hoy, nc, fav: g.fav, v }; return v;
   }
   function gustoLook(l, ap, nota0, veto) {
     const ps = PIEZAS.map(k => l[k]).filter(p => p && !p.muestra); let s = 0, nf = 0;
@@ -830,22 +905,28 @@ const Motor = (() => {
     if (!estilos.length) return 0; const vs = estilos.map(e => PRIOR_PROPIO[e]?.[k] ?? PRIOR[FAMILIA[e]]?.[k] ?? 0), media = vs.reduce((a, b) => a + b, 0) / vs.length;
     return media < 0 ? Math.min(media, .6 * Math.min(...vs)) : media; }
   let tpCache = { g: null, n: -1, hoy: '', e: '', p: null, v: null };
-  function tiposAprendidos(g, ents, hoy, estilos, probados) {
+  function tiposAprendidos(g, ents, hoy, estilos, probados, nc) {
     estilos = estilos || []; g = g || {}; const ek = estilos.join();
-    if (tpCache.g === g && tpCache.n === ents.length && tpCache.hoy === hoy && tpCache.e === ek && tpCache.p === probados) return tpCache.v;
+    if (tpCache.g === g && tpCache.n === ents.length && tpCache.hoy === hoy && tpCache.e === ek && tpCache.p === probados && tpCache.nc === nc && tpCache.fav === g.fav && tpCache.guar === g.guar) return tpCache.v;
     const X = new Map(ents.map(x => [x.id, x])), sw = {}, swx = {}, W = TP.w, suyos = [], form = {};
     const add = (k, w, x) => { if (!k || !w) return; sw[k] = (sw[k] || 0) + w; swx[k] = (swx[k] || 0) + w * x; };
     const dec = d => pesoTiempo(d, hoy); // 03/12: sin olvido (antes, la mitad cada 90 días)
     const look = (ids, w, x, oc) => { const xs = ids.map(i => X.get(i)).filter(Boolean); if (xs.length < 2 || !w) return; const c = clavesTipo(xs); add(c.P, w, x); add(c.Tm, w, x); add(c.Tz, w, x);
       if (x > 0) { suyos.push(xs); const fl = formLook(xs); if (oc && fl != null) { const q = form[oc] = form[oc] || { w: 0, s: 0 }; q.w += w; q.s += w * fl; } } };
-    for (const c of g.guar || []) { const ids = String(c.k || '').split(','); look(ids, (c.a ? 0 : W.guardado * dec(c.d)) + W.puesto * Math.min(3, c.u || 0), 1, c.o); }
-    for (const k of g.fav || []) look(k.split(','), W.fav, 1);
+    // 10/12 (estudio de Producto, 3.3): un favorito guardado cuenta una vez, como favorito (2, con la fecha y la ocasión de su look guardado), por debajo de un look
+    // hecho por ella (3); antes contaba dos veces (como favorito y como look guardado, 5). El bucle de g.fav queda para los favoritos que no están guardados
+    const favS = new Set((g.fav || []).map(k => String(k).split(',').sort().join())), enGuar = new Set();
+    for (const c of g.guar || []) { const ids = String(c.k || '').split(','), ks = [...ids].sort().join(); enGuar.add(ks); look(ids, (c.a ? 0 : (favS.has(ks) && !c.m ? W.fav : W.guardado) * dec(c.d)) + W.puesto * Math.min(3, c.u || 0), 1, c.o); }
+    for (const k of g.fav || []) if (!enGuar.has(String(k).split(',').sort().join())) look(String(k).split(','), W.fav, 1);
     for (const x of probados || []) look(x.ids || [], W.puesto * dec(x.d), 1); // 02/12: lo que se prueba con «Verlo puesto», como un «Me lo pongo»
     for (const k of g.fuera || []) { const xs = k.split(',').map(i => X.get(i)).filter(Boolean); if (xs.length < 2) continue; const c = clavesTipo(xs); add(c.P, W.descarte, -1); add(c.Tm, W.descarte / 2, -1); add(c.Tz, W.descarte / 2, -1); }
     for (const [k, n] of Object.entries(g.si || {})) { const xs = k.split('|').map(i => X.get(i)); if (xs.some(x => !x)) continue; add(clavesTipo(xs).P, W.puesto * Math.min(2, n), 1); }
     for (const [k, n] of Object.entries(g.no || {})) { const xs = k.split('|').map(i => X.get(i)); if (xs.some(x => !x)) continue; add(clavesTipo(xs).P, n >= 2 ? W.no : W.no / 2, -1); }
     const rep = {};
-    for (const c of g.cam || []) { const pone = X.get(c.pone), quita = X.get(c.quita), resto = (c.resto || []).map(i => X.get(i)).filter(Boolean); if (!pone) continue;
+    for (const c of nc ? nc.netos : g.cam || []) { const pone = X.get(c.pone), quita = X.get(c.quita), resto = (c.resto || []).map(i => X.get(i)).filter(Boolean);
+      // 10/12: la formalidad de lo que queda tras el cambio, en su ocasión (antes solo la de los looks guardados); y lo quitado, en contra en su tipo (W.sale/2)
+      if (c.oc && (pone || quita)) { const fl = formLook(pone ? [pone, ...resto] : resto); if (fl != null) { const q = form[c.oc] = form[c.oc] || { w: 0, s: 0 }, w = W.puesto * dec(c.d); q.w += w; q.s += w * fl; } }
+      if (!pone) { if (quita) add('sub:' + quita._f.subtipo, W.sale / 2 * dec(c.d), -1); continue; }
       const r = rep[c.quita + '>' + c.pone] = (rep[c.quita + '>' + c.pone] || 0) + 1, d = dec(c.d) * (r > 1 ? .5 : 1), P = TP.reparto.P, T = TP.reparto.T;
       const conResto = x => x ? clavesTipo([x, ...resto.filter(y => y._f.cat !== x._f.cat && !(['vestido', 'abajo'].includes(y._f.cat) && ['vestido', 'abajo'].includes(x._f.cat)))]) : {};
       const cp = conResto(pone), cq = quita && quita._f.cat === pone._f.cat ? conResto(quita) : {}, pz = pone._f.cat === 'calzado';
@@ -859,7 +940,7 @@ const Motor = (() => {
     if (ee.length) { const A = ee.map(e => suyos.length ? suyos.reduce((s, xs) => s + xs.reduce((a, x) => a + afEst(x, e), 0) / xs.length, 0) / suyos.length : 0), mx = Math.max(...A), ex = A.map(a => Math.exp(3 * (a - mx))), se = ex.reduce((a, b) => a + b, 0);
       pi = Object.fromEntries(ee.map((e, i) => [e, ex[i] / se])); const r = ents.filter(x => ['arriba', 'abajo', 'vestido', 'calzado', 'capa'].includes(x._f.cat));
       base = r.length ? r.reduce((s, x) => s + ee.reduce((a, e) => a + pi[e] * afEst(x, e), 0), 0) / r.length : 0; }
-    const v = { sw, swx, form, formBase, estilos, pi, base }; tpCache = { g, n: ents.length, hoy, e: ek, p: probados, v }; return v;
+    const v = { sw, swx, form, formBase, estilos, pi, base }; tpCache = { g, n: ents.length, hoy, e: ek, p: probados, nc, fav: g.fav, guar: g.guar, v }; return v;
   }
   // 21/11: el arreglo que pide el plan, el del matiz si lo hay y, si no, el de la ocasión (Oficina desde 2,75, como O40; Noche desde 3; Evento desde 3,5; Diario y lo demás,
   // sin suelo, para que lo deportivo de quien lo lleva no cuente como flojo). Lo que cada persona suele llevar cuenta dentro de ese margen: con la ropa de diario que guarda,
@@ -975,27 +1056,30 @@ const Motor = (() => {
     wc: { mano: 1, cambio: .85, probado: .7 }, desde: .45, hasta: .85, parec: .06, comp: .5, compTope: .06, ref: .30, max: 90, vetoP: -.12 };
   const HUECO_P = { arriba: .3, abajo: .3, vestido: .6, capa: .2, calzado: .2 };
   let prCache = { g: null, p: null, n: -1, hoy: '', v: null };
-  function propiosDe(g, probados, ents, hoy) {
-    g = g || {}; if (prCache.g === g && prCache.p === probados && prCache.n === ents.length && prCache.hoy === hoy) return prCache.v;
+  function propiosDe(g, probados, ents, hoy, nc) {
+    g = g || {}; if (prCache.g === g && prCache.p === probados && prCache.n === ents.length && prCache.hoy === hoy && prCache.nc === nc && prCache.guar === g.guar) return prCache.v;
     const X = new Map(ents.map(x => [x.id, x])), pares = new Map(), principales = new Set(), cons = []; let n = 0;
-    const add = (ids, w, d, tipo) => { const todas = [...new Set(ids)].map(i => X.get(i)).filter(Boolean), xs = todas.filter(x => PR.cats.includes(x._f.cat)); if (xs.length < 2) return; n++;
+    const add = (ids, w, d, tipo, oc) => { const todas = [...new Set(ids)].map(i => X.get(i)).filter(Boolean), xs = todas.filter(x => PR.cats.includes(x._f.cat)); if (xs.length < 2) return; n++;
       const olv = pesoTiempo(d, hoy), ww = w * olv; // 03/12: sin olvido (antes, la mitad cada 90 días)
       for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) { const k = [xs[i].id, xs[j].id].sort().join('|'); pares.set(k, (pares.get(k) || 0) + ww); }
       const ve = xs.find(x => x._f.cat === 'vestido'), ab = xs.find(x => x._f.cat === 'abajo');
       if (ve) principales.add('V:' + ve.id); else if (ab) for (const a of xs.filter(x => x._f.cat === 'arriba')) principales.add(a.id + '|' + ab.id);
       // para parecidoSuyo: lo suyo por huecos (dos de arriba: las dos cuentan en el hueco de arriba)
       const h = { arriba: todas.filter(x => x._f.cat === 'arriba'), abajo: ab || null, vestido: ve || null, capa: todas.find(x => x._f.cat === 'capa') || null, calzado: todas.find(x => x._f.cat === 'calzado') || null };
-      cons.push({ h, w: PR.wc[tipo] * olv, est: estDe(h), ids: todas }); };
-    for (const c of g.guar || []) if (c.m) add(String(c.k || '').split(','), PR.mano, c.d, 'mano');
-    for (const c of g.cam || []) if (c.pone) add([...(c.resto || []), c.pone], PR.cambio, c.d, 'cambio');
+      cons.push({ h, w: PR.wc[tipo] * olv, est: estDe(h), ids: todas, og: grupoOc(oc) }); }; // 10/12: con su grupo de ocasión (aún sin usar: ver parecidoSuyo)
+    for (const c of g.guar || []) if (c.m) add(String(c.k || '').split(','), PR.mano, c.d, 'mano', c.o);
+    // 10/12: los cambios netos (netoCambios); lo que queda tras quitar una prenda también es suyo
+    for (const c of nc ? nc.netos : g.cam || []) if (c.pone || c.quita) add([...(c.resto || []), ...(c.pone ? [c.pone] : [])], PR.cambio, c.d, 'cambio', c.oc);
     for (const x of probados || []) add(x.ids || [], PR.probado, x.d, 'probado');
     cons.sort((a, b) => b.w - a.w); cons.length = Math.min(cons.length, PR.max);
-    const v = n ? { pares, principales, n, cons, memo: new Map(), memoL: new Map() } : null; prCache = { g, p: probados, n: ents.length, hoy, v }; return v;
+    const v = n ? { pares, principales, n, cons, memo: new Map(), memoL: new Map() } : null; prCache = { g, p: probados, n: ents.length, hoy, nc, guar: g.guar, v }; return v;
   }
   const estDe = h => [h.capa && 'capa', h.arriba?.length && 'arriba', h.abajo && 'abajo', h.vestido && 'vestido'].filter(Boolean).join('+');
   const igualPieza = (a, b) => { if (!a || !b) return 0; if (a.id === b.id) return 1; const fa = a._f, fb = b._f, col = fa.color && fa.color === fb.color;
     return fa.subtipo === fb.subtipo ? (col ? .8 : .5) : famDe(fa.subtipo) === famDe(fb.subtipo) ? (col ? .55 : .3) : col ? .15 : 0; };
   // de 0 a 1: lo que se parece el look a lo más parecido que ella se ha hecho (por el peso de lo suyo: a mano 1, cambio 0,85, «Verlo puesto» 0,7, con el olvido)
+  // 10/12: la ocasión de cada plantilla (estudio de Producto, 3.4.1: ×1 si coincide, ×0,5 si no, ×0,8 sin ocasión) se probó y se dejó fuera: en la simulación de 28 días
+  // bajaba lo suyo en las listas (−4 %) y la rejugada aún no enseña ninguna mejora. Las plantillas llevan su grupo de ocasión (og) para cuando haya datos
   function parecidoSuyo(l, pr) {
     if (!pr?.cons?.length) return 0;
     const kl = ['arriba', 'base_interior', 'abajo', 'vestido', 'capa', 'calzado'].map(k => l[k] && !l[k].muestra ? l[k].id : '').join(','); // lo mismo con otro bolso no se vuelve a calcular
@@ -1073,7 +1157,7 @@ const Motor = (() => {
       if (sv.length) { veto.duros = veto.duros.filter(v => !sv.includes(v)); veto.blandos = [...veto.blandos, ...sv.map(v => ({ ...v, duro: false, p: PR.vetoP, suave: true }))]; veto.p += PR.vetoP * sv.length; } }
     // un look puesto ayer no es la primera idea: el peso del grupo «variedad» solo no lo baja lo bastante
     const ayer = uso.ayer && (c.dias_desde_ultimo_uso === 1 || c.dias_desde_ultimo_uso === 0) ? (c.es_favorito ? .05 : .15) : 0;
-    const nota0 = pts.total + veto.p / 2, gusto = pf.ap ? gustoLook(l, pf.ap, nota0, veto) : 0, lim = rangoForm(ctx), flojo = flojoPlan(l, c, ctx, lim), per = pf.tp ? personal(l, pf.tp, nota0, veto, ctx.ocasion, lim) : null, gt = gustoTotal(gusto, per, nota0, veto, flojo), vm = pf.uso ? 0 : variedadModa(l, c, pf, hoy, nota0); // con «Cómo usas tu ropa» elegido, manda ajusteUso
+    const nota0 = pts.total + veto.p / 2, gusto = (pf.ap ? gustoLook(l, pf.ap, nota0, veto) : 0) - (pf.qt ? quitaLook(l, pf.qt, ctx) : 0) /* 10/12: lo que ella quita en este contexto */, lim = rangoForm(ctx), flojo = flojoPlan(l, c, ctx, lim), per = pf.tp ? personal(l, pf.tp, nota0, veto, ctx.ocasion, lim) : null, gt = gustoTotal(gusto, per, nota0, veto, flojo), vm = pf.uso ? 0 : variedadModa(l, c, pf, hoy, nota0); // con «Cómo usas tu ropa» elegido, manda ajusteUso
     // 02/12: en la nota, el descanso hasta −0,16 como antes (la leen también «Con una prenda», «Inspírate en…», En pareja…); lo que pasa de ahí (cansa) solo lo usa elegir()
     const descT = descanso(l, pf, c.es_favorito), desc = Math.min(VAR.enNota, descT), suyo = pf.pr ? propioLook(l, pf.pr, nota0, veto, flojo, pts) : 0; // y lo que ella se hace y se prueba
     return { ...l, ctx, campos: c, veto, pts, gusto, personal: per, gustoT: gt, nota0, flojo, variedad: vm, descanso: desc, cansa: descT - desc, suyo, etiqueta: etiqueta(l, ctx), nota: pts.total + uso.p + gt + suyo + vm + veto.p / 2 - ayer - desc + etiqueta(l, ctx) + huella(hoy + claveRopa(l)) * .04 + AF.nota * (PIEZAS.reduce((s, k) => s + afin(l[k]), 0) / Math.max(1, PIEZAS.filter(k => l[k]).length)), casi: !!((l.hueco_faltante || (l.capa_faltante && ['T4', 'T5', 'T6', 'T7'].includes(ctx.tramo.id))) && veto.duros.every(v => FRIO_CAPA.has(v.id))) }; // Moda 17/11 (Z3): un «casi» solo se salta los vetos que arregla el abrigo que falta; antes se los saltaba todos (en un evento a 2 °C salía el plumífero con zapatillas de deporte)
@@ -1208,10 +1292,8 @@ const Motor = (() => {
     if (sb && NOCHE_SUBE.has(sb.id) && pf.tacon_num >= 1 && pf.tacon_num < 3) { const altos = ents.filter(x => ['tacones', 'sandalias_tacon'].includes(x._f.subtipo)).map(x => x._f.tacon_num);
       for (let k = 3; k > pf.tacon_num; k--) if (altos.filter(v => v === k).length >= 2) { pf.tacon_num = k; pf.tacon = ['plano', 'bajo', 'medio', 'alto'][k]; break; } }
     // 16/11: en la playa (solo «Tu viaje»), sin los complementos de ciudad (cinturón, pañuelo, joyas, bolso)
-    COMPL = !!o.complementos && plan !== 'Playa'; MAXPAR = o.parejas || 12; pf.ap = aprendido(pf.gustos, ents, hoy); pf.tp = tiposAprendidos(pf.gustos, ents, hoy, pf.estilos, pf.probados); // 21/11: lo aprendido por tipo y el estilo de cada persona
+    COMPL = !!o.complementos && plan !== 'Playa'; MAXPAR = o.parejas || 12; aprender(pf, o, ents, hoy, ctx0); QTX = pf.qt; // lo aprendido de la persona (10/12: con netoCambios y quitados)
     pf.vis = visDe(o.perfil?.vistos, hoy, ents); // 02/12: los 14 días anteriores a hoy, con olvido (antes, los 3)
-    pf.pr = o._pr !== undefined ? o._pr : propiosDe(pf.gustos, pf.probados, ents, hoy); // 02/12: lo que ella se hace y se prueba (las llamadas de dentro, lo de fuera)
-    pf.prV = o._prV !== undefined ? o._prV : vetosSuyos(pf.pr, ctx0, pf, hoy); // 03/12: los vetos de estilo que ella se salta
     VIS = pf.vis; HOY3 = [1, 2, 3].map(k => new Date(msDe(hoy) - k * 864e5).toISOString().slice(0, 10));
     { const fechas = [...new Set(ents.flatMap(x => x.p.usos || []).filter(u => u <= hoy))].sort().slice(-10); pf.ult10 = new Set(fechas); pf.alt = {}; // los 10 últimos días con algo puesto; cuántas piezas hay de cada clase
       for (const x of ents) if (!(x._f.tmin != null && ctx0.t_ref < x._f.tmin - 3) && !(x._f.tmax != null && ctx0.t_ref > x._f.tmax + 3) && !x._f.deportiva) pf.alt[x._f.cat] = (pf.alt[x._f.cat] || 0) + 1; }
@@ -1362,6 +1444,9 @@ const Motor = (() => {
     const pf = perfilMotor(o.perfil, o), ctx = contexto(o.tiempo, o.plan || 'Diario', { hora: o.hora ?? 12, t_ref: o.t_ref, evento: o.evento, lugar: o.lugar }), l = { formula: o.formula || null }, hoy = o.hoy || new Date().toISOString().slice(0, 10);
     for (const k of PIEZAS) if (o[k]) l[k] = o[k]._f ? o[k] : { id: o[k].id, p: o[k], _f: ficha(o[k], pf) };
     l.como = o.como || comoDe(o.formula, l);
+    // 10/12 (estudio de Producto, 2): con o.prendas (su clóset), el juez cuenta también lo aprendido de ella; así en «Cambiar esta prenda» la que suele poner sale antes
+    // y la que quita, después. Sin o.prendas, como antes (la prueba de los prohibidos y los looks guardados)
+    if (Array.isArray(o.prendas)) { const plan = o.plan || 'Diario', ents = o.prendas.filter(p => !p.noMeGusta && usoVale(p, plan)).map(p => ({ id: p.id, p, _f: ficha(p, pf) })); aprender(pf, o, ents, hoy, ctx); QTX = pf.qt; }
     return evaluar(l, ctx, pf, hoy);
   }
   /* ---------- 13/11 RECREAR UN LOOK (Sheila, mensaje 2139: «subir una captura de un look que le gusta en otra persona y que la app le haga uno del mismo estilo
@@ -1751,7 +1836,7 @@ const Motor = (() => {
     return { pct: posibles.length ? Math.round(100 * conEl.length / posibles.length) : null, con: conEl.map(x => x.id), posibles: posibles.length, nLooks: vistos.size,
       ocasiones: ocs.filter(x => enOc.has(x)), temps, looks: lista.map(aPropuesta), parecidas, tipos: CON_TIPO[p.tipo] || [], aporta, nNuevos, claves };
   }
-  return { iniciar, subocasiones, fechasHoy, fechasDe, ponerLugar, detectarSub, inferir, planViaje, planesDeTexto, itinerario, afinEstilo, rasgo, txtAfin, ficha: p => ficha(p, {}), ocasionesDe, usoVale, vaHoy, aptoDeporte, soloDeporte, contexto, perfilMotor, looks, juzgar, recrear, aPropuesta, faltas, faltaCon, nombreTipo, claveLook, claveRopa, utilidad, apuntarVistos, recortarVistos, get R() { return R; }, get F() { return F; } };
+  return { iniciar, netoCambios: (cam, prendas) => { const m = new Map((prendas || []).map(p => [p.id, p])); return netoCambios(cam, id => m.has(id) ? ficha(m.get(id), {}) : null); }, subocasiones, fechasHoy, fechasDe, ponerLugar, detectarSub, inferir, planViaje, planesDeTexto, itinerario, afinEstilo, rasgo, txtAfin, ficha: p => ficha(p, {}), ocasionesDe, usoVale, vaHoy, aptoDeporte, soloDeporte, contexto, perfilMotor, looks, juzgar, recrear, aPropuesta, faltas, faltaCon, nombreTipo, claveLook, claveRopa, utilidad, apuntarVistos, recortarVistos, get R() { return R; }, get F() { return F; } };
 })();
 if (typeof module !== 'undefined') module.exports = Motor;
 else if (typeof MOTOR_DATOS !== 'undefined') Motor.iniciar(MOTOR_DATOS.R, MOTOR_DATOS.F, MOTOR_DATOS.S);
