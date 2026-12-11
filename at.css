@@ -414,6 +414,10 @@ html.at .at-vj-lista { flex-direction: column; align-items: center; }
 /* 03/11 · Mi cápsula */
 html.at .at-cap .at-vj-ops + .at-vj-ops { margin-top: -6px; }
 html.at .at-cap-cuenta { margin: 18px 0 12px; }
+/* 11/12: «Otra estación» (simulador de estaciones): la fila del calendario y los looks de la capa */
+html.at .at-est-sim { margin: 6px 0 18px; }
+html.at .at-est-sim .at-para { margin-bottom: 8px; }
+html.at .at-est .at-est-looks { position: relative; min-height: 120px; margin-top: 18px; }
 html.at .at-cap-prendas { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: 8px; padding: 0 20px; }
 html.at .at-cap-p { display: grid; place-items: center; padding: 10%; background: var(--baldosa); border: 0; cursor: pointer; }
 html.at .at-cap-p { overflow: hidden; } html.at .at-cap-p img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
@@ -766,6 +770,12 @@ html.at .at-btn.at-btn-2.hecho { box-shadow: none; color: var(--sec); }
 html.at .at-rc .at-cm-bts > .at-btn { width: 240px; max-width: 100%; }
 /* 13/11 (Gabriela: «los iconos ya se están superponiendo»): con cinco o más acciones en Ideas, de tres en tres en vez de apretadas en una fila */
 html.at .at-ideas-acc:has(> .at-ib:nth-child(5)) { flex-wrap: wrap; justify-content: center; row-gap: 18px; }
+/* 11/12 (depurar, A3): con una ocasión elegida, la fila de herramientas sigue, estrecha y en una línea, para que las ideas se vean sin bajar */
+html.at #lk-raiz .at-ideas-acc.at-ideas-corta { flex-wrap: nowrap; justify-content: space-between; column-gap: 2px; row-gap: 0; margin: 2px 12px 12px; padding: 8px 0 12px; }
+html.at #lk-raiz .at-ideas-corta .at-ib { flex: 1 1 0; min-width: 0; gap: 3px; font-size: 11px; line-height: 1.15; }
+html.at #lk-raiz .at-ideas-corta .at-ib-c { width: 34px; height: 30px; }
+html.at #lk-raiz .at-ideas-corta .at-ib-c svg { width: 22px; height: 22px; }
+html.at #lk-raiz .at-ideas-corta .dg-pro { display: block; margin: 2px 0 0; }
 html.at .at-ideas-acc:has(> .at-ib:nth-child(5)) .at-ib { flex: 0 0 33.333%; }
 html.at .at-ideas-acc:has(> .at-ib:nth-child(5)) .at-ib-t { padding: 0 4px; }
 

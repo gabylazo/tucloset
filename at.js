@@ -5,7 +5,7 @@
    está el conjunto completo… queda muy ajustado, tiene que quedar más holgado»: todo look en baldosa lleva 24 px de aire arriba y abajo.
    Solo actúa con ?propuesta=atelier (o ?ver=atelier una vez): sin ella, la app no cambia. */
 if (AT) (() => {
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.351'; document.head.append(l);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.373'; document.head.append(l);
   document.documentElement.classList.add('at');
   // 20/11 (Gabriela, panel: «sigue saliendo el cuadro que encierra el botón del avatar»): en el iPhone, tocar un botón no lo enfoca y, cuando la pantalla se vuelve a
   // pintar y la app le devuelve el foco (En pareja, E.parFoco), Safari le pone el marco del teclado. Con el dedo o el ratón, sin marco (at.css); con el teclado, vuelve
@@ -624,13 +624,35 @@ if (AT) (() => {
   };
 
   /* ---------- al volver de una prenda o de un look, el clóset y Looks siguen donde estaban (la queja repetida de las apps de armario) ---------- */
-  const irViejo = ir, sitio = {};
+  // 11/12 (depurar, A1 de Producto; Sheila, reunión del 9/12: «nos vemos perdidas… y tenemos que ir para atrás»): la flecha de una ficha o de un look vuelve a
+  // donde estabas: Hoy, el Clóset, Looks, Yo, o la ficha o el look de antes; y si venías de una capa (Mi cápsula, Con una prenda, Inspírate, Otra estación), la
+  // capa vuelve a salir tal cual, con lo que habías elegido. Antes la ficha volvía siempre al Clóset, el look a Looks, y las capas se cerraban al abrir un look.
+  // E.vistaAct sabe reabrir la ficha o el look que se ve; la barra de abajo o cualquier otro camino olvidan la vuelta y cierran la capa escondida
+  // (desde un formulario, como Editar la prenda o Crear un look, la flecha sigue como antes: no se vuelve al formulario)
+  const irViejo = ir, sitio = {}, DETALLE = ['ficha', 'look'], BASE = ['hoy', 'closet', 'looks', 'yo'];
+  let vuelta = [], yendoAtras = false;
+  const soltarCapas = () => vuelta.forEach(v => { const c = v.capa && $(v.capa); if (c && c.style.display === 'none') c.remove(); });
   ir = function (n, d) {
     const de = E.pantalla;
     if ((de === 'closet' || de === 'looks') && (n === 'ficha' || n === 'look')) sitio[de] = $('p-' + de).scrollTop;
+    if (!yendoAtras) {
+      if (DETALLE.includes(n) && !DETALLE.includes(de)) { soltarCapas(); vuelta = BASE.includes(de) ? [{ p: de, capa: E.capaVolver || null }] : []; }
+      else if (DETALLE.includes(n) && DETALLE.includes(de) && n !== de && E.vistaAct) vuelta.push({ reabrir: E.vistaAct });
+      else if (!DETALLE.includes(n)) { soltarCapas(); vuelta = []; }
+    }
+    E.capaVolver = null;
     irViejo(n, d);
     if ((n === 'closet' || n === 'looks') && (de === 'ficha' || de === 'look') && sitio[n]) $('p-' + n).scrollTop = sitio[n];
   };
+  // al abrir una ficha o un look desde una capa, la capa no se cierra: se esconde hasta volver
+  window.atDejarCapa = cap => { cap.style.display = 'none'; E.capaVolver = cap.id; };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#p-ficha .at-barra-sup > .at-volver, #p-look .at-barra-sup > .at-volver'); if (!b || !vuelta.length) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const v = vuelta.pop(); yendoAtras = true;
+    try { if (v.reabrir) v.reabrir(); else { ir(v.p); vuelta = []; const c = v.capa && $(v.capa); if (c) { c.style.display = ''; c.querySelector('.x')?.focus({ preventScroll: true }); } } }
+    finally { yendoAtras = false; }
+  }, true);
 
   /* ---------- CLÓSET: MiCloset, el buscador a todo el ancho con el filtro dentro, las categorías en letras y la rejilla de 3 en baldosas ---------- */
   const rejCats = () => $('cats');
@@ -734,6 +756,7 @@ if (AT) (() => {
     // al marcarla (sucia, guardada…) se vuelve a pintar la misma ficha: se queda donde estaba, sin saltar arriba
     const pf = $('p-ficha'), y = E.pantalla === 'ficha' && $('at-ficha')?.dataset.id === id ? pf.scrollTop : 0;
     abrirFichaViejo(id); const p = P(id); if (!p) return; // deja hechos los datos, las acciones de siempre y la pantalla
+    E.vistaAct = () => abrirFicha(id); // 11/12 (A1): para volver a esta ficha desde un look que se abra desde aquí
     let r = $('at-ficha'); if (!r) { r = document.createElement('div'); r.id = 'at-ficha'; r.className = 'at-ficha'; $('p-ficha').append(r); }
     r.dataset.id = id; if (cuidarAbierta !== id) cuidarAbierta = null; if (usosAbierta !== id) usosAbierta = null;
     const usos = p.usos || [], conj = E.conjuntos.filter(c => c.ids.includes(id));
@@ -765,7 +788,7 @@ if (AT) (() => {
         // 06/11 (Gabriela: «en las de deporte se combinan con todo menos entre sí… con sandalias, con blusas de verano»): estas dos ideas salían del generador viejo
         // (combosCon), que no conoce la ropa de deporte; ahora del motor, como «Ideas» (looksMotorCon de app.js)
         looks = (typeof Motor !== 'undefined' ? looksMotorCon(p).slice(0, 2) : combosCon([p], pool).sort((a, b) => b.pts - a.pts).filter(x => !vistos.has(x.base) && vistos.add(x.base)).slice(0, 2))
-          .map(x => ({ ps: conZapato(x.ps), attr: ` data-atcrear="${x.ps.map(y => y.id).join(',')}" aria-label="${t('Crear este look', 'Create this look')}"` }));
+          .map(x => ({ ps: conZapato(x.ps), attr: ` data-atcrear="${x.ps.map(y => y.id).join(',')}" aria-label="${t('Ver este look', 'See this look')}"` }));
       } catch (e) { looks = []; }
     }
     const [ancho] = caja(), MW = Math.min(160, Math.floor((ancho - 56) / 2)), MH = Math.round(MW * 1.25);
@@ -792,7 +815,8 @@ if (AT) (() => {
     r.onclick = e => {
       if (e.target.closest('[data-catver]')) return abrirCatalogo(id);
       const b = e.target.closest('[data-atfacc],[data-atcrear]'); if (!b) return;
-      if (b.dataset.atcrear) { e.stopPropagation(); return ir('nuevo-look', b.dataset.atcrear.split(',')); }
+      // 11/12 (depurar, A8): un look sugerido se abre como una idea (con el corazón y «Me lo pongo»), como en Ideas; antes abría el formulario de «Crear un look»
+      if (b.dataset.atcrear) { e.stopPropagation(); const ids = b.dataset.atcrear.split(',').filter(P); return ids.length ? abrirIdea({ ids, ocasion: 'Diario' }) : null; }
       const k = b.dataset.atfacc;
       if (k === 'editar') $('f-editar').click(); else if (k === 'hoy') $('f-hoy').click(); else if (k === 'borrar') borrarPrenda(p);
       // 06/11 (Gabriela: «la opción de poder recortar la foto una vez subida si no nos quedamos satisfechos con la eliminación del fondo»): el marco a mano de Editar,
@@ -949,6 +973,7 @@ if (AT) (() => {
   const abrirLookViejo = abrirLook;
   abrirLook = function (id) {
     abrirLookViejo(id); const c = E.conjuntos.find(x => x.id === id); if (!c) return;
+    E.vistaAct = () => abrirLook(id); // 11/12 (A1)
     let r = $('at-look'); if (!r) { r = document.createElement('div'); r.id = 'at-look'; r.className = 'at-abierto'; $('p-look').append(r); }
     const [ancho, alto] = caja(), W = Math.min(330, ancho - 60), H = Math.max(260, alto - 330), fav = c.fav || esFav(c.ids);
     const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return [diaISO(d), i === 0 ? t('Hoy', 'Today') : i === 1 ? t('Mañana', 'Tomorrow') : d.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric' }).replace(/[.,]/g, '')]; });
@@ -1000,8 +1025,10 @@ if (AT) (() => {
     const [ancho] = caja(), TW = Math.floor((ancho - 40 - 12) / 2), TH = Math.round(TW * 1.25);
     // 09/11 (decisión 36, pedida por Gabriela): «Crear un look» y «Mi cápsula» en una fila corta. 13/11 (Gabriela: «salen cosas repetidas en ideas y en mis looks… quita lo que sobre»):
     // «Crear un look» y «Recrear un look» van solo en Ideas, que es donde se abre Looks; aquí queda «Mi cápsula» y los looks guardados justo debajo; «Mi semana» pasó al Calendario como «Planear varios días» (Gabriela, 13/11)
-    const acc = `<div class="at-iconos at-ideas-acc at-mios-acc" role="group" aria-label="${t('Tu cápsula', 'Your capsule')}"><button class="at-ib" data-capsula><span class="at-ib-c">${I.percha}</span><span class="at-ib-t">${t('Mi cápsula', 'My capsule')}</span></button></div>`
-      + (E.conjuntos.length ? `<div class="at-fila at-vj-ops at-lk-fil" role="group" aria-label="${t('Filtrar mis looks', 'Filter my looks')}">${[[0, t('Todos', 'All')], [1, t('Favoritos', 'Favourites')]].map(([v, n]) => `<button class="${fav === !!v ? 'on' : ''}" data-lkfav="${v}" aria-pressed="${fav === !!v}">${n}${DOS}</button>`).join('')}</div>` : '');
+    // 11/12 (depurar, A3 y A4 de Producto; Gabriela, reunión del 9/12: crear un look, en «Mis looks», y los favoritos a la vista): aquí va «Crear un look», y
+    // «Mi cápsula» pasa a Ideas; el filtro Todos · Favoritos sale siempre, también sin looks
+    const acc = `<div class="at-iconos at-ideas-acc at-mios-acc" role="group" aria-label="${t('Crear un look', 'Create a look')}"><button class="at-ib" data-ir="nuevo-look"><span class="at-ib-c">${I.mas}</span><span class="at-ib-t">${t('Crear un look', 'Create a look')}</span></button></div>`
+      + `<div class="at-fila at-vj-ops at-lk-fil" role="group" aria-label="${t('Filtrar mis looks', 'Filter my looks')}">${[[0, t('Todos', 'All')], [1, t('Favoritos', 'Favourites')]].map(([v, n]) => `<button class="${fav === !!v ? 'on' : ''}" data-lkfav="${v}" aria-pressed="${fav === !!v}">${n}${DOS}</button>`).join('')}</div>`;
     const t1 = c => `<figure class="at-t">${baldosa(psDe(c), TW, TH, ` data-look="${c.id}" aria-label="${esc(nomLook(c) || ocNombre(c.ocasion || 'Diario'))}"`)}<figcaption>${esc(nomLook(c) || ocNombre(c.ocasion || 'Diario'))}</figcaption></figure>`;
     raiz.innerHTML = filaLooks(E.lkTab) + acc + (lista.length ? `<div class="at-rej2">${lista.map(t1).join('')}</div>` : !fav || !E.conjuntos.length ? `<div class="at-vacio"><p>${t('Aún no has guardado ningún look. Crea uno o guárdalo desde Hoy.', 'You have not saved any looks yet. Create one or save it from Today.')}</p></div>`
       : `<div class="at-vacio"><p>${t('Aún no tienes favoritos. Abre un look y toca el corazón.', 'No favourites yet. Open a look and tap the heart.')}</p></div>`);
@@ -1012,7 +1039,7 @@ if (AT) (() => {
   pintarAgenda = function (raiz) {
     pintarAgendaVieja(raiz); if (raiz.id !== 'lk-raiz') return;
     raiz.querySelector('.lk-cab')?.remove(); raiz.querySelector('.lk-tabs')?.remove();
-    raiz.insertAdjacentHTML('afterbegin', filaLooks('cal'));
+    raiz.insertAdjacentHTML('afterbegin', filaLooks('cal') + (simEstaciones() && !E.cal.form ? filaEstaciones() : '')); // 11/12: «Otra estación», más abajo
   };
 
   /* ---------- EL MOTOR DE LOOKS (motor.js): un look solo sale si encaja en una fórmula del oficio y pasa los vetos. Primero lo apuntado en el calendario,
@@ -1271,15 +1298,18 @@ if (AT) (() => {
     // 13/11 (Gabriela, en el panel: «a mí no me sale crear un look ni recrear»; «con una prenda sale dos veces, en el inicio (hoy) y en looks, quítalo de una»): «Con una prenda»
     // se queda solo en Hoy y aquí, en Ideas, que es donde se abre Looks, van «Crear un look» y «Recrear un look»
     const ibI = (attr, ic, w, pro) => `<button class="at-ib" ${attr}><span class="at-ib-c">${ic}</span><span class="at-ib-t">${w}${pro ? '<span class="dg-pro">Pro</span>' : ''}</span></button>`;
-    const insp = oc === 'Todos' ? `<div class="at-iconos at-ideas-acc" role="group" aria-label="${t('Más formas de buscar looks', 'More ways to find looks')}">${ibI('data-ir="nuevo-look"', I.mas, t('Crear un look', 'Create a look'))}${ibI('data-recrear', I.recrear, t('Recrear un look', 'Recreate a look'))}${ibI('data-conprenda', I.percha, t('Con una prenda', 'With one garment'))}${ibI('data-compra', I.bolsa, t('Antes de comprar', 'Before you buy'))}${ibI('data-inspira', I.chispa, t('Inspírate en…', 'Get inspired by…'), planDemo() !== 'pro')}${NUBE ? ibI('data-pareja', I.pareja, t('En pareja', 'As a couple')) : ''}</div>` : '';
+    // 11/12 (depurar, A3; Gabriela, 13/11: «a mí no me sale crear un look ni recrear»): la fila ya no desaparece al elegir una ocasión (entonces va estrecha, en una
+    // línea, para que las ideas sigan a la vista); «Crear un look» está en Mis looks y aquí va «Mi cápsula»
+    const insp = `<div class="at-iconos at-ideas-acc${oc === 'Todos' ? '' : ' at-ideas-corta'}" role="group" aria-label="${t('Más formas de buscar looks', 'More ways to find looks')}">${ibI('data-capsula', I.armario, t('Mi cápsula', 'My capsule'))}${ibI('data-recrear', I.recrear, t('Recrear un look', 'Recreate a look'))}${ibI('data-conprenda', I.percha, t('Con una prenda', 'With one garment'))}${ibI('data-compra', I.bolsa, t('Antes de comprar', 'Before you buy'))}${ibI('data-inspira', I.chispa, t('Inspírate en…', 'Get inspired by…'), planDemo() !== 'pro')}${NUBE ? ibI('data-pareja', I.pareja, t('En pareja', 'As a couple')) : ''}</div>`;
     const vj = oc === 'Viaje' ? `<div class="at-vj-entrada"><button class="at-enlace" data-viaje>${t('Planear un viaje', 'Plan a trip')}${planDemo() === 'pro' ? '' : '<span class="dg-pro">Pro</span>'}</button>${viajes().map(v => `<button class="at-vj-franja" data-viaje="${v.id}" style="display:block;width:100%;text-align:left;border:1px solid var(--linea2, rgba(74,53,38,.28));background:none;color:inherit;padding:12px;margin:10px 0 0;font:inherit"><span style="display:block;font-size:17px">${esc(v.destino)} · ${rango(v)}</span><span style="display:flex;gap:8px;overflow:hidden;margin-top:10px" aria-hidden="true">${(v.plan || []).map(d => `<span style="flex:0 0 auto;width:64px;height:80px;display:inline-block;overflow:hidden">${figura(psDe(d), 60, 76)}</span>`).join('')}</span></button>`).join('')}</div>` : ''; // 05/12 (Gabriela, panel: «que me salga como una franja de dónde tengo el viaje… pueda ver los cinco outfits»)
     const filaSub = subs.length ? `<div class="at-fila at-subs at-subs-ideas" role="group" aria-label="${t('Qué plan es', 'What kind of plan')} (${t('opcional', 'optional')})">${subs.map(x => `<button class="${x.id === sub ? 'on' : ''}" data-ideasub="${x.id}" aria-pressed="${x.id === sub}">${t(x.nombre, x.en)}</button>`).join('')}</div>` : '';
     raiz.innerHTML = filaLooks('ideas') + `<nav class="at-fila at-ocs-ideas" aria-label="${t('Ocasión', 'Occasion')}">${fila}</nav>${filaSub}${insp}${vj}${(w && !vj) || lista.length > 1 ? `<div class="at-ideas-cab"><span></span>${w && !vj ? `<p class="at-para">${t('Con el tiempo de hoy', 'For today’s weather')}, ${Math.round(w.t)}°</p>` : '<span></span>'}${lista.length > 1 ? agAc('data-ideamas', 'girar', t('Más ideas', 'More ideas')) : '<span></span>'}</div>` : ''}`
       + (lista.length ? `<div class="at-rej2 at-rej-ideas">${lista.map(t1).join('')}</div>` : `<div class="at-vacio">${activas().length ? `<p>${oc === 'Deporte' ? (activas().some(esDeporte) ? t('Con tu ropa de deporte y el tiempo de hoy aún no sale un look completo.', 'Your sportswear doesn’t make a complete look for today’s weather yet.') : t('Aún no tienes ropa de deporte. Cuando la subas, tus looks saldrán aquí.', 'No sportswear yet. Once you add some, your looks will appear here.')) : t('Con lo que tienes aún no sale un look completo para esta ocasión. Cuando subas más, saldrá aquí.', 'What you have doesn’t make a complete look for this occasion yet.')}</p>` : `<p>${t('Sube tu ropa y aquí saldrán tus ideas.', 'Add your clothes and your ideas will appear here.')}</p><button class="at-btn" data-ir="subir">${t('Subir prendas', 'Add garments')}</button>`}</div>`) + `<div class="at-ideas-pie">${vendria}</div>`;
     deslizable(raiz.querySelector('.at-ocs-ideas')); if (filaSub) deslizable(raiz.querySelector('.at-subs-ideas')); setTimeout(() => precalcularIdeas(oc));
     raiz.onclick = async e => {
-      const b = e.target.closest('[data-descartados],[data-ideamas],[data-lktab],[data-ideaoc],[data-ideasub],[data-idea],[data-ideafav],[data-ideadesc],[data-ideavendria],[data-viaje],[data-inspira],[data-recrear],[data-conprenda],[data-compra],[data-pareja]'); if (!b) return;
+      const b = e.target.closest('[data-descartados],[data-ideamas],[data-lktab],[data-ideaoc],[data-ideasub],[data-idea],[data-ideafav],[data-ideadesc],[data-ideavendria],[data-viaje],[data-inspira],[data-recrear],[data-conprenda],[data-compra],[data-pareja],[data-capsula]'); if (!b) return;
       if (b.dataset.descartados != null) return abrirDescartados();
+      if (b.dataset.capsula != null) return abrirCapsula();
       if (b.dataset.ideamas != null) { const k = (E.ideaOc || 'Todos') + '|' + (sub || '') + '|' + hoyISO(), M0 = E.ideaMas?.k === k ? E.ideaMas : { k, pag: 0, vistas: new Set() };
         lista.forEach(x => M0.vistas.add(claveLook(x.ids))); M0.pag++; E.ideaMas = M0; marcarYa(b, raiz.querySelector('.at-rej-ideas')); await trasPintar(); pintarLooks(); return raiz.querySelector('[data-ideamas]')?.focus({ preventScroll: true }); }
       if (b.dataset.recrear != null) return abrirRecrear();
@@ -1658,13 +1688,64 @@ if (AT) (() => {
       if (b.classList.contains('x')) return cap.remove();
       if (b.dataset.capoc) { F.oc = b.dataset.capoc; return abrirCapsula(); }
       if (b.dataset.capn) { F.n = +b.dataset.capn; return abrirCapsula(); }
-      if (b.dataset.capficha) { cap.remove(); return abrirFicha(b.dataset.capficha); }
-      if (b.dataset.caplook) { cap.remove(); return abrirIdea(looks[+b.dataset.caplook]); }
+      if (b.dataset.capficha) { atDejarCapa(cap); return abrirFicha(b.dataset.capficha); } // 11/12 (A1): la cápsula vuelve al volver
+      if (b.dataset.caplook) { atDejarCapa(cap); return abrirIdea(looks[+b.dataset.caplook]); }
     };
   }
 
   const capaDe = (id, cls, nombre) => { let cap = $(id); if (!cap) { cap = document.createElement('div'); cap.id = id; cap.className = 'ay-capa at-vj ' + cls; cap.setAttribute('role', 'dialog'); cap.setAttribute('aria-modal', 'true'); document.body.append(cap); } cap.setAttribute('aria-label', nombre); return cap; };
   const X_CERRAR = `<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>`;
+
+  /* ---------- OTRA ESTACIÓN (reunión del 9/12, acta, apartado 6: «Simulador de estaciones: probarse y combinar la ropa de otra estación»; en la reunión:
+     «en calendario… ¿Qué te pones en la que estás ahora? ¿Y a cuál quieres ir?»; Gabriela, panel, 11/12: «se podría poner temperaturas medias según el sitio
+     donde viva»). En Looks › Calendario eliges otra estación y salen tus looks con el tiempo de esa época, de día (Diario y Oficina) y por la noche (Noche), con
+     toda tu ropa, también la guardada y la que está para lavar; solo se deja fuera la de donar. Los looks salen del motor, en el móvil y sin IA; «Verlo puesto»
+     cuenta como siempre. No se apunta nada como visto ni se guarda nada salvo lo que ella guarde con el corazón. Mientras no estén las medias de Copernicus de
+     cada ciudad (ERA5, ruta /api/clima del servidor, cuenta pendiente), temperaturas típicas de cada estación según el hemisferio. Hasta el sí de las socias, solo
+     lo ven ellas (socia() de app.js) ---------- */
+  const ESTACIONES = [['primavera', 'Primavera', 'Spring'], ['verano', 'Verano', 'Summer'], ['otono', 'Otoño', 'Autumn'], ['invierno', 'Invierno', 'Winter']];
+  // [de día, por la tarde; por la noche, de 21:00 a medianoche], en grados: zona templada del hemisferio norte o del sur (la estación se da la vuelta)
+  const EST_TIPICA = { primavera: [19, 13], verano: [30, 22], otono: [21, 15], invierno: [12, 6] };
+  const simEstaciones = () => socia();
+  const latSim = () => E.tiempo?.lat ?? E.perfil?.lat ?? null;
+  const estacionDe = (d = new Date(), lat = latSim()) => { const m = (d.getMonth() + (lat != null && lat < 0 ? 6 : 0)) % 12; return m === 11 || m <= 1 ? 'invierno' : m <= 4 ? 'primavera' : m <= 7 ? 'verano' : 'otono'; };
+  const estNom = k => { const x = ESTACIONES.find(e => e[0] === k); return x ? x[en() ? 2 : 1] : k; };
+  // cuando esté /api/clima, la media de esos meses en su ciudad: { dia, noche, fuente: 'ciudad', ciudad }; hasta entonces, la típica
+  const climaEstacion = k => { const [dia, noche] = EST_TIPICA[k] || EST_TIPICA.verano; return { dia, noche, fuente: 'tipica' }; };
+  const tiempoSim = (k, noche) => { const c = climaEstacion(k), w0 = E.tiempo || {}, t0 = noche ? c.noche : c.dia;
+    return { t: t0, sens: t0, max: c.dia, min: c.noche - 4, lluvia: 0, lluviaH: null, viento: 10, hum: 55, uv: k === 'verano' ? 8 : k === 'invierno' ? 2 : 5, clave: 'sol', txt: '', nombre: w0.nombre, lat: w0.lat, lon: w0.lon, zona: w0.zona, off: w0.off, dia: null }; };
+  const filaEstaciones = () => { const k0 = estacionDe(), ahora = estNom(k0).toLowerCase();
+    return `<div class="at-est-sim" role="group" aria-label="${t('Otra estación', 'Another season')}"><p class="at-para">${t(`Ahora es ${ahora}. Tus looks en:`, `It’s ${ahora} now. Your looks in:`)}</p><div class="at-fila at-vj-ops">${ESTACIONES.filter(e => e[0] !== k0).map(([k]) => `<button data-estsim="${k}">${estNom(k)}${DOS}</button>`).join('')}</div></div>`; };
+  function looksEstacion(k, oc) {
+    const noche = oc === 'Noche', g = E.perfil?.gustos, pr = verPrendas().filter(p => p.estado !== 'donar');
+    const r = Motor.looks({ prendas: pr, tiempo: tiempoSim(k, noche), plan: oc, perfil: E.perfil, n: 12, hoy: hoyISO(), hora: noche ? 21 : oc === 'Oficina' ? 9 : 13, excluir: g?.fuera || [], pro: planDemo() === 'pro', colorEstacion: EST_COLOR[E.perfil?.colores?.est], complementos: true });
+    return deVerdad(oc, (r.looks.length ? r.looks : r.casi || []).map(Motor.aPropuesta));
+  }
+  function abrirEstacion(k) {
+    const S = E.estSim = { k: k || E.estSim?.k || 'verano', oc: E.estSim?.oc || 'Diario' }, cap = capaDe('at-estacion', 'at-cap at-est', t('Otra estación', 'Another season')), y = cap.scrollTop;
+    const c = climaEstacion(S.k), guardada = verPrendas().some(p => p.estado === 'guardada');
+    const opc = (a, v, txt) => `<button class="${S[a] === v ? 'on' : ''}" data-est${a}="${v}" aria-pressed="${S[a] === v}">${txt}${DOS}</button>`;
+    cap.innerHTML = `<button class="x" aria-label="${t('Cerrar', 'Close')}">${X_CERRAR}</button><h1>${t(`Tus looks en ${estNom(S.k).toLowerCase()}`, `Your looks in ${estNom(S.k).toLowerCase()}`)}</h1>
+      <p class="at-vj-sub">${t(`De día, unos ${c.dia}°; por la noche, unos ${c.noche}°.`, `By day, about ${c.dia}°; at night, about ${c.noche}°.`)}</p>
+      <p class="at-vj-nota">${c.fuente === 'ciudad' ? t(`Media de los últimos 30 años en ${esc(c.ciudad)}.`, `30-year average in ${esc(c.ciudad)}.`) : t('Temperaturas típicas de la estación.', 'Typical temperatures for the season.')}${guardada ? ' ' + t('Cuenta también tu ropa guardada.', 'Your stored clothes count too.') : ''}</p>
+      <div class="at-fila at-vj-ops" role="group" aria-label="${t('Estación', 'Season')}">${ESTACIONES.map(([v]) => opc('k', v, estNom(v))).join('')}</div>
+      <div class="at-fila at-vj-ops" role="group" aria-label="${t('Ocasión', 'Occasion')}">${['Diario', 'Oficina', 'Noche'].map(o => opc('oc', o, ocNombre(o))).join('')}</div>
+      <div class="at-est-looks tc-velo" aria-busy="true">${cargaIco('tc-carga-c')}</div>`;
+    cap.scrollTop = y;
+    const zona = cap.querySelector('.at-est-looks'), turno = E.estTurno = (E.estTurno || 0) + 1;
+    setTimeout(() => { if (turno !== E.estTurno || !cap.isConnected) return; let L = []; try { L = looksEstacion(S.k, S.oc); } catch (e) { L = []; } E.estLooks = L;
+      const [ancho] = caja(), TW = Math.floor((ancho - 40 - 12) / 2), TH = Math.round(TW * 1.25);
+      zona.classList.remove('tc-velo'); zona.removeAttribute('aria-busy');
+      zona.innerHTML = L.length ? `<div class="at-rej2 at-vj-dias">${L.map((x, i) => `<figure class="at-t">${baldosa(psDe(x), TW, TH, ` data-estlook="${i}" aria-label="${esc(ocNombre(x.ocasion || S.oc))}"`)}</figure>`).join('')}</div>`
+        : `<p class="at-vj-sub">${t('Con tu ropa aún no sale un look para este tiempo.', 'Your clothes don’t make a look for this weather yet.')}</p>`; }, 30);
+    cap.onclick = e => {
+      const b = e.target.closest('.x,[data-estk],[data-estoc],[data-estlook]'); if (!b) return;
+      if (b.classList.contains('x')) return cap.remove();
+      if (b.dataset.estk || b.dataset.estoc) { if (b.dataset.estk) S.k = b.dataset.estk; else S.oc = b.dataset.estoc; abrirEstacion(S.k); return cap.querySelector(`[data-est${b.dataset.estk ? 'k' : 'oc'}="${b.dataset.estk || b.dataset.estoc}"]`)?.focus({ preventScroll: true }); }
+      const x = E.estLooks?.[+b.dataset.estlook]; if (!x) return; atDejarCapa(cap); abrirIdea({ ...x, sim: S.k });
+    };
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-estsim]'); if (b) abrirEstacion(b.dataset.estsim); });
   // el look sin botón (cuando no se puede abrir: la prenda aún no es tuya)
   const baldosaFija = (ps, W, H, lbl) => `<div class="at-bal" role="img" aria-label="${esc(lbl)}" style="width:${W}px;height:${H}px">${figura(ps, W - 2 * Math.round(W * .17), H - 2 * Math.round(H * .12))}</div>`;
   // 08/11 (estudio de diseño, cambio 2): se elige como en el Clóset: la fila de tipos de prenda arriba y una sola rejilla de 3 a todo el ancho (antes, una
@@ -1731,7 +1812,7 @@ if (AT) (() => {
       if (b.dataset.cpp) { S.id = b.dataset.cpp; S.cambiar = false; cap.scrollTop = 0; return abrirConPrenda(); }
       if (b.dataset.cpcambiar != null) { S.cambiar = true; cap.scrollTop = 0; return abrirConPrenda(); }
       if (b.dataset.cpest != null) { S.estilo = b.dataset.cpest; return abrirConPrenda(); }
-      if (b.dataset.cplook) { const x = E.cpLooks[+b.dataset.cplook]; cap.remove(); return abrirIdea(x); }
+      if (b.dataset.cplook) { const x = E.cpLooks[+b.dataset.cplook]; atDejarCapa(cap); return abrirIdea(x); } // 11/12 (A1)
     };
   }
 
@@ -2499,7 +2580,7 @@ if (AT) (() => {
       if (b.classList.contains('x')) return k ? abrirInspira() : cap.remove();
       if (b.dataset.ginsp) { E.inspG = b.dataset.ginsp; return abrirInspira(); }
       if (b.dataset.arq) return abrirInspira(b.dataset.arq);
-      if (b.dataset.insplook) { const x = E.inspLooks[+b.dataset.insplook]; cap.remove(); return abrirIdea(x); }
+      if (b.dataset.insplook) { const x = E.inspLooks[+b.dataset.insplook]; atDejarCapa(cap); return abrirIdea(x); } // 11/12 (A1): vuelve con la referencia elegida
     };
   }
 
@@ -2585,12 +2666,14 @@ if (AT) (() => {
 
   // una idea abierta: igual que un look, pero aún sin guardar
   function abrirIdea(x) {
-    ir('look'); let r = $('at-look'); if (!r) { r = document.createElement('div'); r.id = 'at-look'; r.className = 'at-abierto'; $('p-look').append(r); }
-    const [ancho, alto] = caja(), W = Math.min(330, ancho - 60), H = Math.max(260, alto - 330), fav = esFav(x.ids), porque = !en() && x.porque, pu = !!botonPuesto(), prob = pu && yaProbado(psDe(x)), el = conElevar(x.ids, x.ocasion);
+    ir('look'); E.vistaAct = () => abrirIdea(x); let r = $('at-look'); if (!r) { r = document.createElement('div'); r.id = 'at-look'; r.className = 'at-abierto'; $('p-look').append(r); }
+    const [ancho, alto] = caja(), W = Math.min(330, ancho - 60), H = Math.max(260, alto - 330), fav = esFav(x.ids), porque = !en() && x.porque, pu = !!botonPuesto(), prob = pu && yaProbado(psDe(x)), el = !x.sim && conElevar(x.ids, x.ocasion);
+    // 11/12: un look de «Otra estación» (x.sim) no lleva «Me lo pongo», porque es para otra época del año, ni «Eleva tu look», que elige los complementos con el
+    // tiempo de hoy; se puede guardar con el corazón y verlo puesto
     r.innerHTML = `<div class="at-barra-sup"><button class="at-volver" data-ir="looks" aria-label="${t('Volver', 'Back')}">${I.iz}</button><button class="at-fav${fav ? ' on' : ''}" data-atfav aria-pressed="${fav}" aria-label="${t('Favorito', 'Favourite')}">${I.corazon}</button></div>
-      <h1 class="at-h1">${esc(ocNombre(x.ocasion))}</h1>
+      <h1 class="at-h1">${esc(ocNombre(x.ocasion))}${x.sim ? ` · ${esc(estNom(x.sim))}` : ''}</h1>
       <div class="at-centro">${figura(psDe(x), W, H, true)}</div>
-      <div class="at-acciones"><button class="at-btn" data-atl="pongo">${t('Me lo pongo', 'I’ll wear it')}</button>
+      <div class="at-acciones">${x.sim ? '' : `<button class="at-btn" data-atl="pongo">${t('Me lo pongo', 'I’ll wear it')}</button>`}
         ${`<div class="at-acc-ic" role="group" aria-label="${t('Opciones del look', 'Look options')}">${pu ? icoPuesto(psDe(x)) : ''}${el ? icoAcc('data-atl="elevar"', IC_ELEVAR, t('Eleva tu look', 'Elevate your look')) : ''}${icoAcc('data-atl="anadir"', I.mas, t('Añadir una prenda', 'Add a garment'))}${icoQuitar(x, psDe(x))}${NUBE && cuenta() ? icoAcc('data-atl="pareja"', I.pareja, t('Mandar a mi pareja', 'Send to my partner')) : ''}${x.orig && claveLook(x.orig.ids) !== claveLook(x.ids) ? icoAcc('data-atl="orig"', I.deshacer, t('Volver al look original', 'Back to the original look')) : ''}${porque ? icoAcc(`data-atl="porque" aria-expanded="${!!E.ideaPorque}"`, IC_INFO, t('Por qué funciona', 'Why it works')) : ''}</div>${porque && E.ideaPorque ? `<p class="at-porque">${esc(porque)}</p>` : ''}`}</div>`;
     // 12/11 (Gabriela: «esto aún no me sale»): las ideas de Looks (y las de viaje, con esta prenda, inspiración y pareja) se abren por aquí, sin avatar ni «Verlo puesto».
     // Ahora llevan el botón como los looks guardados, y la que ya te has probado se abre puesta en tu avatar (la prueba guardada, sin gastar).

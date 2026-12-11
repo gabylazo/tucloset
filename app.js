@@ -131,7 +131,7 @@ const fecha = (iso, corta) => { if (!iso) return '—'; const d = new Date(iso);
 const $ = id => document.getElementById(id);
 // 08/11 (estudio de diseño, cambio 16): sin la barra de abajo (alta, editar, nuevo look) o con una capa encima, el aviso sale arriba: abajo tapaba el botón de seguir
 // 11/11 (análisis de la app, puntos 31, 46, 59 y 95): un aviso puede llevar una acción («Deshacer», 8 s) y el que no la lleva se quita al cambiar de pantalla (ir), para que no salga en otra
-let toastT, toastAt = 0; function toast(m, accion) { const e = $('toast'); e.textContent = m; if (accion) { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-acc'; b.textContent = accion[0]; b.onclick = () => { clearTimeout(toastT); e.classList.remove('visible', 'con-acc'); accion[1](); }; e.append(' ', b); } e.classList.toggle('con-acc', !!accion); e.classList.toggle('arriba', $('tabs').classList.contains('oculta') || !!document.querySelector('.ay-capa, .pn-capa, .sp-capa')); e.classList.add('visible'); clearTimeout(toastT); toastAt = Date.now(); toastT = setTimeout(() => e.classList.remove('visible', 'con-acc'), accion ? 8000 : 2200); }
+let toastT, toastAt = 0; function toast(m, accion) { const e = $('toast'); e.textContent = m; if (accion) { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-acc'; b.textContent = accion[0]; b.onclick = () => { clearTimeout(toastT); e.classList.remove('visible', 'con-acc'); accion[1](); }; e.append(' ', b); } e.classList.toggle('con-acc', !!accion); e.classList.toggle('arriba', $('tabs').classList.contains('oculta') || !!document.querySelector('.ay-capa:not([style*="none"]), .pn-capa, .sp-capa')); e.classList.add('visible'); clearTimeout(toastT); toastAt = Date.now(); toastT = setTimeout(() => e.classList.remove('visible', 'con-acc'), accion ? 8000 : 2200); }
 function quitarToast() { const e = $('toast'); if (!e.classList.contains('visible') || e.classList.contains('con-acc') || Date.now() - toastAt < 400) return; clearTimeout(toastT); e.classList.remove('visible'); }
 function confirmar(titulo, texto, si, no) { return new Promise(res => { $('dlg-t').textContent = titulo; $('dlg-p').textContent = texto; $('dlg-si').textContent = si || t('Sí', 'Yes'); $('dlg-no').textContent = no || t('Cancelar', 'Cancel'); const d = $('dlg'); d.showModal(); $('dlg-si').onclick = () => { d.close(); res(true); }; $('dlg-no').onclick = () => { d.close(); res(false); }; }); }
 // 06/11: si se cambia la foto de una prenda, la de catálogo ya no es de esa foto: se quita (también de la nube) y la nueva vuelve a ser la suya
@@ -2917,7 +2917,8 @@ function prepararSubir() { E.subida = []; E.sDet = null; quitarRafaga(); pintarS
 function quitarRafaga() { (E.rafaga || []).forEach(r => URL.revokeObjectURL(r.url)); E.rafaga = null; }
 // Subir (Gabriela, 20/10): una sola prenda → su ficha (3B); varias → rejilla (3A) con lo general a la vista y, al tocar una, su ficha
 function pintarSubida() {
-  const n = E.subida.length, raiz = $('s-raiz'), X = `<button class="x" data-ir="closet" aria-label="${t('Cerrar', 'Close')}"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>`;
+  // 11/12 (depurar, A6): con fotos ya subidas o procesándose, la X pregunta antes de salir (antes se perdían sin avisar, con el fondo ya quitado)
+  const n = E.subida.length, raiz = $('s-raiz'), X = `<button class="x" ${n ? 'data-ssalir' : 'data-ir="closet"'} aria-label="${t('Cerrar', 'Close')}"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>`;
   const mas = (txt, cls) => `<label class="${cls}">${txt}<input type="file" accept="image/*" multiple data-sfotos></label>`;
   const det = n === 1 ? E.subida[0] : E.subida.find(i => i.id === E.sDet);
   const nr = (E.rafaga || []).length;
@@ -2961,8 +2962,9 @@ function pintarSubida() {
   const rl = raiz.querySelector('[data-sraflisto]'); if (rl) rl.onclick = () => { const fs = E.rafaga.map(r => r.file); quitarRafaga(); anadirFotos(fs); };
   const rx = raiz.querySelector('[data-srafx]'); if (rx) rx.onclick = async () => { if (!(await confirmar(t('¿Descartar las fotos?', 'Discard the photos?'), t('Aún no se han subido.', 'They haven’t been uploaded yet.'), t('Descartar', 'Discard')))) return; quitarRafaga(); ir('closet'); };
   raiz.onclick = async ev => {
-    const b = ev.target.closest('[data-sdet],[data-svolver],[data-squita],[data-ssi],[data-sguardar],[data-stipo],[data-scolor],[data-sest],[data-sorig],[data-sgirar],[data-srecortar],[data-sestp],[data-scolor2],[data-sdeta]'); if (!b || b.disabled) return;
+    const b = ev.target.closest('[data-sdet],[data-svolver],[data-squita],[data-ssi],[data-sguardar],[data-stipo],[data-scolor],[data-sest],[data-sorig],[data-sgirar],[data-srecortar],[data-sestp],[data-scolor2],[data-sdeta],[data-ssalir]'); if (!b || b.disabled) return;
     const d = b.dataset, auto = det && det.nombre === nombreAuto(det.tipo, det.color), prev = det?.color;
+    if (d.ssalir !== undefined) { const k = E.subida.length; if (!k || await confirmar(t('¿Salir sin guardar?', 'Leave without saving?'), k === 1 ? t('Se perderá la foto.', 'The photo will be lost.') : t(`Se perderán las ${k} fotos.`, `The ${k} photos will be lost.`), t('Salir', 'Leave'), t('Seguir aquí', 'Stay here'))) ir('closet'); return; }
     if (d.sdet) { E.sDet = d.sdet; pintarSubida(); raiz.scrollTop = 0; }
     else if (d.svolver !== undefined) { E.sDet = null; pintarSubida(); }
     else if (d.squita !== undefined) { if (!await confirmar(t('¿Quitar esta foto?', 'Remove this photo?'), t('No se guardará en tu clóset.', 'It won’t be saved to your closet.'), t('Quitar', 'Remove'))) return; const k = E.subida.indexOf(det); E.subida = E.subida.filter(i => i !== det); E.sDet = null; pintarSubida();
@@ -3643,7 +3645,8 @@ async function alternarFav(ids, oc) { // el corazón guarda el look en Mis looks
   let cj = E.conjuntos.find(x => claveLook(x.ids) === k);
   if (!ya && !cj) { cj = { id: uid(), nombre: ocNombre(oc), ocasion: oc, ids: [...ids], creada: hoyISO(), usos: [] }; E.conjuntos.unshift(cj); }
   if (cj) cj.fav = !ya;
-  await guardar(); toast(ya ? t('Quitado de favoritos', 'Removed from favourites') : t('En favoritos: lo tienes en Mis looks', 'Saved to favourites: find it in My looks'));
+  // 11/12 (depurar, A4): el aviso lleva «Verlo», que abre Mis looks con el filtro Favoritos
+  await guardar(); if (ya) toast(t('Quitado de favoritos', 'Removed from favourites')); else toast(t('En favoritos', 'Saved to favourites'), [t('Verlo', 'View'), () => { E.lkTab = 'mios'; E.lkTocado = true; E.lkFav = true; ir('looks'); }]);
 }
 function lineaTiempo() { // fecha, cielo, mínima y máxima, y la lluvia con su hora: una sola línea
   const w = E.tiempo, l = idioma(), d = new Date().toLocaleDateString(l === 'en' ? 'en-GB' : 'es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '');
@@ -3791,12 +3794,12 @@ const AYUDA = [ // 06/11 (revisión de toda la app pedida por Gabriela: «que no
   ['Hoy y looks', 'Cómo indico adónde voy', 'En Hoy, toca la ocasión bajo la fecha y elige otra. Para otro día, en Looks → Calendario, elige el día, toca + y «Añadir evento»: pon el plan, la hora y, si quieres, el enlace del sitio y una descripción. La app te propone looks con el tiempo de ese día.'],
   ['Hoy y looks', 'Cómo planeo los looks de varios días', 'En Looks → Calendario, toca + y «Planear varios días»: pon el plan (trabajo, un congreso, un viaje corto…), la ocasión y hasta qué día dura. Se propone un look para cada día con su tiempo; cambia el que quieras con «Otro» y toca «Guardar los looks». Cada día, su look sale el primero en Hoy.'],
   ['Hoy y looks', 'Me dice que me falta ropa para una ocasión', 'Si tu clóset no da para un plan (noche, evento, oficina, deporte), la app te lo dice y te propone qué tipo de prenda te vendría bien.'],
-  ['Hoy y looks', 'Cómo creo y guardo un look', 'En Looks → Mis looks, toca + y elige las prendas. Los looks que te gustan de Hoy e Ideas se guardan con el corazón.'],
+  ['Hoy y looks', 'Cómo creo y guardo un look', 'En Looks → Mis looks, toca «Crear un look» y elige las prendas. Los looks que te gustan de Hoy e Ideas se guardan con el corazón y salen en Mis looks → Favoritos.'],
   ['Hoy y looks', 'Quiero un look con una prenda concreta', 'En Looks → Ideas, toca «Con una prenda»: elige la prenda y, si quieres, un estilo. Todos los looks propuestos la llevan.'],
   ['Hoy y looks', 'Quiero copiar un look que he visto', 'En Looks, toca «Recrear un look» y sube la foto: la app lo recrea con tu ropa e indica qué se parece y qué te faltaría. La foto no se guarda.'],
   ['Hoy y looks', 'Para qué sirve «Antes de comprar»', 'En Looks → Ideas: hazle una foto a una prenda en la tienda y la app te dice qué parte de tu clóset combina con ella, qué looks saldrían y si ya tienes algo parecido. No entra en tu clóset hasta que tocas «La he comprado».'],
   ['Hoy y looks', 'Qué es «Mi cápsula»', 'En Looks → Mis looks: elige el plan y cuántas prendas quieres llevar, y la app busca las que más looks dan entre sí.'],
-  ['Mi prenda', 'Qué significan los iconos de la ficha', 'Hoy: llevarla hoy. Look: crear un look con ella. Ideas: looks con esa prenda. Cuidar: cómo lavarla. Sucia: que no salga en los looks hasta que la marques limpia. Guardar: fuera de temporada. Donar y Cerca: puntos para donarla o venderla cerca de ti.'],
+  ['Mi prenda', 'Qué significan los iconos de la ficha', 'Hoy: llevarla hoy. Look: crear un look con ella. Ideas: looks con esa prenda. Cuidar: cómo lavarla. Sucia: que no salga en los looks hasta que la marques limpia. Guardar: fuera de temporada. Donar y Cerca: puntos para donarla o venderla cerca de ti. Arreglar foto: marcar la prenda y quitar el fondo otra vez. Estilizar de nuevo: rehacer su foto de catálogo.'],
   ['Mi estilo', 'Cómo cambio mi estilo', 'En Yo → Mi estilo, elige hasta cinco estilos y toca «Guardar». Los looks que te propone la app se ordenan según ellos.'],
   ['Mi estilo', 'Cómo aprende la app lo que me gusta', 'Con lo que eliges en Yo → Mi estilo, con los looks que recreas en Looks → Ideas → «Recrear un look» y con lo que te pones y guardas. La foto no se guarda.'],
   ['Mi estilo', 'Cómo copio el estilo de alguien', 'En el Pro, Looks → Ideas → «Inspírate en…»: elige una referencia y la app arma looks con tu ropa en ese estilo.'],
