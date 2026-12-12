@@ -1052,8 +1052,13 @@ const Motor = (() => {
   // arriba, abajo o vestido, capa y calzado, y la misma estructura) y, si se parece, suma (parec, hasta +0,06) y lo aprendido de ella compensa la mitad de lo que el motor
   // le quita en color, perfil y proporción frente a un look bien puntuado (ref 0,30; comp, hasta +0,06), porque son combinaciones que ella elige una y otra vez.
   // Entre todo, como mucho +0,14, con las mismas puertas de Moda (nada si es flojo, por debajo de «pasable» o con un veto blando de −0,30 o peor; la mitad por debajo de «bueno»)
-  const PR = { mano: 3, cambio: 1.5, probado: 1, par: .012, parMax: 2, tope: .14, parTope: .06, cats: ['arriba', 'abajo', 'vestido', 'capa'],
-    wc: { mano: 1, cambio: .85, probado: .7 }, desde: .45, hasta: .85, parec: .06, comp: .5, compTope: .06, ref: .30, max: 90, vetoP: -.12 };
+  // 11/12 (Gabriela, panel: «tiene que aprender de los looks que yo creo y digo me lo pongo, o lo añado a favoritos… lo que más quiero es que aprenda y que me
+  // recomiende cosas interesantes, porque es que no lo está haciendo»). Con su ropa, en 7 días de Hoy, lo suyo pasaba del 23 % al 39 % de la lista en Diario, pero el
+  // primero que ve no cambiaba (3 días de 7 con lo aprendido, 4 sin él) y en Noche no se notaba nada (herramientas/pruebas/medir-variedad-28d.mjs con SIN_APRENDER=1).
+  // Lo parecido a lo suyo pasa de +0,06 a +0,10 y el total de lo suyo, de +0,14 a +0,20, con las mismas puertas de Moda; y el primero de Hoy es uno suyo o parecido
+  // (suyo ≥ PR.p1) cuando lo hay en la banda de calidad y cumple las mismas normas de variedad (ver elegir())
+  const PR = { mano: 3, cambio: 1.5, probado: 1, par: .012, parMax: 2, tope: .20, parTope: .06, cats: ['arriba', 'abajo', 'vestido', 'capa'],
+    wc: { mano: 1, cambio: .85, probado: .7 }, desde: .45, hasta: .85, parec: .10, comp: .5, compTope: .06, ref: .30, max: 90, vetoP: -.12, p1: .05 };
   const HUECO_P = { arriba: .3, abajo: .3, vestido: .6, capa: .2, calzado: .2 };
   let prCache = { g: null, p: null, n: -1, hoy: '', v: null };
   function propiosDe(g, probados, ents, hoy, nc) {
@@ -1210,7 +1215,8 @@ const Motor = (() => {
       const P1 = VIS, dsP = (m, id) => m?.get(id) || [];
       const topOk = l => topsDe(l).every(id => { const ds = dsP(P1?.primTop, id); return !ds.includes(1) && ds.filter(d => d <= 6).length < 2; });
       const capaOk = l => !l.capa || l.capa.muestra || dsP(P1?.primCapa, l.capa.id).filter(d => d <= 6).length < 3;
-      const prefs = [l => enBanda(l) && libre(l) && topOk(l) && capaOk(l), l => enBanda(l) && libre(l) && topOk(l), l => enBanda(l) && libre(l), l => vale0(l) && digno(l) && libre(l), l => vale0(l) && libre(l), l => enBanda(l) && noAyer(l), l => vale0(l) && noAyer(l), l => vale0(l) && !(pr?.get(claveRopa(l)) || []).includes(1), enBanda];
+      const suyoP1 = l => (l.suyo || 0) >= PR.p1; // 11/12: primero, lo suyo o parecido (solo con lo aprendido de ella; sin datos, suyo es 0 y no cambia nada)
+      const prefs = [l => enBanda(l) && libre(l) && topOk(l) && capaOk(l) && suyoP1(l), l => enBanda(l) && libre(l) && topOk(l) && capaOk(l), l => enBanda(l) && libre(l) && topOk(l), l => enBanda(l) && libre(l), l => vale0(l) && digno(l) && libre(l), l => vale0(l) && libre(l), l => enBanda(l) && noAyer(l), l => vale0(l) && noAyer(l), l => vale0(l) && !(pr?.get(claveRopa(l)) || []).includes(1), enBanda];
       const rango = l => prefs.findIndex(f => f(l)), r0 = rango(sel[0]);
       for (let k = 0; k < prefs.length && (r0 < 0 || k < r0); k++) { const i = sel.findIndex(prefs[k]); if (i > 0) { sel.unshift(...sel.splice(i, 1)); break; }
         const m = ok.find(l => prefs[k](l) && !sel.some(x => claveRopa(x) === claveRopa(l))); if (m) { sel.unshift(m); const t = (m.arriba || m.vestido)?.id, j = sel.map(x => (x.arriba || x.vestido)?.id).lastIndexOf(t); // (por su calidad: el descanso o lo puesto ayer no lo dejan fuera aquí)

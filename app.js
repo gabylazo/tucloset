@@ -2,6 +2,8 @@
    Todo se guarda en el navegador (IndexedDB): perfil, prendas con su foto, conjuntos y usos. Sin servidor.
    Pantallas: inicio, alta, silueta, hoy, closet, anadir, ficha, looks, nuevo-look, look, yo. */
 'use strict';
+// 11/12 (revisión de seguridad de coordinacion-3a): lo que va dentro de un atributo, escapado; los id también, como segunda defensa (el servidor ya los limpia)
+const escA = x => String(x ?? '').replace(/[&<>"'`]/g, c => '&#' + c.charCodeAt(0) + ';');
 const PUBLICA = !!window.TC_PUBLICA; // la copia pública (web/): sin el clóset de ejemplo, que lleva fotos de Sheila
 
 /* ---------- almacén (IndexedDB, clave→valor) ---------- */
@@ -190,7 +192,7 @@ function pintarMisColores() {
     + (E.perfil?.selfie && E.perfil?.diag?.color ? (listo ? `<div class="co-res dx-volver"><p>${t('Tus respuestas ya cuentan en tu diagnóstico.', 'Your answers now count in your analysis.')}</p><button class="boton" data-diag="ver-color">${t('Ver mis colores', 'See my colours')}</button></div>` : '') : e ? `<div class="co-res"><span class="mini-et">${t('Tu estación', 'Your season')}</span><h2>${e.n[es]}</h2><p>${e.d[es]}</p>
       <div class="co-tela">${e.hex.map(h => `<i style="background:${h}"></i>`).join('')}</div>
       <div class="co-dos"><div><span class="mini-et">${t('Te favorecen', 'Suit you')}</span><p>${e.si.map(x => colNom(x)).join(', ')}</p></div><div><span class="mini-et">${t('Mejor lejos de la cara', 'Better away from your face')}</span><p>${e.no.map(x => colNom(x)).join(', ')}</p></div></div>
-      ${mios.length ? `<span class="mini-et">${t('De tu clóset, para la cara', 'From your closet, for your face')}</span><div class="co-mias">${mios.map(id => `<button data-ficha="${id}" aria-label="${escH(P(id)?.nombre || '')}"><img src="${urlCat(P(id))}" alt=""></button>`).join('')}</div>` : ''}
+      ${mios.length ? `<span class="mini-et">${t('De tu clóset, para la cara', 'From your closet, for your face')}</span><div class="co-mias">${mios.map(id => `<button data-ficha="${escA(id)}" aria-label="${escH(P(id)?.nombre || '')}"><img src="${urlCat(P(id))}" alt=""></button>`).join('')}</div>` : ''}
       <p class="co-nota">${t('Es una orientación, no una regla. Los looks de Hoy ya tienen en cuenta tus colores.', 'A guide, not a rule: if a colour makes you happy, wear it. Today already takes your colours into account.')}</p></div>` : '');
 }
 const colNom = c => idioma() === 'en' ? ({ Negro: 'black', Blanco: 'white', Gris: 'grey', Beige: 'beige', Camel: 'camel', Marrón: 'brown', Rojo: 'red', Rosa: 'pink', Naranja: 'orange', Amarillo: 'yellow', Verde: 'green', 'Azul claro': 'light blue', Azul: 'blue', Morado: 'purple' }[c] || c) : c.toLowerCase();
@@ -285,7 +287,8 @@ async function aptaNube(b) {
   return out;
 }
 // si algo falla al guardar en la nube, se avisa al servidor con el paso y el error (sin datos de la prenda), para poder arreglarlo
-const avisarFallo = (paso, e, b) => { try { fetch(API + '/api/aviso?d=' + encodeURIComponent(`${paso}|${String(e?.message || e).slice(0, 160)}|${b ? (b.type || '?') + ':' + b.size : ''}`)).catch(() => { }); } catch (x) { } };
+// 11/12 (revisión de seguridad): el aviso va por POST, con el texto en el cuerpo (texto plano: sin consulta previa de CORS); el servidor deja de aceptar GET una semana después
+const avisarFallo = (paso, e, b) => { try { fetch(API + '/api/aviso', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: `${paso}|${String(e?.message || e).slice(0, 160)}|${b ? (b.type || '?') + ':' + b.size : ''}`, keepalive: true }).catch(() => { }); } catch (x) { } };
 // 01/12 (Gabriela: «agregué un evento y no me deja elegir el look… los botones no funcionan»): los errores de JavaScript de la pantalla también se avisan al servidor
 // (como mucho 5 por sesión, con archivo y línea), para ver qué pasa en su móvil y no solo en las pruebas
 let nErrJs = 0; const repErrJs = (tipo, e) => { if (nErrJs++ >= 5) return; try { avisarFallo('js-' + tipo, new Error((e?.message || String(e?.reason ?? e)) + (e?.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : ''))); } catch (x) { } };
@@ -450,7 +453,7 @@ const PERMISOS_MAS = {
     'They are kept in your account so you can see them on your other phones. Only you see them, and you can delete them in Settings → Your data and permissions.']
 };
 const permiso = k => E.perfil?.permisos?.[k]?.si === true;
-const casillaPermiso = (k, id) => `<label class="pm-cas"><input type="checkbox" ${id ? `id="${id}"` : `data-permiso="${k}"`} ${permiso(k) ? 'checked' : ''}><span>${t(...PERMISOS[k])}</span></label><details class="pm-mas"><summary>${t('Saber más', 'Learn more')}</summary><p>${t(...PERMISOS_MAS[k])}</p></details>`;
+const casillaPermiso = (k, id) => `<label class="pm-cas"><input type="checkbox" ${id ? `id="${escA(id)}"` : `data-permiso="${k}"`} ${permiso(k) ? 'checked' : ''}><span>${t(...PERMISOS[k])}</span></label><details class="pm-mas"><summary>${t('Saber más', 'Learn more')}</summary><p>${t(...PERMISOS_MAS[k])}</p></details>`;
 async function permisoAlServidor(k) {
   const p = E.perfil?.permisos?.[k]; if (!cuenta() || !p) return false;
   try { return (await api('/api/permiso', { method: 'POST', json: { que: k, si: !!p.si, v: p.v }, tiempo: 15000 })).ok; } catch (e) { return false; }
@@ -1301,10 +1304,10 @@ function alfasTodas() {
   return alfando;
 }
 const pieza = (p, x, y, w, h, W, H) => { const pos = `left:${x / W * 100}%;top:${y / H * 100}%;width:${w / W * 100}%;height:${h / H * 100}%`;
-  if (!p.caja) { const u0 = alfa.get(p.id); if (!alfa.has(p.id)) { alfaPide.add(p.id); setTimeout(alfasTodas, 0); } return `<img${u0 ? ' class="op"' : ''} data-pzi="${p.id}" src="${u0 || urlFoto(p)}" alt="" style="${pos}">`; } // 06/11 (Gabriela: «hay piezas que tienen un cuadrado blanco detrás cuando se crean outfits»): sin caja, también sin el blanco
+  if (!p.caja) { const u0 = alfa.get(p.id); if (!alfa.has(p.id)) { alfaPide.add(p.id); setTimeout(alfasTodas, 0); } return `<img${u0 ? ' class="op"' : ''} data-pzi="${escA(p.id)}" src="${u0 || urlFoto(p)}" alt="" style="${pos}">`; } // 06/11 (Gabriela: «hay piezas que tienen un cuadrado blanco detrás cuando se crean outfits»): sin caja, también sin el blanco
   const [a, b, c, d] = p.caja, cw = c - a, ch = d - b;
   const u = alfa.get(p.id); if (!alfa.has(p.id)) { alfaPide.add(p.id); setTimeout(alfasTodas, 0); }
-  return `<i class="pz${u ? ' op' : ''}" data-pz="${p.id}" style="${pos};background-image:url('${u || urlFoto(p)}');background-size:${100 / cw}% ${100 / ch}%;background-position:${cw < 1 ? a / (1 - cw) * 100 : 0}% ${ch < 1 ? b / (1 - ch) * 100 : 0}%"></i>`; };
+  return `<i class="pz${u ? ' op' : ''}" data-pz="${escA(p.id)}" style="${pos};background-image:url('${u || urlFoto(p)}');background-size:${100 / cw}% ${100 / ch}%;background-position:${cw < 1 ? a / (1 - cw) * 100 : 0}% ${ch < 1 ? b / (1 - ch) * 100 : 0}%"></i>`; };
 // 0.32 · presentación «collage» (Sheila, 22/10: «inspírate en esto para presentar los looks», dos referencias tipo Pinterest):
 // el look en una columna (arriba tocando la pieza de abajo), y a un lado el bolso arriba, los accesorios en medio y el calzado abajo.
 // Se activa con ?comp=collage (queda guardado); la simétrica (Eje/Cruz, cerrada por Gabriela el 20/10) sigue por defecto hasta que ella decida.
@@ -2209,7 +2212,7 @@ const escH = x => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').r
 // filas. Arriba, el título; debajo, cada dato en una línea con su icono delante en vez de su nombre (el nombre lo lleva el control, para quien no ve).
 // El valor lo pinta la app y el control del sistema (la hora, la fecha, la lista) va encima, transparente: al tocar la fila sale su rueda o su lista
 const hastaTxt = d => t('Hasta el ', 'Until ') + new Date(d + 'T12:00').toLocaleDateString(idioma() === 'en' ? 'en-GB' : 'es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
-const subOpciones = (oc, sel) => !conSubs() ? '' : `<option value="">${t('Sin concretar', 'Not specified')}</option>` + Motor.subocasiones(oc).map(x => `<option value="${x.id}"${x.id === sel ? ' selected' : ''}>${t(x.nombre, x.en)}</option>`).join('');
+const subOpciones = (oc, sel) => !conSubs() ? '' : `<option value="">${t('Sin concretar', 'Not specified')}</option>` + Motor.subocasiones(oc).map(x => `<option value="${escA(x.id)}"${x.id === sel ? ' selected' : ''}>${t(x.nombre, x.en)}</option>`).join('');
 function formEvento() {
   const f = E.cal.form, en = idioma() === 'en', L = en ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
   const dia = new Date(f.dia + 'T12:00').toLocaleDateString(en ? 'en-GB' : 'es-ES', { weekday: 'long' });
@@ -2246,7 +2249,7 @@ const agAc = (attr, ic, txt, largo) => `<button class="ag-ac" ${attr} aria-label
 function accionesEv(ev, fut, antes = '') {
   // 18/11 (Gabriela: «sí» a poder borrar el viaje entero desde un día del calendario, y no día por día): la misma pregunta que en los planes que se repiten
   if (E.cal.borra && ev.ref?.viaje && typeof borrarViaje === 'function') return `<div class="ag-borra" role="group" aria-label="${t('Borrar el plan', 'Delete the plan')}"><p>${t('¿Qué borro?', 'Delete what?')}</p><div><button data-agquita>${t('Solo este día', 'This day only')}</button><button data-agbviaje="${escH(ev.ref.viaje)}">${t('Todo el viaje', 'The whole trip')}</button><button class="ag-no" data-agborra>${t('Cancelar', 'Cancel')}</button></div></div>`;
-  if (E.cal.borra && ev.fijo) return `<div class="ag-borra" role="group" aria-label="${t('Borrar el plan', 'Delete the plan')}"><p>${t('¿Qué borro?', 'Delete what?')}</p><div><button data-agquita>${t('Solo este día', 'This day only')}</button><button data-agbfijo="${ev.id}">${ev.ref?.hasta ? t('Todos los días', 'Every day') : t('Todas las semanas', 'Every week')}</button><button class="ag-no" data-agborra>${t('Cancelar', 'Cancel')}</button></div></div>`;
+  if (E.cal.borra && ev.fijo) return `<div class="ag-borra" role="group" aria-label="${t('Borrar el plan', 'Delete the plan')}"><p>${t('¿Qué borro?', 'Delete what?')}</p><div><button data-agquita>${t('Solo este día', 'This day only')}</button><button data-agbfijo="${escA(ev.id)}">${ev.ref?.hasta ? t('Todos los días', 'Every day') : t('Todas las semanas', 'Every week')}</button><button class="ag-no" data-agborra>${t('Cancelar', 'Cancel')}</button></div></div>`;
   // 05/12 (Gabriela, panel: «cuando salga de ahí y dé en la casilla de viaje… pueda ver los cinco outfits… y cambiar entre todos los días»; en el calendario solo
   // salían los dos looks de ese día): desde un plan del viaje, abrir el viaje entero, con sus looks, cambiarlos e intercambiarlos
   const vjAc = ev.ref?.viaje && typeof abrirViaje === 'function' ? agAc(`data-agvjver="${escH(ev.ref.viaje)}"`, 'maleta', t('Todo el viaje', 'The whole trip'), t('Ver y cambiar todo el viaje', 'See and change the whole trip')) : '';
@@ -2259,7 +2262,7 @@ function accionesEv(ev, fut, antes = '') {
 function panelEvento(d, ev, hoy) {
   try { return panelEvento0(d, ev, hoy); } catch (x) {
     avisarFallo('evento', x);
-    try { const fut = d >= hoy, mios = E.cal.mios && E.conjuntos.length ? `<div class="cal-mios">${E.conjuntos.slice(0, 12).map(c => `<button data-agmio="${c.id}"><div class="lk-fig">${figLook(c, true)}</div></button>`).join('')}</div>` : '';
+    try { const fut = d >= hoy, mios = E.cal.mios && E.conjuntos.length ? `<div class="cal-mios">${E.conjuntos.slice(0, 12).map(c => `<button data-agmio="${escA(c.id)}"><div class="lk-fig">${figLook(c, true)}</div></button>`).join('')}</div>` : '';
       return `<div class="ag-panel">${datosPlan(ev)}<p class="cal-vacio">${t('No he podido preparar ideas ahora. Puedes elegir uno de tus looks.', 'I couldn’t prepare ideas right now. You can pick one of your looks.')}</p>${mios}${accionesEv(ev, fut, E.conjuntos.length ? `<button class="ag-ac" data-agmios aria-expanded="${!!E.cal.mios}" aria-label="${t('Elegir uno de mis looks', 'Pick one of my looks')}" title="${t('Elegir uno de mis looks', 'Pick one of my looks')}">${agIc('percha')}</button>` : '')}</div>`;
     } catch (y) { return `<div class="ag-panel"><p class="cal-vacio">${t('No he podido abrir este plan.', 'I couldn’t open this plan.')}</p></div>`; }
   }
@@ -2279,7 +2282,7 @@ function panelEvento0(d, ev, hoy) {
   if (!ideas.length) { falta = true; ideas = masCercanos(ev.oc, generarLooks(12, 'Todos')).slice(0, 6); }
   const gi = ((E.cal.idea % Math.max(1, ideas.length)) + Math.max(1, ideas.length)) % Math.max(1, ideas.length), g = ideas[gi];
   if (g) { const k = `${d}|${ev.id}|${E.cal.idea}`; if (E.cal.reg !== k) { E.cal.reg = k; registrar('propuesta', { dia: d, ev: ev.id, oc: ev.oc, idea: E.cal.idea, ids: g.ids, info }); } }
-  const mios = E.cal.mios && E.conjuntos.length ? `<div class="cal-mios">${E.conjuntos.slice(0, 12).map(c => `<button data-agmio="${c.id}"><div class="lk-fig">${figLook(c, true)}</div></button>`).join('')}</div>` : '';
+  const mios = E.cal.mios && E.conjuntos.length ? `<div class="cal-mios">${E.conjuntos.slice(0, 12).map(c => `<button data-agmio="${escA(c.id)}"><div class="lk-fig">${figLook(c, true)}</div></button>`).join('')}</div>` : '';
   // 01/12 (Gabriela: «el diseño de esa función queda bastante feo: mucho texto, nada atractivo»): el plan abierto en limpio. Sitio y tiempo como etiquetas, el look grande con flechas
   // para ver las ideas (antes, un icono «otra idea»), una nota de frío solo si este look la pide, el botón de guardar y los iconos de acciones
   const psG = g ? conZapato(g.ids.map(P).filter(Boolean), g.zspec) : [], n = ideas.length;
@@ -2340,7 +2343,7 @@ function pintarAgenda(raiz) {
   const filas = evs.map(ev => { const k = `${d}|${ev.id}`, lk = lookDe(d, ev), ab = E.cal.ev === k;
     return `<div class="ag-ev${ab ? ' ab' : ''}"><button class="ag-fila" data-agev="${k}" aria-expanded="${ab}">${lk ? `<span class="ag-mini"><span class="lk-fig">${figLook({ ids: lk }, true)}</span></span>` : d >= hoy ? `<span class="ag-mini vacio">${agIc('mas')}</span>` : ''}<span class="ag-txt"><b>${escH(nomEv(ev))}${ev.hora ? `<i>${ev.hora}</i>` : ''}</b><small>${escH([ev.nombre && ev.nombre.toLowerCase() !== ocNombre(ev.oc).toLowerCase() ? ocNombre(ev.oc) : '', ev.fijo ? ((f0 => f0.hasta ? rangoEv(f0) : diasTxt(f0.dias || []))(fijos.find(x => x.id === ev.id) || {})) : '', (ev.lugar?.nombre || '').split(',')[0].trim()].filter(Boolean).join(' · '))}</small>${!lk && d >= hoy ? `<em class="ag-elegir">${t('Elegir look', 'Pick a look')}</em>` : ''}</span></button>${ab ? panelEvento(d, ev, hoy) : ''}</div>`; }).join('');
   const festD = (fest[d] || []).filter(x => !festPuesto(d, x)), dosC = n => String(n).padStart(2, '0');
-  const festFilas = festD.map(x => `<div class="ag-ev ag-fest"><div class="ag-fila"><span class="ag-mini vacio">${agIc('cal')}</span><span class="ag-txt"><b>${escH(t(x.nombre, x.en))}${x.hora != null ? `<i>${dosC(x.hora)}:00</i>` : ''}</b><small>${t('Fecha señalada', 'Special date')}</small></span>${d >= hoy ? `<button class="ag-fest-bt" data-agfest="${x.id}" aria-label="${escH(t('Añadir ', 'Add ') + t(x.nombre, x.en))}">${t('Añadir', 'Add')}</button>` : ''}</div></div>`).join('');
+  const festFilas = festD.map(x => `<div class="ag-ev ag-fest"><div class="ag-fila"><span class="ag-mini vacio">${agIc('cal')}</span><span class="ag-txt"><b>${escH(t(x.nombre, x.en))}${x.hora != null ? `<i>${dosC(x.hora)}:00</i>` : ''}</b><small>${t('Fecha señalada', 'Special date')}</small></span>${d >= hoy ? `<button class="ag-fest-bt" data-agfest="${escA(x.id)}" aria-label="${escH(t('Añadir ', 'Add ') + t(x.nombre, x.en))}">${t('Añadir', 'Add')}</button>` : ''}</div></div>`).join('');
   const puesto = E.prendas.filter(p => (p.usos || []).includes(d));
   // 18/11 (Sheila, 2858: «un registro de los looks que te vas poniendo… uno por ocasión»): desde hoy, lo puesto se guarda por ocasión y se enseña así; los días de antes, como antes
   const pts = Object.entries(E.agenda[d]?.puestos || {}).filter(([, x]) => x.ids.some(P));
@@ -2479,7 +2482,7 @@ function pintarCloset() {
   const q = E.busca.trim().toLowerCase();
   const lista = todas.filter(p => (E.filtro === 'Todo' || catVer(p) === E.filtro) && pasaFiltros(p) && (!q || [p.nombre, p.color, catDe(p), p.notas].join(' ').toLowerCase().includes(q)));
   const nf = Object.values(E.f).reduce((t, v) => t + v.length, 0); $('mc-nf').textContent = nf || '';
-  $('pared').innerHTML = lista.map(p => `<button data-ficha="${p.id}" aria-label="${p.nombre}"><img src="${urlFoto(p)}" alt="">${p.estado ? `<i>${estadoTxt(p.estado)}</i>` : ''}</button>`).join('');
+  $('pared').innerHTML = lista.map(p => `<button data-ficha="${escA(p.id)}" aria-label="${p.nombre}"><img src="${urlFoto(p)}" alt="">${p.estado ? `<i>${estadoTxt(p.estado)}</i>` : ''}</button>`).join('');
   $('closet-vacio').innerHTML = todas.length ? (lista.length ? '' : `<div class="vacio">${t('Nada con ese filtro.', 'Nothing matches.')}</div>`) : `<div class="vacio">${t('Haz una foto a cada prenda sobre un fondo liso. Con tres ya hay look de hoy.', 'Photograph each garment on a plain background. With three there is already an outfit of the day.')}<button class="hz-bt" data-ir="subir">${t('Subir mis prendas', 'Upload my garments')}</button>${PUBLICA ? '' : `<button class="hz-bt" style="border:0" id="cl-ejemplo">${t('Cargar un clóset de ejemplo', 'Load a sample closet')}</button>`}</div>`;
   const ej = $('cl-ejemplo'); if (ej) ej.onclick = cargarEjemplo;
   if (!$('mc-hoja').hidden) pintarFiltros();
@@ -2950,7 +2953,7 @@ function pintarSubida() {
   } else {
     const listos = E.subida.filter(i => i.estado === 'listo' && !(i.noPrenda && !i.siPrenda)).length, nop = E.subida.filter(i => i.noPrenda && !i.siPrenda).length;
     raiz.innerHTML = `<div class="sb rv">${X}<div class="tit"><h1>${n} ${t('prendas', 'garments')}</h1><div class="mini-et">${E.subida.some(i => i.estado !== 'listo') ? t('Quitando los fondos…', 'Removing backgrounds…') : E.subida.some(i => i.catP) ? t('Estilizando…', 'Styling…') : E.subida.some(i => i.clasP) ? t('Afinando nombres y detalles…', 'Refining names and details…') : t('Revisa y guarda', 'Check and save')}</div>${E.subida.some(i => i.estado !== 'listo' || i.catP) ? `<p class="est-av est-sub" role="status"><span class="est-arm-c" style="--d:${retrasoEst(3.2)}">${ARMARIO_EST}</span><small>${frasesEspera(t('Se quita el fondo y se convierte en foto de catálogo.', 'I remove the background and turn it into a catalogue photo.'))}</small></p>` : ''}</div>
-      <div class="rej">${E.subida.map(it => `<button type="button" data-sdet="${it.id}"${it.catP ? ' class="est-p"' : it.estado !== 'listo' ? ' class="s-carga"' : ''}>${it.url ? `<img src="${(!it.usaOriginal && it.urlCat) || it.url}" alt="">` : ''}${it.catP || it.estado !== 'listo' ? cargaIco('tc-carga-c') : ''}${it.catP ? `<span class="s-est" role="status">${t('Estilizando…', 'Styling…')}</span>` : ''}${it.estado === 'listo' && it.noPrenda && !it.siPrenda ? `<p class="no">${t('No es una prenda', 'Not a garment')}<small>${t('Toca para revisarla', 'Tap to check')}</small></p>` : it.estado === 'listo' ? `<em></em><p>${it.nombre}<small>${it.dudoso ? t('Revisa el recorte', 'Check the cut-out') : `${catTxt(catDe(it))} · ${it.color}`}</small></p>` : `<p><small>${t('Quitando el fondo…', 'Removing the background…')}</small></p>`}</button>`).join('')}${n < 20 ? mas(`<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg><span class="vh">${t('Añadir más', 'Add more')}</span>`, 'mas') : ''}</div>
+      <div class="rej">${E.subida.map(it => `<button type="button" data-sdet="${escA(it.id)}"${it.catP ? ' class="est-p"' : it.estado !== 'listo' ? ' class="s-carga"' : ''}>${it.url ? `<img src="${(!it.usaOriginal && it.urlCat) || it.url}" alt="">` : ''}${it.catP || it.estado !== 'listo' ? cargaIco('tc-carga-c') : ''}${it.catP ? `<span class="s-est" role="status">${t('Estilizando…', 'Styling…')}</span>` : ''}${it.estado === 'listo' && it.noPrenda && !it.siPrenda ? `<p class="no">${t('No es una prenda', 'Not a garment')}<small>${t('Toca para revisarla', 'Tap to check')}</small></p>` : it.estado === 'listo' ? `<em></em><p>${it.nombre}<small>${it.dudoso ? t('Revisa el recorte', 'Check the cut-out') : `${catTxt(catDe(it))} · ${it.color}`}</small></p>` : `<p><small>${t('Quitando el fondo…', 'Removing the background…')}</small></p>`}</button>`).join('')}${n < 20 ? mas(`<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg><span class="vh">${t('Añadir más', 'Add more')}</span>`, 'mas') : ''}</div>
       ${E.subida.some(i => i.estado === 'listo' && i.dudoso && !(i.noPrenda && !i.siPrenda)) ? `<p class="s-aviso-l">${t('Las que dicen «Revisa el recorte» pueden haber salido mal: tócalas para verlas.', 'The ones that say «Check the cut-out» may have come out wrong: tap them to see.')}</p>` : ''}
       ${nop ? `<p class="s-aviso-l">${nop === 1 ? t('Hay 1 foto que no coincide con ninguna categoría de prenda: no se guardará.', '1 photo does not match any clothing category: it will not be saved.') : t(`Hay ${nop} fotos que no coinciden con ninguna categoría de prenda: no se guardarán.`, `${nop} photos do not match any clothing category: they will not be saved.`)}</p>` : ''}
       <div class="bts"><button class="boton" data-sguardar ${listos ? '' : 'disabled'}>${listos === 1 ? t('Guardar 1 prenda', 'Save 1 garment') : t(`Guardar ${listos} prendas`, `Save ${listos} garments`)}</button><span class="txt">${t('Toca una prenda para ver su ficha y cambiar nombre, tipo, color o estación', 'Tap a garment to open its card and change name, type, colour or season')}</span></div></div>`;
@@ -3671,7 +3674,7 @@ function pintarLooks() {
   const zap = c => pieLook(conZapato(c.ids.map(P).filter(Boolean), specLook(c))); // 0.111: paleta y estilo en vez del zapato escrito y el porqué
   const pie = c => ideas ? `<span class="lk-oc">${ocNombre(c.ocasion || 'Diario')}</span>${zap(c)}<span class="lk-acc"><button data-gguardar="${c.i}">${t('Guardar', 'Save')}</button><button data-ghoy="${c.i}">${t('Me lo pongo', 'Wear it')}</button></span>`
     : `<span class="lk-oc">${ocNombre(c.ocasion || 'Diario')}</span>${zap(c)}<span class="lk-us">${usosTxt(c)}</span>`;
-  const abre = c => ideas ? '' : ` data-look="${c.id}"`;
+  const abre = c => ideas ? '' : ` data-look="${escA(c.id)}"`;
   let cuerpo;
   if (!lista.length) cuerpo = ideas ? `<div class="hz-vacio lk-vacio">${(E.perfil?.ropa === 'hombre' ? t('Para proponerte looks necesito más prendas de esta estación: por ejemplo, una camiseta o una camisa y un pantalón.', 'To suggest looks I need more garments for this season: for example a T-shirt or a shirt and trousers.') : t('Faltan prendas de esta estación: por ejemplo, un top y un pantalón o una falda, o un vestido.', 'To suggest looks I need more garments for this season: for example a top and trousers or a skirt, or a dress.'))}<button class="hz-bt" data-ir="subir">${t('Subir mis prendas', 'Upload my garments')}</button></div>`
     : `<div class="hz-vacio lk-vacio">${t('Aún no tienes looks guardados. Mira las ideas para hoy o crea uno con tu ropa.', 'No saved looks yet. See today’s ideas or create one with your clothes.')}<button class="hz-bt" data-lktab="ideas">${t('Ideas para hoy', 'Ideas for today')}</button></div>`;
@@ -3750,7 +3753,7 @@ function prepararNuevoLook(pre) {
   $('nl-nombre').value = ''; $('nl-ocasiones').innerHTML = OCASIONES.map(o => `<button type="button" class="chip ${o === 'Diario' ? 'sel' : ''}" data-oc="${o}">${ocNombre(o)}</button>`).join('');
   $('nl-ocasiones').dataset.sel = 'Diario';
   const act = activas();
-  $('nl-prendas').innerHTML = act.length ? TIPOS.filter(tp => act.some(p => p.tipo === tp)).map(tp => `<span class="et">${tipoNombre(tp)}</span>` + act.filter(p => p.tipo === tp).map(p => `<button type="button" data-sel="${p.id}" class="${E.preseleccion.includes(p.id) ? 'sel' : ''}" title="${p.nombre}"><img src="${urlFoto(p)}" alt=""></button>`).join('')).join('') : `<div class="vacio" style="grid-column:1/-1">${t('Primero añade prendas al clóset.', 'Add garments to the closet first.')}</div>`;
+  $('nl-prendas').innerHTML = act.length ? TIPOS.filter(tp => act.some(p => p.tipo === tp)).map(tp => `<span class="et">${tipoNombre(tp)}</span>` + act.filter(p => p.tipo === tp).map(p => `<button type="button" data-sel="${escA(p.id)}" class="${E.preseleccion.includes(p.id) ? 'sel' : ''}" title="${p.nombre}"><img src="${urlFoto(p)}" alt=""></button>`).join('')).join('') : `<div class="vacio" style="grid-column:1/-1">${t('Primero añade prendas al clóset.', 'Add garments to the closet first.')}</div>`;
   pintarElegidas();
 }
 // 17/11 (Gabriela: «cuando elijo las piezas, ¿qué hago? No me da la opción de guardar ni nada»): las elegidas, en la barra de abajo junto a «Guardar el look»
@@ -3772,7 +3775,7 @@ function abrirLook(id) {
   $('lk-ocasion').textContent = ocNombre(c.ocasion || 'Diario'); $('lk-nombre').textContent = c.nombre;
   $('lk-sub').textContent = c.usos?.length ? `${veces(c.usos.length)} · ${t('última', 'last')} ${fecha(c.usos[c.usos.length - 1], true)}` : t('nunca puesto', 'never worn');
   $('lk-foto').innerHTML = c.img && planDemo() === 'pro' ? `<img src="${c.img}" alt="">` : maniqui(ps, false, COMP === 'simetrica' ? 'collage' : COMP);
-  $('lk-piezas').innerHTML = ps.map(p => `<button data-ficha="${p.id}"><img src="${urlFoto(p)}" alt=""><span>${p.nombre}</span></button>`).join('');
+  $('lk-piezas').innerHTML = ps.map(p => `<button data-ficha="${escA(p.id)}"><img src="${urlFoto(p)}" alt=""><span>${p.nombre}</span></button>`).join('');
   $('lk-pongo').onclick = () => ponerse(c.ids, c, null, !!c.orig).then(() => abrirLook(id));
   $('lk-borrar').onclick = async () => { if (await confirmar(t('¿Borrar este look?', 'Delete this outfit?'), t('Las prendas se quedan en tu clóset.', 'The garments stay in your closet.'), t('Borrar', 'Delete'))) { if (E.perfil?.propios) E.perfil.propios = E.perfil.propios.filter(x => x.id !== id); E.conjuntos = E.conjuntos.filter(x => x.id !== id); await guardar(); E.propuestas = []; ir('looks'); } };
   ir('look');
@@ -3875,7 +3878,7 @@ function aplicarLetra(on) {
 }
 function cambiarLetra() { const on = !document.documentElement.classList.contains('letra-g'); try { localStorage.setItem('tc_letra', on ? '1' : '0'); } catch (e) { } aplicarLetra(on); pintarPanelYo(); }
 window.addEventListener('load', () => { let on = false; try { on = localStorage.getItem('tc_letra') === '1'; } catch (e) { } if (on) aplicarLetra(true); });
-const filaP = ({ id, attr = '', ic, tit, val = '', rojo, flecha = true, apagada, oro, tag = 'button' }) => `<${tag} class="pn-f${rojo ? ' rojo' : ''}${apagada ? ' apagada' : ''}"${id ? ` id="${id}"` : ''} ${attr}>${ic ? icY(ic) : ''}<span class="pn-t">${tit}</span>${val !== '' ? `<span class="pn-v${oro ? ' oro' : ''}">${val}</span>` : ''}${flecha ? '<svg class="pn-fl" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>' : ''}</${tag}>`;
+const filaP = ({ id, attr = '', ic, tit, val = '', rojo, flecha = true, apagada, oro, tag = 'button' }) => `<${tag} class="pn-f${rojo ? ' rojo' : ''}${apagada ? ' apagada' : ''}"${id ? ` id="${escA(id)}"` : ''} ${attr}>${ic ? icY(ic) : ''}<span class="pn-t">${tit}</span>${val !== '' ? `<span class="pn-v${oro ? ' oro' : ''}">${val}</span>` : ''}${flecha ? '<svg class="pn-fl" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>' : ''}</${tag}>`;
 const grupoP = (tit, filas, nota) => `<section class="pn-g${tit ? '' : ' pn-g0'}">${tit ? `<h2 class="pn-gt">${tit}</h2>` : ''}<div class="pn-c">${filas}</div>${nota ? `<p class="pn-nota">${nota}</p>` : ''}</section>`;
 function abrirPanel(tit, html, enlazar) {
   document.querySelectorAll('.pn-capa:not(.pn-base)').forEach(c => c.remove()); // 08/11: la pantalla de Ajustes (pn-base) se queda debajo
@@ -4588,7 +4591,7 @@ function barrasSilueta(b) {
   return `<div class="dx-barras" role="img" aria-label="${lect}">${filas.map(([n, v]) => `<span>${n}</span><div><i style="width:${Math.round(v / max * 100)}%"></i></div><span>${cinta ? String(v).replace('.', ',') : ''}</span>`).join('')}</div>`;
 }
 const listaFavor = (l, cls = '') => `<ul class="dx-lista${cls}">${l.map(x => `<li>${cls ? '' : IC_BIEN}<span>${x}</span></li>`).join('')}</ul>`;
-const fotosCloset = ps => `<div class="dx-closet">${ps.map(p => `<button data-ficha="${p.id}" aria-label="${(p.nombre || '').replace(/"/g, '')}"><img src="${urlCat(p)}" alt=""></button>`).join('')}</div>`;
+const fotosCloset = ps => `<div class="dx-closet">${ps.map(p => `<button data-ficha="${escA(p.id)}" aria-label="${(p.nombre || '').replace(/"/g, '')}"><img src="${urlCat(p)}" alt=""></button>`).join('')}</div>`;
 async function panelDiag(pendientes = [], tab, solo) { // 17/11 (Sheila, 2744): «Mi silueta» y «Mis colores» abren solo lo suyo; con pestañas, Silueta a la izquierda, como en Yo
   const pf = E.perfil || {}, dg = pf.diag || {}, es = idioma() === 'en' ? 1 : 0, m = medidasLocales(), c = dg.color, b = dg.cuerpo, pro = planDemo() === 'pro';
   let R = null; try { R = (await diagMod()).R; } catch (e) { }
@@ -4700,7 +4703,7 @@ function htmlGastos(sel) {
     <p class="gs-mes">${may1(nomMes(sel, true))}</p><p class="gs-tot">${dinero(sumaPrecios(g[sel]))}</p>
     <p class="gs-sub">${lista.length ? t(lista.length === 1 ? '1 prenda' : `${lista.length} prendas`, lista.length === 1 ? '1 garment' : `${lista.length} garments`) : t('Ninguna compra apuntada', 'No purchases recorded')}</p>
     <div class="gs-cols" role="group" aria-label="${t('Últimos 6 meses', 'Last 6 months')}">${cols}</div>
-    ${lista.length ? `<ul class="gs-lista">${lista.map(p => `<li><button type="button" data-gficha="${p.id}"><span class="gs-f">${urlFoto(p) ? `<img src="${urlFoto(p)}" alt="">` : ''}</span><span class="gs-n">${escH(p.nombre)}</span><b>${dinero(p.precio)}</b></button></li>`).join('')}</ul>` : ''}
+    ${lista.length ? `<ul class="gs-lista">${lista.map(p => `<li><button type="button" data-gficha="${escA(p.id)}"><span class="gs-f">${urlFoto(p) ? `<img src="${urlFoto(p)}" alt="">` : ''}</span><span class="gs-n">${escH(p.nombre)}</span><b>${dinero(p.precio)}</b></button></li>`).join('')}</ul>` : ''}
     <dl class="gs-res"><div><dt>${t(`En ${ano}`, `In ${ano}`)}</dt><dd>${dinero(totAno)}</dd></div><div><dt>${t('Prendas', 'Garments')}</dt><dd>${delAno.length}</dd></div><div><dt>${t('De media', 'Average')}</dt><dd>${delAno.length ? dinero(Math.round(totAno / delAno.length * 100) / 100) : '—'}</dd></div></dl>
     ${sinMes ? `<p class="gs-nota">${t(sinMes === 1 ? '1 prenda tiene precio pero no mes de compra y no cuenta aquí: pónselo en Editar.' : `${sinMes} prendas tienen precio pero no mes de compra y no cuentan aquí: pónselo en Editar.`, `${sinMes} with a price but no purchase month are not counted here: add it in Edit.`)}</p>` : ''}
     <p class="gs-nota">${t('El precio y el mes se ponen al subir una prenda o después, en Editar.', 'Add the price and month when you upload a garment, or later in Edit.')}</p></div>`;

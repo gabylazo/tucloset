@@ -163,7 +163,7 @@ if (AT) (() => {
   }
   function piezas(c, fichas) {
     return c.out.map(([p, x, y, w, h]) => {
-      const attr = fichas && !p.muestra ? ` data-ficha="${p.id}" role="button" tabindex="0" aria-label="${esc(p.nombre || '')}"` : '';
+      const attr = fichas && !p.muestra ? ` data-ficha="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.nombre || '')}"` : '';
       if (conCat(p) || p.muestra) return `<img class="at-p" src="${conCat(p) ? urlCat(p) : p.src}" alt="${esc(p.nombre || '')}" style="left:${x / c.W * 100}%;top:${y / c.H * 100}%;width:${w / c.W * 100}%;height:${h / c.H * 100}%"${attr}>`;
       const html = pieza(p, x, y, w, h, c.W, c.H); // sin foto de catálogo todavía: el recorte de siempre
       return attr ? html.replace(/^<(img|i) /, `<$1${attr} `).replace(' alt=""', '') : html; // con su nombre en aria-label (alt vacío + botón chocaban, axe)
@@ -390,9 +390,12 @@ if (AT) (() => {
   // 08/11 (Gabriela: «que selecciones una pieza que sí o sí quieras usar, por ejemplo un jean, y que la app te proponga outfits en función del estilo que quieres»):
   // con estilo, el motor busca como si ese fuera tu estilo (solo para esta búsqueda, como en «Inspírate en…») y gana el look que más se le parece
   const FSM = () => Array.isArray(Motor.F) ? Motor.F : Motor.F?.formulas || Object.values(Motor.F || {});
-  const looksConPrenda = (p, oc0, estilo) => {
+  // 11/12 (Gabriela, panel: «cuando eliges… crear outfit y tú eliges la prenda… te lo hace con los estilos y debería hacer con las ocasiones»): con soloOc, solo esa
+  // ocasión y sus planes uno a uno (2 looks por plan, 6 como mucho), para que la lista no sean seis variaciones del mismo plan
+  const looksConPrenda = (p, oc0, estilo, soloOc) => {
     const f = Motor.ficha(p), min = Motor.R.puntos.umbrales.pasable, w = E.tiempo?.t != null ? E.tiempo : { t: 18, max: 21, min: 12 }, g = E.perfil?.gustos;
-    const ocs = [...new Set([oc0, ...Motor.ocasionesDe(p)].filter(o => o && o !== 'Todos'))];
+    const ocs = soloOc ? [oc0] : [...new Set([oc0, ...Motor.ocasionesDe(p)].filter(o => o && o !== 'Todos'))];
+    const pasos = soloOc ? [null, ...Motor.subocasiones(oc0).map(x => x.id)].map(sub => ({ plan: oc0, sub })) : ocs.map(plan => ({ plan, sub: null })), porPaso = soloOc ? 2 : 3;
     const m = Math.round((Math.max(f.tmin ?? 5, 5) + Math.min(f.tmax ?? 28, 28)) / 2), tiempos = [w, ...(Math.abs(m - w.t) >= 4 ? [{ t: m, max: m + 3, min: m - 6 }] : [])];
     const a = estilo ? [estilo, '', '', '', [estilo]] : null, FS = a ? FSM() : null, perfil = a ? { ...(E.perfil || {}), estilos: [estilo] } : E.perfil, tope = a ? 99 : 6;
     // de su misma categoría solo entra ella (si no, el motor prueba antes otras parejas y la elegida casi no llega)
@@ -400,13 +403,13 @@ if (AT) (() => {
     // 08/11: si con su ropa solo salen looks a los que les falta una capa (la camiseta blanca del clóset de ejemplo: «Con tu ropa aún no sale un look» mientras Hoy
     // la enseñaba con su nota), se enseñan esos, como en Hoy, con la nota de la capa que falta
     const buscar = casiVale => { for (const tiempo of tiempos) { if (out.length >= 2) break;
-      for (const plan of ocs) { if (out.length >= tope) break;
-        const r = Motor.looks({ prendas: pool, tiempo, plan, perfil, n: 8, hoy: hoyISO(), ...(plan === 'Noche' ? { hora: 20 } : {}), excluir: g?.fuera || [], pro: planDemo() === 'pro', colorEstacion: EST_COLOR[E.perfil?.colores?.est], depurar: true, complementos: ['bolso', 'accesorio'].includes(f.cat), ...(a ? { afin: [estilo] } : {}) });
+      for (const { plan, sub } of pasos) { if (out.length >= tope) break;
+        const r = Motor.looks({ prendas: pool, tiempo, plan, ...(sub ? { sub } : {}), perfil, n: 8, hoy: hoyISO(), ...(plan === 'Noche' ? { hora: 20 } : {}), excluir: g?.fuera || [], pro: planDemo() === 'pro', colorEstacion: EST_COLOR[E.perfil?.colores?.est], depurar: true, complementos: ['bolso', 'accesorio'].includes(f.cat), ...(a ? { afin: [estilo] } : {}) });
         const ls = (r.todos || []).filter(l => (casiVale ? l.casi : !l.veto.duros.length && !l.casi) && l.nota >= min && Motor.claveLook(l).split(',').includes(p.id) && !vistos.has(Motor.claveLook(l)))
           .map(l => ({ l, s: a ? notaArq(a, l, FS).n : l.nota })).sort((x, y) => y.s - x.s);
-        let n = 0; for (const { l, s } of ls) { if (n >= 3 || out.length >= tope) break; const x = Motor.aPropuesta(casiVale ? { ...l, faltaCapa: true } : l), kx = [...x.ids].sort().join(); // con los «casi», como hace el motor en Hoy
+        let n = 0; for (const { l, s } of ls) { if (n >= porPaso || out.length >= tope) break; const x = Motor.aPropuesta(casiVale ? { ...l, faltaCapa: true } : l), kx = [...x.ids].sort().join(); // con los «casi», como hace el motor en Hoy
           if (vistos.has(kx) || !deVerdad(plan, [x]).length) continue; // las mismas prendas, una vez (los «casi» repetían el look con otra capa que falta)
-          vistos.add(Motor.claveLook(l)); vistos.add(kx); out.push({ ...x, tipo: 'con', ocasion: plan, conT: tiempo === w ? null : tiempo.t, _s: s }); n++; }
+          vistos.add(Motor.claveLook(l)); vistos.add(kx); out.push({ ...x, tipo: 'con', ocasion: plan, ...(sub ? { sub } : {}), conT: tiempo === w ? null : tiempo.t, _s: s }); n++; }
       } } };
     buscar(false); if (!out.length) buscar(true);
     return a ? out.sort((x, y) => y._s - x._s).slice(0, 6) : out;
@@ -450,7 +453,7 @@ if (AT) (() => {
     const cands = activas().filter(q => q.tipo === p.tipo && q.id !== id && !ps.some(x => x.id === q.id) && urlCat(q) && !sinFoto(q) && (esBano(q) === esBano(p)))
       .map(q => { const j = juezDe([...resto, q], oc), nuevos = j.duros.filter(v => !ya.has(v.id)), ex = extra ? extra([...resto, q]) : ''; return { q, nota: j.nota, duro: nuevos.length > 0 || !!ex, por: nuevos[0]?.mensaje || ex }; })
       .sort((a, b) => (a.duro - b.duro) || (b.nota - a.nota));
-    const celda = x => `<button class="at-cel${conCat(x.q) ? '' : ' sin-cat'}${x.duro ? ' no' : ''}" data-otrapz="${x.q.id}" aria-label="${esc(x.q.nombre)}${x.duro ? ', ' + (idioma() === 'en' || !x.por ? t('combina menos con este look', 'goes less well with this look') : esc(x.por.replace(/\.$/, '').toLowerCase())) : ''}"><img src="${urlCat(x.q)}" alt=""></button>`;
+    const celda = x => `<button class="at-cel${conCat(x.q) ? '' : ' sin-cat'}${x.duro ? ' no' : ''}" data-otrapz="${esc(x.q.id)}" aria-label="${esc(x.q.nombre)}${x.duro ? ', ' + (idioma() === 'en' || !x.por ? t('combina menos con este look', 'goes less well with this look') : esc(x.por.replace(/\.$/, '').toLowerCase())) : ''}"><img src="${urlCat(x.q)}" alt=""></button>`;
     const bien = cands.filter(x => !x.duro), menos = cands.filter(x => x.duro);
     // 18/11 (Sheila, 2842): un complemento (cinturón, bolso, gafas…) se puede quitar del look; 19/11 (Sheila, 3061: «la opción sin prenda… para eliminar una prenda de capa»):
     // también un abrigo o una chaqueta, y una prenda de arriba si queda otra (o un vestido): nunca el calzado ni la única de arriba o de abajo
@@ -485,7 +488,7 @@ if (AT) (() => {
     const fuera = { Calzado: tiene('Calzado'), Abajo: abajo, Vestidos: abajo, Bolsos: tiene('Bolsos') }, ya = new Set(juezDe(base, oc).duros.map(v => v.id));
     const cands = activas().filter(q => !pr.ids.includes(q.id) && !fuera[q.tipo] && urlCat(q) && !sinFoto(q) && !esBano(q))
       .map(q => { const j = juezDe([...base, q], oc), nuevos = j.duros.filter(v => !ya.has(v.id)); return { q, nota: j.nota, duro: nuevos.length > 0, por: nuevos[0]?.mensaje || '' }; });
-    const celda = x => `<button class="at-cel${conCat(x.q) ? '' : ' sin-cat'}${x.duro ? ' no' : ''}" data-anpz="${x.q.id}" aria-label="${esc(x.q.nombre)}${x.duro ? ', ' + (idioma() === 'en' || !x.por ? t('combina menos con este look', 'goes less well with this look') : esc(x.por.replace(/\.$/, '').toLowerCase())) : ''}"><img src="${urlCat(x.q)}" alt=""></button>`;
+    const celda = x => `<button class="at-cel${conCat(x.q) ? '' : ' sin-cat'}${x.duro ? ' no' : ''}" data-anpz="${esc(x.q.id)}" aria-label="${esc(x.q.nombre)}${x.duro ? ', ' + (idioma() === 'en' || !x.por ? t('combina menos con este look', 'goes less well with this look') : esc(x.por.replace(/\.$/, '').toLowerCase())) : ''}"><img src="${urlCat(x.q)}" alt=""></button>`;
     const orden = ['Abrigos', ...CATS_ORDEN.filter(c => c !== 'Abrigos')], grupos = orden.map(c => [c, cands.filter(x => catDe(x.q) === c).sort((a, b) => (a.duro - b.duro) || (b.nota - a.nota))]).filter(([, l]) => l.length);
     const html = cands.length ? `<p class="at-con-txt">${t('Primero las que mejor van con el resto del look.', 'The ones that go best with the rest of the look come first.')}</p>`
       + grupos.map(([c, l]) => `<h2 class="at-cam-sub">${esc(catTxt(c))}</h2><div class="at-con-rej">${l.map(celda).join('')}</div>`).join('')
@@ -500,7 +503,7 @@ if (AT) (() => {
   const icoQuitar = (pr, ps) => quitables(pr, ps).length ? icoAcc('data-atl="quitar"', I.menos, t('Quitar una prenda', 'Remove a garment')) : '';
   function quitarPrenda(pr, ps, alHecho) {
     const qs = quitables(pr, ps); if (!qs.length) return;
-    const celda = q => `<button class="at-cel${conCat(q) ? '' : ' sin-cat'}" data-qtpz="${q.id}" aria-label="${t('Quitar', 'Remove')} ${esc(q.nombre.toLowerCase())}"><img src="${urlCat(q) || ''}" alt=""></button>`;
+    const celda = q => `<button class="at-cel${conCat(q) ? '' : ' sin-cat'}" data-qtpz="${esc(q.id)}" aria-label="${t('Quitar', 'Remove')} ${esc(q.nombre.toLowerCase())}"><img src="${urlCat(q) || ''}" alt=""></button>`;
     const html = `<p class="at-con-txt">${t('Toca la que quieres quitar.', 'Tap the one you want to remove.')}</p><div class="at-con-rej">${qs.map(celda).join('')}</div>`;
     abrirPanel(t('Quitar una prenda', 'Remove a garment'), html, cap => cap.addEventListener('click', async e => { const b = e.target.closest('[data-qtpz]'); if (!b) return; const q = P(b.dataset.qtpz);
       if (!await confirmar(t(`¿Quitar ${q.nombre.toLowerCase()} del look?`, `Remove ${q.nombre.toLowerCase()} from the look?`), t('Se quita solo de este look.', 'It leaves this look only.'), t('Quitar', 'Remove'))) return; cap.remove();
@@ -531,7 +534,7 @@ if (AT) (() => {
     // 15/11 (Sheila, 2135): con la fila abierta, debajo de las ocasiones, los planes concretos de la elegida (opcional); el elegido sale junto a la ocasión
     const subO = o => subHoy(o), ocTxt = o => ocNombre(o) + (subO(o) ? ' · ' + subNom(subO(o)) : '');
     const ocBoton = o => `<button class="at-oc" data-hzpreg aria-expanded="${!!E.hzPreg}" aria-label="${ocTxt(o)}: ${t('cambiar la ocasión', 'change the occasion')}">${ocTxt(o)}${I.abajo}</button>`;
-    const subsDe = o => { const ss = Motor.subocasiones(o), s0 = subO(o); return ss.length ? `<div class="at-fila at-subs" role="group" aria-label="${t('Qué plan es', 'What kind of plan')} (${t('opcional', 'optional')})">${ss.map(x => `<button class="${x.id === s0 ? 'on' : ''}" data-hzsub="${x.id}" aria-pressed="${x.id === s0}">${t(x.nombre, x.en)}</button>`).join('')}</div>` : ''; };
+    const subsDe = o => { const ss = Motor.subocasiones(o), s0 = subO(o); return ss.length ? `<div class="at-fila at-subs" role="group" aria-label="${t('Qué plan es', 'What kind of plan')} (${t('opcional', 'optional')})">${ss.map(x => `<button class="${x.id === s0 ? 'on' : ''}" data-hzsub="${esc(x.id)}" aria-pressed="${x.id === s0}">${t(x.nombre, x.en)}</button>`).join('')}</div>` : ''; };
     const ocsDe = o => E.hzPreg ? `<div class="at-fila at-ocs">${OCASIONES.map(x => `<button class="${x === o ? 'on' : ''}" data-hzoc="${x}">${ocNombre(x)}${DOS}</button>`).join('')}</div>${OCASIONES.includes(o) ? subsDe(o) : ''}` : '';
     // Gabriela, 03/11: «este texto debe aparecer en la pestaña donde no haya ropa para esa ocasión, por ejemplo de deporte, no en diario»: si la ocasión de hoy no tiene
     // ropa, se dice ahí, sin inventar un look, y se ofrece uno de diario (que ya no lleva el aviso)
@@ -692,7 +695,7 @@ if (AT) (() => {
     const q = E.busca.trim().toLowerCase();
     const lista = todas.filter(p => (E.filtro === 'Todo' || catVer(p) === E.filtro) && (!sf || subCloset(p)?.[0] === sf) && pasaFiltros(p) && (!q || [p.nombre, p.color, catDe(p), p.notas].join(' ').toLowerCase().includes(q)));
     const nf = Object.values(E.f).reduce((s, v) => s + v.length, 0); $('mc-nf').textContent = nf || '';
-    $('pared').innerHTML = lista.map(p => `<button class="at-cel${conCat(p) ? '' : ' sin-cat'}${estPend(p) ? ' est-pend' : ''}" data-ficha="${p.id}" aria-label="${esc(p.nombre)}"><img src="${urlCat(p)}" alt="" loading="lazy">${sinFoto(p) ? `<i>${t('Sin foto', 'No photo')}</i>` : estPend(p) ? `${cargaIco('tc-carga-c')}<i>${t('Estilizando…', 'Styling…')}</i>` : p.estado ? `<i>${estadoTxt(p.estado)}</i>` : ''}</button>`).join('');
+    $('pared').innerHTML = lista.map(p => `<button class="at-cel${conCat(p) ? '' : ' sin-cat'}${estPend(p) ? ' est-pend' : ''}" data-ficha="${esc(p.id)}" aria-label="${esc(p.nombre)}"><img src="${urlCat(p)}" alt="" loading="lazy">${sinFoto(p) ? `<i>${t('Sin foto', 'No photo')}</i>` : estPend(p) ? `${cargaIco('tc-carga-c')}<i>${t('Estilizando…', 'Styling…')}</i>` : p.estado ? `<i>${estadoTxt(p.estado)}</i>` : ''}</button>`).join('');
     $('closet-vacio').innerHTML = todas.length ? (lista.length ? '' : `<div class="at-vacio"><p>${t('Nada con ese filtro.', 'Nothing matches.')}</p></div>`)
       : `<div class="at-vacio"><p>${t('Haz una foto a cada prenda sobre un fondo liso. Con tres ya hay look de hoy.', 'Photograph each garment on a plain background. With three there is already a look for today.')}</p><button class="at-btn" data-ir="subir">${t('Subir prendas', 'Add garments')}</button>${PUBLICA ? '' : `<button class="at-enlace" id="at-cl-ejemplo">${t('Cargar un clóset de ejemplo', 'Load a sample closet')}</button>`}</div>`;
     if (enGratis() && E.prendas.length > TOPE_GRATIS) $('closet-vacio').insertAdjacentHTML('beforeend', `<p class="at-gratis">${t(`En la versión gratis se ven ${TOPE_GRATIS} prendas. Las otras ${E.prendas.length - TOPE_GRATIS} siguen guardadas en tu cuenta.`, `The free version shows ${TOPE_GRATIS} garments. The other ${E.prendas.length - TOPE_GRATIS} stay saved in your account.`)}</p>`);
@@ -782,13 +785,13 @@ if (AT) (() => {
     const chips = [p.color && `<li><i class="at-mancha"${hex ? ` style="background:${hex}"` : ''}></i>${esc(nomColor(p.color))}</li>`, `<li>${I.cal}${esc(estNombre(p.estacion))}</li>`,
       usos.length ? `<li><button class="at-usos-b" data-atfacc="usos" aria-expanded="${usosAbierta === id}" aria-controls="at-usos-l">${I.percha}${veces(usos.length)}</button></li>` : `<li>${I.percha}${t('Sin estrenar', 'Not worn yet')}</li>`, precio && `<li>${esc(precio)}</li>`].filter(Boolean).join('');
     // sus looks; si aún no tiene, los dos que mejor le van con tu ropa (al tocarlos, se crean)
-    let looks = conj.slice(0, 8).map(c => ({ ps: psDe(c), attr: ` data-look="${c.id}" aria-label="${esc(nomLook(c) || ocNombre(c.ocasion || 'Diario'))}"` }));
+    let looks = conj.slice(0, 8).map(c => ({ ps: psDe(c), attr: ` data-look="${esc(c.id)}" aria-label="${esc(nomLook(c) || ocNombre(c.ocasion || 'Diario'))}"` }));
     if (!looks.length && p.tipo !== 'Accesorios') {
       try { const pool = activas().filter(x => x.id !== id); const vistos = new Set();
         // 06/11 (Gabriela: «en las de deporte se combinan con todo menos entre sí… con sandalias, con blusas de verano»): estas dos ideas salían del generador viejo
         // (combosCon), que no conoce la ropa de deporte; ahora del motor, como «Ideas» (looksMotorCon de app.js)
         looks = (typeof Motor !== 'undefined' ? looksMotorCon(p).slice(0, 2) : combosCon([p], pool).sort((a, b) => b.pts - a.pts).filter(x => !vistos.has(x.base) && vistos.add(x.base)).slice(0, 2))
-          .map(x => ({ ps: conZapato(x.ps), attr: ` data-atcrear="${x.ps.map(y => y.id).join(',')}" aria-label="${t('Ver este look', 'See this look')}"` }));
+          .map(x => ({ ps: conZapato(x.ps), attr: ` data-atcrear="${esc(x.ps.map(y => y.id).join(','))}" aria-label="${t('Ver este look', 'See this look')}"` }));
       } catch (e) { looks = []; }
     }
     const [ancho] = caja(), MW = Math.min(160, Math.floor((ancho - 56) / 2)), MH = Math.round(MW * 1.25);
@@ -804,7 +807,7 @@ if (AT) (() => {
     const on = k => k === p.estado || (k === 'cuidar' && cuidarAbierta === id), MARCA = ['cuidar', 'lavar', 'guardada', 'donar'];
     const nombre = (w, l) => l.toLowerCase().includes(w.toLowerCase()) ? l : `${w}. ${l}`; // el nombre que se lee contiene la palabra que se ve
     r.innerHTML = `<div class="at-barra-sup"><button class="at-volver" data-ir="closet" aria-label="${t('Volver', 'Back')}">${I.iz}</button><span class="at-der2"><button class="at-ico" data-atfacc="editar" aria-label="${t('Editar', 'Edit')}">${I.lapiz}</button><button class="at-ico" data-atfacc="borrar" aria-label="${t('Borrar la prenda', 'Delete the garment')}">${I.papelera}</button></span></div>
-      <div class="at-foto${conCat(p) ? '' : ' sin-cat'}"><img src="${urlCat(p)}" alt="${esc(p.nombre)}">${cargaIco('tc-carga-c')}<button type="button" class="at-ampliar" data-ampliar="${p.id}" aria-label="${t('Ampliar la foto', 'Enlarge the photo')}"></button></div><p class="est-av est-ficha" id="est-ficha" role="status"${E.estil?.id === p.id ? '' : ' hidden'}><span>${t('Estilizando esta foto: unos 15 segundos', 'Styling this photo: about 15 seconds')}</span></p>${p.catProp && !p.cat ? `<button class="at-rep-av" data-catver>${t('Foto de catálogo lista · Ver', 'Catalogue photo ready · View')}</button>` : ''}${sinFoto(p) ? `<p class="at-sin-foto">${t('La foto de esta prenda se ha perdido en este móvil. Toca el lápiz y vuelve a hacerla.', 'This garment’s photo was lost on this phone. Tap the pencil and take it again.')}</p>` : ''}
+      <div class="at-foto${conCat(p) ? '' : ' sin-cat'}"><img src="${urlCat(p)}" alt="${esc(p.nombre)}">${cargaIco('tc-carga-c')}<button type="button" class="at-ampliar" data-ampliar="${esc(p.id)}" aria-label="${t('Ampliar la foto', 'Enlarge the photo')}"></button></div><p class="est-av est-ficha" id="est-ficha" role="status"${E.estil?.id === p.id ? '' : ' hidden'}><span>${t('Estilizando esta foto: unos 15 segundos', 'Styling this photo: about 15 seconds')}</span></p>${p.catProp && !p.cat ? `<button class="at-rep-av" data-catver>${t('Foto de catálogo lista · Ver', 'Catalogue photo ready · View')}</button>` : ''}${sinFoto(p) ? `<p class="at-sin-foto">${t('La foto de esta prenda se ha perdido en este móvil. Toca el lápiz y vuelve a hacerla.', 'This garment’s photo was lost on this phone. Tap the pencil and take it again.')}</p>` : ''}
       ${p.estado ? `<p class="at-estado">${estadoTxt(p.estado)}</p>` : ''}<h1 class="at-h1">${esc(p.nombre)}</h1>${datos ? `<p class="at-datos">${datos}</p>` : ''}<ul class="at-chips">${chips}</ul>${llevaH}${panH}${usoH}
       ${usos.length ? `<ul class="at-usos-l" id="at-usos-l"${usosAbierta === id ? '' : ' hidden'}>${[...usos].sort().reverse().map(d => `<li><span>${esc(diaUso(d))}</span><button class="at-ic-acc" data-atfacc="quitauso" data-d="${esc(d)}" aria-label="${t('Quitar la puesta del', 'Remove the wear on')} ${esc(diaUso(d))}" title="${t('Quitar', 'Remove')}">${I.cerrar}</button></li>`).join('')}</ul>` : ''}
       ${looks.length ? `<div class="at-minis${looks.length > 2 ? ' muchos' : ''}">${looks.map(x => baldosa(x.ps, MW, MH, x.attr)).join('')}</div>` : ''}
@@ -954,7 +957,7 @@ if (AT) (() => {
     const mios = r.out.filter(x => x.p), faltan = r.out.filter(x => !x.p), [ancho] = caja(), W = Math.min(280, ancho - 96), H = Math.round(W * 1.15);
     const vacio = r.completo ? t('Este look ya va completo.', 'This look is already complete.') : !r.out.length ? t('Este look no necesita nada más.', 'This look needs nothing more.') : '';
     cap.innerHTML = `<button class="x" aria-label="${t('Cerrar', 'Close')}"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><h1 id="at-el-t" tabindex="-1">${t('Eleva tu look', 'Elevate your look')}</h1>
-      <div class="at-el-fig">${figura([...ids.map(P).filter(Boolean), ...mios.map(x => x.p)], W, H)}</div>${vacio ? `<p class="at-vj-sub">${vacio}</p>` : `${mios.length ? `<h2 class="at-vj-h2">${t('Con lo que tienes', 'With what you have')}</h2><ul class="at-el-lista">${mios.map(x => `<li class="at-el-con"><label><input type="checkbox" data-elchk="${x.p.id}" checked>${urlCat(x.p) ? `<img src="${urlCat(x.p)}" alt="">` : ''}<span>${esc(x.p.nombre)}</span></label></li>`).join('')}</ul>${mios.length > 1 ? `<p class="at-el-pista">${t('Quita la marca de los que no quieras.', 'Untick the ones you don’t want.')}</p>` : ''}` : ''}
+      <div class="at-el-fig">${figura([...ids.map(P).filter(Boolean), ...mios.map(x => x.p)], W, H)}</div>${vacio ? `<p class="at-vj-sub">${vacio}</p>` : `${mios.length ? `<h2 class="at-vj-h2">${t('Con lo que tienes', 'With what you have')}</h2><ul class="at-el-lista">${mios.map(x => `<li class="at-el-con"><label><input type="checkbox" data-elchk="${esc(x.p.id)}" checked>${urlCat(x.p) ? `<img src="${urlCat(x.p)}" alt="">` : ''}<span>${esc(x.p.nombre)}</span></label></li>`).join('')}</ul>${mios.length > 1 ? `<p class="at-el-pista">${t('Quita la marca de los que no quieras.', 'Untick the ones you don’t want.')}</p>` : ''}` : ''}
       ${faltan.length ? `<h2 class="at-vj-h2">${t('Te iría bien', 'It would suit it')}</h2><ul class="at-el-lista">${faltan.map(x => x.img ? `<li class="at-el-con"><img src="${x.img}" alt="" width="56" height="56" loading="lazy"><span>${esc(mayus(x.nombre))}</span></li>` : `<li>${esc(mayus(x.nombre))}</li>`).join('')}</ul>` : ''}
       ${mios.length && aplicar ? `<div class="at-ropa-ops"><button class="at-btn" data-elsi>${t('Añadir al look', 'Add to the look')}${mios.length > 1 ? ` (${mios.length})` : ''}</button></div>` : ''}`}`;
     cap.scrollTop = 0; $('at-el-t').focus({ preventScroll: true });
@@ -1029,7 +1032,7 @@ if (AT) (() => {
     // «Mi cápsula» pasa a Ideas; el filtro Todos · Favoritos sale siempre, también sin looks
     const acc = `<div class="at-iconos at-ideas-acc at-mios-acc" role="group" aria-label="${t('Crear un look', 'Create a look')}"><button class="at-ib" data-ir="nuevo-look"><span class="at-ib-c">${I.mas}</span><span class="at-ib-t">${t('Crear un look', 'Create a look')}</span></button></div>`
       + `<div class="at-fila at-vj-ops at-lk-fil" role="group" aria-label="${t('Filtrar mis looks', 'Filter my looks')}">${[[0, t('Todos', 'All')], [1, t('Favoritos', 'Favourites')]].map(([v, n]) => `<button class="${fav === !!v ? 'on' : ''}" data-lkfav="${v}" aria-pressed="${fav === !!v}">${n}${DOS}</button>`).join('')}</div>`;
-    const t1 = c => `<figure class="at-t">${baldosa(psDe(c), TW, TH, ` data-look="${c.id}" aria-label="${esc(nomLook(c) || ocNombre(c.ocasion || 'Diario'))}"`)}<figcaption>${esc(nomLook(c) || ocNombre(c.ocasion || 'Diario'))}</figcaption></figure>`;
+    const t1 = c => `<figure class="at-t">${baldosa(psDe(c), TW, TH, ` data-look="${esc(c.id)}" aria-label="${esc(nomLook(c) || ocNombre(c.ocasion || 'Diario'))}"`)}<figcaption>${esc(nomLook(c) || ocNombre(c.ocasion || 'Diario'))}</figcaption></figure>`;
     raiz.innerHTML = filaLooks(E.lkTab) + acc + (lista.length ? `<div class="at-rej2">${lista.map(t1).join('')}</div>` : !fav || !E.conjuntos.length ? `<div class="at-vacio"><p>${t('Aún no has guardado ningún look. Crea uno o guárdalo desde Hoy.', 'You have not saved any looks yet. Create one or save it from Today.')}</p></div>`
       : `<div class="at-vacio"><p>${t('Aún no tienes favoritos. Abre un look y toca el corazón.', 'No favourites yet. Open a look and tap the heart.')}</p></div>`);
     raiz.onclick = e => { if (e.target.closest('[data-capsula]')) return abrirCapsula(); const f = e.target.closest('[data-lkfav]'); if (f) { E.lkFav = f.dataset.lkfav === '1'; return pintarLooks(); } const b = e.target.closest('[data-lktab]'); if (!b) return; E.lkTab = b.dataset.lktab; E.lkTocado = true; pintarLooks(); };
@@ -1301,8 +1304,8 @@ if (AT) (() => {
     // 11/12 (depurar, A3; Gabriela, 13/11: «a mí no me sale crear un look ni recrear»): la fila ya no desaparece al elegir una ocasión (entonces va estrecha, en una
     // línea, para que las ideas sigan a la vista); «Crear un look» está en Mis looks y aquí va «Mi cápsula»
     const insp = `<div class="at-iconos at-ideas-acc${oc === 'Todos' ? '' : ' at-ideas-corta'}" role="group" aria-label="${t('Más formas de buscar looks', 'More ways to find looks')}">${ibI('data-capsula', I.armario, t('Mi cápsula', 'My capsule'))}${ibI('data-recrear', I.recrear, t('Recrear un look', 'Recreate a look'))}${ibI('data-conprenda', I.percha, t('Con una prenda', 'With one garment'))}${ibI('data-compra', I.bolsa, t('Antes de comprar', 'Before you buy'))}${ibI('data-inspira', I.chispa, t('Inspírate en…', 'Get inspired by…'), planDemo() !== 'pro')}${NUBE ? ibI('data-pareja', I.pareja, t('En pareja', 'As a couple')) : ''}</div>`;
-    const vj = oc === 'Viaje' ? `<div class="at-vj-entrada"><button class="at-enlace" data-viaje>${t('Planear un viaje', 'Plan a trip')}${planDemo() === 'pro' ? '' : '<span class="dg-pro">Pro</span>'}</button>${viajes().map(v => `<button class="at-vj-franja" data-viaje="${v.id}" style="display:block;width:100%;text-align:left;border:1px solid var(--linea2, rgba(74,53,38,.28));background:none;color:inherit;padding:12px;margin:10px 0 0;font:inherit"><span style="display:block;font-size:17px">${esc(v.destino)} · ${rango(v)}</span><span style="display:flex;gap:8px;overflow:hidden;margin-top:10px" aria-hidden="true">${(v.plan || []).map(d => `<span style="flex:0 0 auto;width:64px;height:80px;display:inline-block;overflow:hidden">${figura(psDe(d), 60, 76)}</span>`).join('')}</span></button>`).join('')}</div>` : ''; // 05/12 (Gabriela, panel: «que me salga como una franja de dónde tengo el viaje… pueda ver los cinco outfits»)
-    const filaSub = subs.length ? `<div class="at-fila at-subs at-subs-ideas" role="group" aria-label="${t('Qué plan es', 'What kind of plan')} (${t('opcional', 'optional')})">${subs.map(x => `<button class="${x.id === sub ? 'on' : ''}" data-ideasub="${x.id}" aria-pressed="${x.id === sub}">${t(x.nombre, x.en)}</button>`).join('')}</div>` : '';
+    const vj = oc === 'Viaje' ? `<div class="at-vj-entrada"><button class="at-enlace" data-viaje>${t('Planear un viaje', 'Plan a trip')}${planDemo() === 'pro' ? '' : '<span class="dg-pro">Pro</span>'}</button>${viajes().map(v => `<button class="at-vj-franja" data-viaje="${esc(v.id)}" style="display:block;width:100%;text-align:left;border:1px solid var(--linea2, rgba(74,53,38,.28));background:none;color:inherit;padding:12px;margin:10px 0 0;font:inherit"><span style="display:block;font-size:17px">${esc(v.destino)} · ${rango(v)}</span><span style="display:flex;gap:8px;overflow:hidden;margin-top:10px" aria-hidden="true">${(v.plan || []).map(d => `<span style="flex:0 0 auto;width:64px;height:80px;display:inline-block;overflow:hidden">${figura(psDe(d), 60, 76)}</span>`).join('')}</span></button>`).join('')}</div>` : ''; // 05/12 (Gabriela, panel: «que me salga como una franja de dónde tengo el viaje… pueda ver los cinco outfits»)
+    const filaSub = subs.length ? `<div class="at-fila at-subs at-subs-ideas" role="group" aria-label="${t('Qué plan es', 'What kind of plan')} (${t('opcional', 'optional')})">${subs.map(x => `<button class="${x.id === sub ? 'on' : ''}" data-ideasub="${esc(x.id)}" aria-pressed="${x.id === sub}">${t(x.nombre, x.en)}</button>`).join('')}</div>` : '';
     raiz.innerHTML = filaLooks('ideas') + `<nav class="at-fila at-ocs-ideas" aria-label="${t('Ocasión', 'Occasion')}">${fila}</nav>${filaSub}${insp}${vj}${(w && !vj) || lista.length > 1 ? `<div class="at-ideas-cab"><span></span>${w && !vj ? `<p class="at-para">${t('Con el tiempo de hoy', 'For today’s weather')}, ${Math.round(w.t)}°</p>` : '<span></span>'}${lista.length > 1 ? agAc('data-ideamas', 'girar', t('Más ideas', 'More ideas')) : '<span></span>'}</div>` : ''}`
       + (lista.length ? `<div class="at-rej2 at-rej-ideas">${lista.map(t1).join('')}</div>` : `<div class="at-vacio">${activas().length ? `<p>${oc === 'Deporte' ? (activas().some(esDeporte) ? t('Con tu ropa de deporte y el tiempo de hoy aún no sale un look completo.', 'Your sportswear doesn’t make a complete look for today’s weather yet.') : t('Aún no tienes ropa de deporte. Cuando la subas, tus looks saldrán aquí.', 'No sportswear yet. Once you add some, your looks will appear here.')) : t('Con lo que tienes aún no sale un look completo para esta ocasión. Cuando subas más, saldrá aquí.', 'What you have doesn’t make a complete look for this occasion yet.')}</p>` : `<p>${t('Sube tu ropa y aquí saldrán tus ideas.', 'Add your clothes and your ideas will appear here.')}</p><button class="at-btn" data-ir="subir">${t('Subir prendas', 'Add garments')}</button>`}</div>`) + `<div class="at-ideas-pie">${vendria}</div>`;
     deslizable(raiz.querySelector('.at-ocs-ideas')); if (filaSub) deslizable(raiz.querySelector('.at-subs-ideas')); setTimeout(() => precalcularIdeas(oc));
@@ -1604,7 +1607,7 @@ if (AT) (() => {
         <div class="at-uso at-vj-arr" role="group" aria-labelledby="vj-arr-t" style="gap: 6px"><span class="at-uso-t" id="vj-arr-t">${t('¿Qué llevas para arriba?', 'Which tops are you packing?')}</span>${ARR_VJ.map(([k, txt]) => `<button type="button" class="at-uso-b" data-vjarr="${k}" aria-pressed="${F.arriba.includes(k)}" style="border-left-width: 1px">${txt}</button>`).join('')}</div>
         <p class="at-vj-error" role="alert"></p>
         <button class="at-btn" type="submit">${edita ? t('Rehacer la maleta', 'Repack my suitcase') : t('Preparar la maleta', 'Pack my suitcase')}</button>
-      </form>${viajes().length && !edita ? `<h2 class="at-vj-h2">${t('Tus viajes', 'Your trips')}</h2><div class="at-enlaces at-vj-lista">${viajes().map(v => `<button class="at-enlace" data-vjver="${v.id}">${esc(v.destino)} · ${rango(v)}</button>`).join('')}</div>` : ''}`;
+      </form>${viajes().length && !edita ? `<h2 class="at-vj-h2">${t('Tus viajes', 'Your trips')}</h2><div class="at-enlaces at-vj-lista">${viajes().map(v => `<button class="at-enlace" data-vjver="${esc(v.id)}">${esc(v.destino)} · ${rango(v)}</button>`).join('')}</div>` : ''}`;
     // 05/12 (Gabriela, panel: «tiene que estar en función del clima y el lugar al que vayas… si te vas a Argentina no te va a dar un abrigo»): con el destino y las
     // fechas, la app mira el tiempo de allí (como al preparar la maleta), lo enseña en una línea y solo pregunta por abrigos si alguna noche baja de 18°
     let climaT = 0; const nk = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -1679,7 +1682,7 @@ if (AT) (() => {
       ${looks.length ? `<p class="at-vj-datos at-cap-cuenta">${t(`${prendas.length} ${prendas.length === 1 ? 'prenda' : 'prendas'} · ${looks.length} ${looks.length === 1 ? 'look' : 'looks'}`, `${prendas.length} ${prendas.length === 1 ? 'piece' : 'pieces'} · ${looks.length} ${looks.length === 1 ? 'look' : 'looks'}`)}</p>
         ${prendas.length < F.n ? `<p class="at-vj-nota">${t(`Pediste ${F.n}; con tu ropa salen ${prendas.length}.`, `You asked for ${F.n}; your clothes make ${prendas.length}.`)}</p>` : ''}
         ${looks.some(x => x.faltaCapa) ? `<p class="at-vj-nota">${t('Con este tiempo, con tu abrigo encima.', 'In this weather, with your coat on top.')}</p>` : ''}
-        <div class="at-cap-prendas">${prendas.map(p => `<button class="at-cap-p" style="width:${PW}px;height:${Math.round(PW * 1.25)}px" data-capficha="${p.id}" aria-label="${esc(p.nombre)}"><img src="${urlCat(p)}" alt="" loading="eager"></button>`).join('')}</div>
+        <div class="at-cap-prendas">${prendas.map(p => `<button class="at-cap-p" style="width:${PW}px;height:${Math.round(PW * 1.25)}px" data-capficha="${esc(p.id)}" aria-label="${esc(p.nombre)}"><img src="${urlCat(p)}" alt="" loading="eager"></button>`).join('')}</div>
         <h2 class="at-vj-h2">${t('Los looks que salen', 'The looks it makes')}</h2>
         <div class="at-rej2 at-vj-dias">${looks.slice(0, 24).map((x, i) => `<figure class="at-t">${baldosa(psDe(x), TW, TH, ` data-caplook="${i}" aria-label="${esc(ocNombre(x.ocasion || F.oc))}"`)}</figure>`).join('')}</div>`
         : `<p class="at-vj-sub">${t('Con tu ropa aún no sale una cápsula para esto. Sube más prendas y vuelve.', 'Your clothes don’t make a capsule for this yet. Add more and come back.')}</p>`}`;
@@ -1776,7 +1779,7 @@ if (AT) (() => {
     return t(`Con tu ropa aún no sale un look con esta prenda; ${plural ? 'lo completarían' : 'lo completaría'} ${ns.join(' y ')}.`, `Your clothes don’t make a look with this garment yet; ${ns.join(' and ')} would complete it.`);
   }
   function abrirConPrenda() {
-    const cap = capaDe('at-conprenda', 'at-cp', t('Con una prenda', 'With one garment')), S = E.conP = E.conP || { id: null, estilo: '' };
+    const cap = capaDe('at-conprenda', 'at-cp', t('Con una prenda', 'With one garment')), S = E.conP = E.conP || { id: null, oc: '' };
     const X = `<button class="x" aria-label="${t('Cerrar', 'Close')}">${X_CERRAR}</button>`;
     let p = S.id ? P(S.id) : null; if (p && !activas().includes(p)) p = null;
     if (!p || S.cambiar) {
@@ -1786,32 +1789,31 @@ if (AT) (() => {
         ${ps.length ? rejillaPrendas(ps, 'data-cpp', p?.id) : `<p class="at-vj-sub">${t('Sube tu ropa y aquí podrás elegir.', 'Add your clothes and you’ll be able to pick here.')}</p>`}`;
       deslizable(cap.querySelector('.at-elegir .at-cats'));
     } else {
-      const looks = looksConPrenda(p, 'Diario', S.estilo || null), est = ESTILOS.find(e => e.k === S.estilo), mios = (E.perfil?.estilos || []).filter(k => ESTILOS.some(e => e.k === k));
-      // 08/11 (estudio de diseño, cambio 2): si el estilo no cambia los looks (con poca ropa pasa), se dice en vez de enseñar lo mismo como si fuera otra cosa
-      const firma = ls => ls.map(x => psDe(x).map(q => q.id).sort().join()).sort().join('|'), igual = est && looks.length && firma(looks) === firma(looksConPrenda(p, 'Diario', null));
+      // 11/12 (Gabriela, panel: «debería hacer con las ocasiones»): se elige la ocasión (las que le van a la prenda, con «La uso para») y salen sus looks por planes
+      const ocsP = ['Diario', 'Oficina', 'Noche', 'Evento', 'Deporte'].filter(o => Motor.ocasionesDe(p).includes(o)); if (!ocsP.length) ocsP.push('Diario');
+      if (!ocsP.includes(S.oc)) S.oc = ocsP[0];
+      const looks = looksConPrenda(p, S.oc, null, true), nomPlan = x => { const sb = x.sub && Motor.subocasiones(x.ocasion).find(y => y.id === x.sub); return sb ? t(sb.nombre, sb.en) : ocNombre(x.ocasion); };
       const otroDia = looks.length && looks.every(x => x.conT != null), capa = looks.length && looks.every(x => x.faltaCapa) ? looks[0].capaFalta || 'abrigo' : '';
       const [ancho] = caja(), TW = Math.floor((ancho - 40 - 12) / 2), TH = Math.round(TW * 1.25), L = e => e.n[en() ? 1 : 0];
-      const chip = (k, txt) => `<button class="${S.estilo === k ? 'on' : ''}" data-cpest="${k}" aria-pressed="${S.estilo === k}">${txt}${DOS}</button>`;
+      const chip = (k, txt) => `<button class="${S.oc === k ? 'on' : ''}" data-cpoc="${k}" aria-pressed="${S.oc === k}">${txt}${DOS}</button>`;
       E.cpLooks = looks;
       cap.innerHTML = `${X}<h1>${t('Con una prenda', 'With one garment')}</h1>
         <div class="at-cp-elegida"><img src="${urlCat(p)}" alt=""><span class="at-cp-n">${esc(p.nombre)}</span>${icoAcc('data-cpcambiar', I.girar, t('Cambiar la prenda', 'Change the garment'))}</div>
-        <p class="at-cp-et" id="at-cp-et">${t('En qué estilo', 'In which style')}</p>
-        <nav class="at-fila at-cp-est" aria-labelledby="at-cp-et">${chip('', mios.length ? t('Mis estilos', 'My styles') : t('El mío', 'Mine'))}${ESTILOS.map(e => chip(e.k, L(e))).join('')}</nav>
-        ${est ? `<p class="at-vj-sub">${esc(L({ n: est.d }))}</p>` : ''}
-        ${igual ? `<p class="at-vj-nota at-cp-aviso">${t(`Con tu ropa no hay otros looks de estilo ${L(est).toLowerCase()} con esta prenda: estos son los que más se acercan.`, `Your clothes don’t make other ${L(est).toLowerCase()} looks with this garment: these are the closest.`)}</p>` : ''}
+        <p class="at-cp-et" id="at-cp-et">${t('Para qué ocasión', 'For which occasion')}</p>
+        <nav class="at-fila at-cp-est" aria-labelledby="at-cp-et">${ocsP.map(o => chip(o, ocNombre(o))).join('')}</nav>
         ${otroDia ? `<p class="at-vj-nota at-cp-aviso">${t(`Con el tiempo de hoy no le va. Así la llevarías un día de unos ${looks[0].conT}°.`, `It doesn’t suit today’s weather. This is how you’d wear it on a day of about ${looks[0].conT}°.`)}</p>` : ''}
         ${capa ? `<p class="at-vj-nota at-cp-aviso">${t(`Para completarlos, con tu ${capa} encima. Si aún no está en tu clóset, ${/a$/.test(capa) ? 'súbela' : 'súbelo'}.`, `To complete them, wear your ${capa} on top. If it isn’t in your closet yet, add it.`)}</p>` : ''}
-        ${looks.length ? `<div class="at-rej2 at-vj-dias">${looks.map((x, i) => `<figure class="at-t">${baldosa(psDe(x), TW, TH, ` data-cplook="${i}" aria-label="${esc(ocNombre(x.ocasion))}"`)}<figcaption>${esc(ocNombre(x.ocasion))}${x.conT != null && !otroDia ? ` · ${t(`para un día de ${x.conT}°`, `for a ${x.conT}° day`)}` : ''}</figcaption></figure>`).join('')}</div>`
-          : `<p class="at-vj-sub">${est ? t(`Con tu ropa aún no sale un look ${L(est).toLowerCase()} con esta prenda. Prueba otro estilo.`, `Your clothes don’t make a ${L(est).toLowerCase()} look with this garment yet. Try another style.`) : faltaConPrenda(p)}</p>`}`;
+        ${looks.length ? `<div class="at-rej2 at-vj-dias">${looks.map((x, i) => `<figure class="at-t">${baldosa(psDe(x), TW, TH, ` data-cplook="${i}" aria-label="${esc(nomPlan(x))}"`)}<figcaption>${esc(nomPlan(x))}${x.conT != null && !otroDia ? ` · ${t(`para un día de ${x.conT}°`, `for a ${x.conT}° day`)}` : ''}</figcaption></figure>`).join('')}</div>`
+          : `<p class="at-vj-sub">${ocsP.length > 1 ? t(`Con tu ropa aún no sale un look de ${ocNombre(S.oc).toLowerCase()} con esta prenda. Prueba otra ocasión.`, `Your clothes don’t make a ${ocNombre(S.oc).toLowerCase()} look with this garment yet. Try another occasion.`) : faltaConPrenda(p)}</p>`}`;
       deslizable(cap.querySelector('.at-cp-est'));
-      const on = cap.querySelector('.at-cp-est .on'); if (on && S.estilo) requestAnimationFrame(() => on.scrollIntoView({ block: 'nearest', inline: 'center' }));
+      const on = cap.querySelector('.at-cp-est .on'); if (on && S.oc !== ocsP[0]) requestAnimationFrame(() => on.scrollIntoView({ block: 'nearest', inline: 'center' }));
     }
     cap.onclick = e => {
-      const b = e.target.closest('.x,[data-cpp],[data-cpcambiar],[data-cpest],[data-cplook]'); if (!b) return;
+      const b = e.target.closest('.x,[data-cpp],[data-cpcambiar],[data-cpoc],[data-cplook]'); if (!b) return;
       if (b.classList.contains('x')) { if (S.cambiar && p) { S.cambiar = false; return abrirConPrenda(); } return cap.remove(); }
       if (b.dataset.cpp) { S.id = b.dataset.cpp; S.cambiar = false; cap.scrollTop = 0; return abrirConPrenda(); }
       if (b.dataset.cpcambiar != null) { S.cambiar = true; cap.scrollTop = 0; return abrirConPrenda(); }
-      if (b.dataset.cpest != null) { S.estilo = b.dataset.cpest; return abrirConPrenda(); }
+      if (b.dataset.cpoc != null) { S.oc = b.dataset.cpoc; return abrirConPrenda(); }
       if (b.dataset.cplook) { const x = E.cpLooks[+b.dataset.cplook]; atDejarCapa(cap); return abrirIdea(x); } // 11/12 (A1)
     };
   }
@@ -2029,9 +2031,9 @@ if (AT) (() => {
   }
   function elegirPrenda(q, i, ids) { // en una de las tres que te mandaron, cambiar una prenda (Sheila, 3120): primero cuál y después la nueva, avisando si ya no combina
     const ps = psDe({ ids, ocasion: q.oc }).filter(p => !p.muestra), suyo = q.el.ids.map(id => PAREJA.ps.get(id)).filter(Boolean), quien = E.parR.quien;
-    const html = `<p class="at-con-txt">${t('¿Qué prenda cambias?', 'Which garment do you want to swap?')}</p><div class="at-con-rej">${ps.map(p => `<button class="at-cel${conCat(p) ? '' : ' sin-cat'}" data-parcual="${p.id}" aria-label="${esc(p.nombre)}"><img src="${urlCat(p)}" alt=""></button>`).join('')}</div>`;
+    const html = `<p class="at-con-txt">${t('¿Qué prenda cambias?', 'Which garment do you want to swap?')}</p><div class="at-con-rej">${ps.map(p => `<button class="at-cel${conCat(p) ? '' : ' sin-cat'}" data-parcual="${esc(p.id)}" aria-label="${esc(p.nombre)}"><img src="${urlCat(p)}" alt=""></button>`).join('')}</div>`;
     abrirPanel(t('Cambiar una prenda', 'Swap a garment'), html, cap => cap.addEventListener('click', e => { const b = e.target.closest('[data-parcual]'); if (!b) return; cap.remove();
-      cambiarPieza({ ids }, ps, b.dataset.parcual, q.oc, nuevos => { E.parEd = E.parEd || {}; E.parEd[q.id] = { ...(E.parEd[q.id] || {}), [i]: nuevos }; E.parFoco = `[data-parelige="${q.id}.${i}"]`; abrirPareja(); },
+      cambiarPieza({ ids }, ps, b.dataset.parcual, q.oc, nuevos => { E.parEd = E.parEd || {}; E.parEd[q.id] = { ...(E.parEd[q.id] || {}), [i]: nuevos }; E.parFoco = `[data-parelige="${esc(q.id)}.${i}"]`; abrirPareja(); },
         psN => combinanPareja(psN, suyo).fuera ? t(`No combina con el look de ${quien}`, `Doesn’t go with ${quien}’s look`) : ''); }));
   }
   // 20/11 (Gabriela, panel: «yo quisiera enviar ese outfit… que tenemos una salida, y que me propongas tres opciones, que te diga cuál es la ocasión»): desde el look que
@@ -2088,7 +2090,7 @@ if (AT) (() => {
         const cuerpo = ya ? { id: ya.id, v: ya.v, yo: { ids: S.mio.ids }, opc } : { id: 'prp' + uid(), v: 0, oc: S.oc, sub: S.sub || S.mio.sub || '', fecha: f, nombre: S.mio.fecha === f ? S.mio.nombre || '' : '', cal: S.mio.cal && S.mio.fecha === f ? 1 : 0, yo: { ids: S.mio.ids }, opc };
         return hecho(b, cuerpo, () => { toast(t(`Mandado a ${E.parR.quien}`, `Sent to ${E.parR.quien}`)); S.mio = undefined; S.vistas = null; });
       }
-      if (b.dataset.parelige) { const [id, i] = b.dataset.parelige.split('.'), q = prop(id); if (!q) return; E.parFoco = `[data-parok="${id}"]`; return hecho(b, { id, v: q.v, elige: E.parEd?.[id]?.[i] || q.yo.opc[+i] }); }
+      if (b.dataset.parelige) { const [id, i] = b.dataset.parelige.split('.'), q = prop(id); if (!q) return; E.parFoco = `[data-parok="${esc(id)}"]`; return hecho(b, { id, v: q.v, elige: E.parEd?.[id]?.[i] || q.yo.opc[+i] }); }
       if (b.dataset.parpz) { const [id, i] = b.dataset.parpz.split('.'), q = prop(id); if (q) elegirPrenda(q, +i, E.parEd?.[id]?.[i] || q.yo.opc[+i]); return; }
       if (b.dataset.parno) { const q = prop(b.dataset.parno); if (q) return hecho(b, { id: q.id, v: q.v, no: 1 }); return; }
       if (b.dataset.parquita) { const q = prop(b.dataset.parquita); if (q) return confirmar(t('¿Quitar esta propuesta?', 'Remove this proposal?'), q.mia ? t('Se borra para los dos.', 'It’s deleted for both of you.') : t('Se quita tu elección.', 'Your choice is removed.'), t('Quitar', 'Remove')).then(ok => ok && hecho(b, q.mia ? { id: q.id, v: q.v, borrar: 1 } : { id: q.id, v: q.v, elige: null })); return; }
@@ -2096,13 +2098,13 @@ if (AT) (() => {
         const q = prop(b.dataset.parotras); if (!q) return; const V = E.parVistosP = E.parVistosP || {}, vist = V[q.id] = V[q.id] || new Set(); (q.el.opc || []).forEach(l => vist.add(claveLook(l)));
         const z = tresPara(E.parR.d, q, { x: { ids: q.yo.ids, ocasion: q.oc }, ps: psDe({ ids: q.yo.ids, ocasion: q.oc }) }, vist);
         if (!z.length) { V[q.id] = null; return toast(t('No hay más que combinen con tu look', 'Nothing else goes with your look')); }
-        E.parFoco = `[data-parotras="${q.id}"]`; return hecho(b, { id: q.id, v: q.v, opc: z.map(x => x.x.ids) });
+        E.parFoco = `[data-parotras="${esc(q.id)}"]`; return hecho(b, { id: q.id, v: q.v, opc: z.map(x => x.x.ids) });
       }
       if (b.dataset.parok) { const q = prop(b.dataset.parok); if (!q || cap.dataset.ocupado) return; b.disabled = true; // lo que ya estaba en el calendario de quien mandó no se repite
         return planParaDos(q, E.parR.quien, { mio: !(q.mia && q.cal), suyo: !(!q.mia && q.cal) }).then(() => abrirPareja()); }
       if (b.dataset.pardos || b.dataset.parotrav) { // los dos avatares juntos (otra vez el botón, vuelven los looks); «Otra versión», la rehace para los dos
         const otra = !!b.dataset.parotrav, q = prop(b.dataset.pardos || b.dataset.parotrav); if (!q) return; const k = clavePar(q), F = E.parFotos = E.parFotos || {}, OFF = E.parOff = E.parOff || new Set();
-        E.parFoco = otra ? `[data-parotrav="${q.id}"]` : `[data-pardos="${q.id}"]`;
+        E.parFoco = otra ? `[data-parotrav="${esc(q.id)}"]` : `[data-pardos="${esc(q.id)}"]`;
         if (!otra && F[k]) { if (OFF.has(k)) OFF.delete(k); else OFF.add(k); return abrirPareja(); }
         if (cap.dataset.ocupado) return; cap.dataset.ocupado = 1; b.disabled = true; b.classList.add('at-cargando'); toast(t('Un momento: tarda unos 20 segundos', 'One moment: it takes about 20 seconds'));
         return puestoPar(q, otra).then(r => { delete cap.dataset.ocupado;
@@ -2136,26 +2138,26 @@ if (AT) (() => {
     const chip = k => `<button class="${S.oc === k ? 'on' : ''}" data-paroc="${k}" aria-pressed="${S.oc === k}">${ocNombre(k)}${DOS}</button>`;
     // 20/11 (Gabriela: «como generé el avatar, me tiene que salir el muñequito coloreado»): con la foto hecha, la figura rellena de dorado, como en los looks probados
     const btPuesto = (q, on) => { if (planDemo() !== 'pro' || !tieneAvatar()) return ''; const k = clavePar(q), hecha = !!E.parFotos?.[k], va = !hecha && E.parAuto?.[k] === 1;
-      return `<button class="ag-ac${hecha ? ' probado' : ''}${va ? ' at-cargando' : ''}" data-pardos="${q.id}" aria-pressed="${on}" aria-label="${t('Vernos puestos a los dos', 'See us both wearing them')}" title="${t('Vernos puestos a los dos', 'See us both wearing them')}">${IC_PUESTO}</button>`; };
+      return `<button class="ag-ac${hecha ? ' probado' : ''}${va ? ' at-cargando' : ''}" data-pardos="${esc(q.id)}" aria-pressed="${on}" aria-label="${t('Vernos puestos a los dos', 'See us both wearing them')}" title="${t('Vernos puestos a los dos', 'See us both wearing them')}">${IC_PUESTO}</button>`; };
     const secPend = q => `<section class="at-par-prop" aria-label="${t(`Lo que te propone ${quien}`, `${quien}’s suggestion`)}"><h2 class="at-par-tit">${t(`${Q} ya eligió su look`, `${Q} has chosen their look`)}</h2><p class="at-par-cuando">${cuando(q)}</p>
       <div class="at-par-fijo">${baldosaFija(suPs(q.el.ids), W2, H2, t(`Look de ${quien}`, `${quien}’s look`))}</div>
       <p class="at-par-txt">${t('Elige el tuyo', 'Pick yours')}</p>
       <div class="at-par-tres">${q.yo.opc.map((l, i) => { const ids = E.parEd?.[q.id]?.[i] || l, ps = miPs(ids, q.oc); return ps.length ? `<figure class="at-t">${baldosaFija(ps, W3, H3, `${t('Opción', 'Option')} ${i + 1}`)}
-        <div class="at-par-acc">${agAc(`data-parpz="${q.id}.${i}"`, 'percha', t('Cambiar una prenda', 'Swap a garment'))}${agAc(`data-parelige="${q.id}.${i}"`, 'si', t('Me pongo este', 'I’ll wear this one'))}</div></figure>` : ''; }).join('')}</div>
-      <p class="at-enlaces"><button class="at-enlace" data-parno="${q.id}">${t('Ninguno me convence', 'None of them')}</button></p></section>`;
+        <div class="at-par-acc">${agAc(`data-parpz="${esc(q.id)}.${i}"`, 'percha', t('Cambiar una prenda', 'Swap a garment'))}${agAc(`data-parelige="${esc(q.id)}.${i}"`, 'si', t('Me pongo este', 'I’ll wear this one'))}</div></figure>` : ''; }).join('')}</div>
+      <p class="at-enlaces"><button class="at-enlace" data-parno="${esc(q.id)}">${t('Ninguno me convence', 'None of them')}</button></p></section>`;
     const secComb = q => { const k = clavePar(q), ver = !E.parOff?.has(k) && E.parFotos?.[k], apunt = (E.agenda[q.fecha]?.prp || []).includes(q.id);
       return `<section class="at-par-prop at-par-hecho" aria-label="${t('Combinados', 'Matched')}"><h2 class="at-par-tit">${t('Combinados', 'Matched')}</h2><p class="at-par-cuando">${cuando(q)}</p>
       ${ver ? `<figure class="at-par-foto"><img src="${ver}" alt="${t(`Tú y ${quien}, cada uno con su look`, `You and ${quien}, each in your look`)}"></figure>` : `<div class="at-rej2"><figure class="at-t">${baldosaFija(miPs(lookP(q.yo), q.oc), W2, H2, t('Tu look', 'Your look'))}<figcaption>${t('Tú', 'You')}</figcaption></figure><figure class="at-t">${baldosaFija(suPs(lookP(q.el)), W2, H2, t(`Look de ${quien}`, `${quien}’s look`))}<figcaption>${Q}</figcaption></figure></div>`}
-      <div class="at-par-acc">${apunt ? `<span class="at-par-si" role="img" aria-label="${t('En el calendario', 'In the calendar')}" title="${t('En el calendario', 'In the calendar')}">${IC_CALSI}</span>` : q.fecha >= hoy ? agAc(`data-parok="${q.id}"`, 'cal', t('Apuntar para los dos', 'Add for both')) : ''}${btPuesto(q, !!ver)}${ver ? agAc(`data-parotrav="${q.id}"`, 'girar', t('Otra versión', 'Another version')) : ''}${agAc(`data-parquita="${q.id}"`, q.mia ? 'cerrar' : 'deshacer', q.mia ? t('Quitar', 'Remove') : t('Cambiar mi elección', 'Change my choice'))}</div></section>`; };
+      <div class="at-par-acc">${apunt ? `<span class="at-par-si" role="img" aria-label="${t('En el calendario', 'In the calendar')}" title="${t('En el calendario', 'In the calendar')}">${IC_CALSI}</span>` : q.fecha >= hoy ? agAc(`data-parok="${esc(q.id)}"`, 'cal', t('Apuntar para los dos', 'Add for both')) : ''}${btPuesto(q, !!ver)}${ver ? agAc(`data-parotrav="${esc(q.id)}"`, 'girar', t('Otra versión', 'Another version')) : ''}${agAc(`data-parquita="${esc(q.id)}"`, q.mia ? 'cerrar' : 'deshacer', q.mia ? t('Quitar', 'Remove') : t('Cambiar mi elección', 'Change my choice'))}</div></section>`; };
     const secEnv = q => `<section class="at-par-prop" aria-label="${t('Lo que has mandado', 'What you sent')}"><h2 class="at-par-tit">${q.el.no ? t(`A ${Q} no le convence ninguno`, `${Q} didn’t like any`) : t(`Mandado a ${Q}`, `Sent to ${Q}`)}</h2><p class="at-par-cuando">${cuando(q)}</p>
       <div class="at-par-tres at-par-cuatro"><figure class="at-t">${baldosaFija(miPs(q.yo.ids, q.oc), W4, H4, t('Tu look', 'Your look'))}<figcaption>${t('Tú', 'You')}</figcaption></figure>${(q.el.opc || []).map((l, i) => `<figure class="at-t">${baldosaFija(suPs(l), W4, H4, `${t('Opción', 'Option')} ${i + 1}`)}<figcaption>${i + 1}</figcaption></figure>`).join('')}</div>
-      <div class="at-par-acc">${agAc(`data-parotras="${q.id}"`, 'girar', t('Otras tres', 'Three more'))}${agAc(`data-parquita="${q.id}"`, 'cerrar', t('Quitar', 'Remove'))}</div></section>`;
+      <div class="at-par-acc">${agAc(`data-parotras="${esc(q.id)}"`, 'girar', t('Otras tres', 'Three more'))}${agAc(`data-parquita="${esc(q.id)}"`, 'cerrar', t('Quitar', 'Remove'))}</div></section>`;
     const vacio = !d.prendas?.length ? t(`${Q} aún no tiene ropa en su clóset. Cuando suba la suya, aquí saldrán sus looks.`, `${Q} has no clothes in their closet yet. Once they add some, their looks will appear here.`)
       : t(`Con la ropa de ${Q} no sale nada que combine con este look. Prueba otro.`, `Nothing from ${Q}’s clothes goes with this look. Try another.`);
     const mioTxt = S.mio?.fecha ? `${S.mio.nombre ? escH(S.mio.nombre) + ', ' : ''}${diaTxt(S.mio.fecha)}` : '';
     const nuevo = `<section class="at-par-nuevo" aria-label="${t('Tu look', 'Your look')}"><h2 class="at-par-tit">${t('Tu look', 'Your look')}</h2>
       <nav class="at-fila at-cp-est at-par-ocs" aria-label="${t('Ocasión', 'Occasion')}">${OCASIONES.map(chip).join('')}</nav>
-      ${subs.length ? `<div class="at-fila at-subs at-par-subs" role="group" aria-label="${t('Qué plan es', 'What kind of plan')} (${t('opcional', 'optional')})">${subs.map(x => `<button class="${x.id === S.sub ? 'on' : ''}" data-parsub="${x.id}" aria-pressed="${x.id === S.sub}">${t(x.nombre, x.en)}</button>`).join('')}</div>` : ''}
+      ${subs.length ? `<div class="at-fila at-subs at-par-subs" role="group" aria-label="${t('Qué plan es', 'What kind of plan')} (${t('opcional', 'optional')})">${subs.map(x => `<button class="${x.id === S.sub ? 'on' : ''}" data-parsub="${esc(x.id)}" aria-pressed="${x.id === S.sub}">${t(x.nombre, x.en)}</button>`).join('')}</div>` : ''}
       ${elegir.length || !S.mio ? `<p class="at-par-txt">${t('¿Qué te vas a poner?', 'What will you wear?')}</p>${elegir.length ? `<div class="at-par-tres at-par-elegir">${elegir.map((x, i) => `<figure class="at-t">${baldosa(miPs(x.ids, S.oc), W3, H3, ` data-parmio="${i}" aria-label="${t('Elegir este look', 'Pick this look')}${x.fecha ? ': ' + esc((x.nombre ? x.nombre + ', ' : '') + diaTxt(x.fecha)) : ''}"`)}${x.fecha ? `<figcaption>${x.nombre ? escH(x.nombre) + ', ' : ''}${diaTxt(x.fecha)}</figcaption>` : ''}</figure>`).join('')}</div>` : `<p class="at-vj-sub">${t('Con tu ropa aún no sale un look para esta ocasión. Prueba otra.', 'Your clothes don’t make a look for this occasion yet. Try another.')}</p>`}`
       : `${mioTxt ? `<p class="at-par-cuando">${mioTxt}</p>` : ''}<div class="at-par-mio">${baldosaFija(miPs(S.mio.ids, S.oc), W2, H2, t('Tu look', 'Your look'))}<div class="at-par-acc">${agAc('data-parcambio', 'lapiz', t('Elegir otro look', 'Pick another look'))}</div></div>
       <h2 class="at-par-tit">${t(`Tres para ${Q}`, `Three for ${Q}`)}</h2>
@@ -2221,7 +2223,7 @@ if (AT) (() => {
             : u.nLooks ? `<li>${t(`${u.nLooks} ${u.nLooks === 1 ? 'look' : 'looks'}: ${u.ocasiones.map(ocNombre).join(', ').toLowerCase()}`, `${u.nLooks} looks: ${u.ocasiones.map(ocNombre).join(', ').toLowerCase()}`)}</li>` : ''}
         </ul>
         ${forma ? `<div class="at-cm-fb"><p class="at-cm-et" id="at-cm-fe">${forma[0]}</p><div class="at-fila at-cm-forma" role="group" aria-labelledby="at-cm-fe" style="--n:${forma[2].length > 3 ? 2 : forma[2].length}">${forma[2].map(([k, n]) => `<button class="${it.est?.[forma[1]] === k ? 'on' : ''}" data-cmforma="${k}" aria-pressed="${it.est?.[forma[1]] === k}">${n}${DOS}</button>`).join('')}</div>${it.est?.[forma[1]] ? '' : `<p class="at-cm-pie">${t('Márcalo: cambia mucho con qué lo puedes llevar.', 'Mark it: it changes a lot what you can wear it with.')}</p>`}</div>` : ''}
-        ${par.length ? `<div class="at-cm-par"><p>${t('Ya tienes algo muy parecido', 'You already have something very similar')}</p><div>${par.map(q => `<button class="at-cm-parb" data-cmficha="${q.id}" aria-label="${esc(q.nombre)}"><img src="${urlCat(q)}" alt=""><span>${esc(q.nombre)}</span></button>`).join('')}</div></div>` : ''}
+        ${par.length ? `<div class="at-cm-par"><p>${t('Ya tienes algo muy parecido', 'You already have something very similar')}</p><div>${par.map(q => `<button class="at-cm-parb" data-cmficha="${esc(q.id)}" aria-label="${esc(q.nombre)}"><img src="${urlCat(q)}" alt=""><span>${esc(q.nombre)}</span></button>`).join('')}</div></div>` : ''}
         <details class="at-cm-corr"${C.corr ? ' open' : ''}><summary>${t('¿No es esto? Corrígelo', 'Not right? Fix it')}</summary>
           <label class="campo at-cm-campo"><span>${t('Nombre', 'Name')}</span><input data-cmnom value="${esc(it.nombre)}"></label>
           <label class="campo at-cm-campo"><span>${t('Categoría', 'Category')}</span><select data-cmcat>${opsCat(catDe(C.p))}</select></label>
