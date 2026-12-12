@@ -1031,9 +1031,9 @@ html.at.oscuro #p-nuevo-look input{border:0;border-bottom:1px solid var(--raya);
 html.at.oscuro #nl-ocasiones .chip{border:0;background:none;color:var(--sec)}
 html.at.oscuro #nl-ocasiones .chip.sel{color:var(--tinta);background:none}
 html.at.oscuro #nl-ocasiones .chip.sel::after{border:1.2px solid var(--oro);border-radius:50%;background:radial-gradient(circle at 30% 46%, var(--oro) 1px, transparent 1.4px), radial-gradient(circle at 70% 46%, var(--oro) 1px, transparent 1.4px)}
-html.at.oscuro #nl-prendas button{background:var(--baldosa);border:0;border-radius:0;outline:0}
-html.at.oscuro #nl-prendas button.sel{box-shadow:inset 0 0 0 1.5px var(--tinta)}
-html.at.oscuro #nl-prendas .et{color:var(--sec)}
+html.at.oscuro #nl-prendas.elegir button{background:var(--baldosa);border:0;border-radius:0;outline:0}
+html.at.oscuro #nl-prendas.elegir button.sel{box-shadow:inset 0 0 0 1.5px var(--tinta)}
+html.at.oscuro #nl-prendas.elegir .et{color:var(--sec)}
 html.at.oscuro #pared .at-cel{background:var(--baldosa)}
 html.at.oscuro #pared .at-cel i{background:none}
 html.at.oscuro .dg-tarjeta{border:0;border-top:1px solid var(--raya);border-bottom:1px solid var(--raya)}
@@ -1286,6 +1286,11 @@ html.at.oscuro .at-par-av.on svg{fill:currentColor}
 html.at.oscuro .at-par-av:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
 html.at.oscuro .at-el-con input[type="checkbox"]{accent-color:var(--nogal)}
 html.at.oscuro .at-el-pista{color:var(--sec)}
+html.at.oscuro .nl-mas{border-bottom:1px solid var(--raya)}
+html.at.oscuro .nl-mas summary{color:var(--sec)}
+html.at.oscuro #nl-prendas .at-cel.sel{box-shadow:inset 0 0 0 1.5px var(--tinta)}
+html.at.oscuro #p-nuevo-look.nl-a2 .nl-elegidas p{color:var(--sec)}
+html.at.oscuro #nl-prendas .at-cel.sel::after{background:var(--tinta);color:var(--fondo)}
 /* ---------- a mano (herramientas/hacer-oscuro.py lo pega al final de oscuro.css) ----------
    Modo oscuro de TuCloset (propuesta, 06/11 noche): los mismos colores de la marca, al revés. Fondo nogal noche; texto y botones en marfil; el dorado igual;
    «Tu» de la marca en nogal claro y «Closet» en dorado; la misma letra. Las prendas, sobre una tarjeta de nogal algo más clara que el fondo y con un filo de luz

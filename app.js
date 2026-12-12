@@ -2324,6 +2324,17 @@ function registrar(tipo, d) { if (!cuenta() || window.top !== window) return; ap
 // 09/12 (Gabriela, panel: «que salga apuntando el calendario como sale el calendario de los móviles… con puntico en la fecha festiva… y que tú elijas añadir ese
 // evento y preparar el outfit»): las fechas señaladas del lugar de la persona (las de Hoy: Nochebuena, Navidad, Reyes…), marcadas en el mes con un punto; al tocar
 // el día salen con «Añadir», que las apunta como un plan más (con su plan concreto, F_<id>) y abre sus looks
+// 12/12 (Moda, equipo/moda/fechas-tipicas-1012/, versión 1 del 2026-12-09; reunión del 9/12, Sheila: que las fechas tengan en cuenta lo que se lleva en
+// cada país): una línea con lo típico bajo la fecha señalada del calendario y bajo su plan, solo las notas con confianza alta o media: [id, país, días desde Pascua
+// o null, nota]. Sin traducir: en inglés no sale. Las reglas suaves del motor van aparte. Hasta el sí de las tres, solo las socias (socia())
+const FECHAS_NOTA = [["navidad", "US", null, "Si te apetece, un jersey navideño: es un guiño divertido, no una norma."], ["navidad", "GB", null, "Si te apetece, un jersey navideño: es un guiño divertido, no una norma."], ["nochevieja", "ES", null, "Tradición: estrenar ropa interior roja, mejor si te la regalan."], ["nochevieja", "MX", null, "Tradición: ropa interior roja para estrenar el año."], ["nochevieja", "VE", null, "Tradición: ropa interior roja para estrenar el año."], ["semanasanta", "ES", [-7, -7], "Domingo de Ramos: es costumbre estrenar algo de ropa (sobre todo en la Comunitat Valenciana)."], ["semanasanta", "ES", [-3, -2], "Jueves y Viernes Santo, en las procesiones: lo clásico es de negro o tonos oscuros, y sobrio."], ["julio4", "US", null, "Rojo, blanco y azul, los colores de la bandera."], ["feria", "ES", null, "Si no llevas traje de flamenca, vístete como para una boda; un detalle andaluz (flor, mantón, pendientes) basta. En las casetas, ellos de americana y camisa, no de shorts ni camiseta."]];
+function pascuaDe(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1; return new Date(y, mes - 1, dia); }
+function notaFecha(idF, dia) {
+  if (!socia() || idioma() === 'en' || !idF || !dia) return ''; const id = idF === 'E7' ? 'nochevieja' : String(idF).replace(/^F_/, ''), pais = lugarFechas().pais; // Nochevieja es la subocasión E7 del motor
+  const dp = (() => { const p = pascuaDe(+dia.slice(0, 4)), x = new Date(dia + 'T12:00'); return Math.round((x - new Date(p.getFullYear(), p.getMonth(), p.getDate(), 12)) / 864e5); })();
+  const f = FECHAS_NOTA.find(([i, ps, c]) => i === id && (ps === pais || ps === '*') && (!c || (dp >= c[0] && dp <= c[1])));
+  return f ? f[3] : '';
+}
 function festivosMes(m) { const r = {}; try { if (!conSubs() || !Motor.fechasDe) return r; for (const f of Motor.fechasDe(m.getFullYear())) { if (+f.dia.slice(5, 7) !== m.getMonth() + 1) continue; (r[f.dia] = r[f.dia] || []).push(f); } } catch (e) { } return r; }
 const festPuesto = (d, f) => eventosDe(d).some(ev => ev.sub === f.id);
 function pintarAgenda(raiz) {
@@ -2341,9 +2352,9 @@ function pintarAgenda(raiz) {
   const sem = (en ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['L', 'M', 'X', 'J', 'V', 'S', 'D']).map(x => `<span>${x}</span>`).join('');
   const evs = eventosDe(d), fijos = E.perfil?.fijos || [];
   const filas = evs.map(ev => { const k = `${d}|${ev.id}`, lk = lookDe(d, ev), ab = E.cal.ev === k;
-    return `<div class="ag-ev${ab ? ' ab' : ''}"><button class="ag-fila" data-agev="${k}" aria-expanded="${ab}">${lk ? `<span class="ag-mini"><span class="lk-fig">${figLook({ ids: lk }, true)}</span></span>` : d >= hoy ? `<span class="ag-mini vacio">${agIc('mas')}</span>` : ''}<span class="ag-txt"><b>${escH(nomEv(ev))}${ev.hora ? `<i>${ev.hora}</i>` : ''}</b><small>${escH([ev.nombre && ev.nombre.toLowerCase() !== ocNombre(ev.oc).toLowerCase() ? ocNombre(ev.oc) : '', ev.fijo ? ((f0 => f0.hasta ? rangoEv(f0) : diasTxt(f0.dias || []))(fijos.find(x => x.id === ev.id) || {})) : '', (ev.lugar?.nombre || '').split(',')[0].trim()].filter(Boolean).join(' · '))}</small>${!lk && d >= hoy ? `<em class="ag-elegir">${t('Elegir look', 'Pick a look')}</em>` : ''}</span></button>${ab ? panelEvento(d, ev, hoy) : ''}</div>`; }).join('');
+    return `<div class="ag-ev${ab ? ' ab' : ''}"><button class="ag-fila" data-agev="${k}" aria-expanded="${ab}">${lk ? `<span class="ag-mini"><span class="lk-fig">${figLook({ ids: lk }, true)}</span></span>` : d >= hoy ? `<span class="ag-mini vacio">${agIc('mas')}</span>` : ''}<span class="ag-txt"><b>${escH(nomEv(ev))}${ev.hora ? `<i>${ev.hora}</i>` : ''}</b><small>${escH([ev.nombre && ev.nombre.toLowerCase() !== ocNombre(ev.oc).toLowerCase() ? ocNombre(ev.oc) : '', ev.fijo ? ((f0 => f0.hasta ? rangoEv(f0) : diasTxt(f0.dias || []))(fijos.find(x => x.id === ev.id) || {})) : '', (ev.lugar?.nombre || '').split(',')[0].trim()].filter(Boolean).join(' · '))}</small>${(n => n ? `<small class="ag-nota">${escH(n)}</small>` : '')(notaFecha(ev.sub, d))}${!lk && d >= hoy ? `<em class="ag-elegir">${t('Elegir look', 'Pick a look')}</em>` : ''}</span></button>${ab ? panelEvento(d, ev, hoy) : ''}</div>`; }).join('');
   const festD = (fest[d] || []).filter(x => !festPuesto(d, x)), dosC = n => String(n).padStart(2, '0');
-  const festFilas = festD.map(x => `<div class="ag-ev ag-fest"><div class="ag-fila"><span class="ag-mini vacio">${agIc('cal')}</span><span class="ag-txt"><b>${escH(t(x.nombre, x.en))}${x.hora != null ? `<i>${dosC(x.hora)}:00</i>` : ''}</b><small>${t('Fecha señalada', 'Special date')}</small></span>${d >= hoy ? `<button class="ag-fest-bt" data-agfest="${escA(x.id)}" aria-label="${escH(t('Añadir ', 'Add ') + t(x.nombre, x.en))}">${t('Añadir', 'Add')}</button>` : ''}</div></div>`).join('');
+  const festFilas = festD.map(x => `<div class="ag-ev ag-fest"><div class="ag-fila"><span class="ag-mini vacio">${agIc('cal')}</span><span class="ag-txt"><b>${escH(t(x.nombre, x.en))}${x.hora != null ? `<i>${dosC(x.hora)}:00</i>` : ''}</b><small>${t('Fecha señalada', 'Special date')}</small>${(n => n ? `<small class="ag-nota">${escH(n)}</small>` : '')(notaFecha(x.id, d))}</span>${d >= hoy ? `<button class="ag-fest-bt" data-agfest="${escA(x.id)}" aria-label="${escH(t('Añadir ', 'Add ') + t(x.nombre, x.en))}">${t('Añadir', 'Add')}</button>` : ''}</div></div>`).join('');
   const puesto = E.prendas.filter(p => (p.usos || []).includes(d));
   // 18/11 (Sheila, 2858: «un registro de los looks que te vas poniendo… uno por ocasión»): desde hoy, lo puesto se guarda por ocasión y se enseña así; los días de antes, como antes
   const pts = Object.entries(E.agenda[d]?.puestos || {}).filter(([, x]) => x.ids.some(P));
@@ -3045,6 +3056,7 @@ function aplicarClas(p, o, antes, subida) {
   // 18/11 (Sheila, 2757): «oversize» llega aparte y se guarda como un detalle más (el motor ya lo lee del nombre y los detalles)
   const detIA = [...(o.detalles || []).filter(k => k in DETALLES), ...(o.oversize && ['Arriba', 'Abrigo', 'Vestidos'].includes(p.tipo) ? ['Oversize'] : [])];
   if (libre('detalles')) pon(p, 'detalles', detIA.length ? detIA : null);
+  if (p.tipo === 'Calzado' && o.zv >= 2) p.zapV = 1; // 12/12: clasificada ya con el clasificador que separa las zapatillas de deporte de las de calle (no hace falta revisarla)
   // 18/11 (Sheila, 2755): si se abre entera por delante (botones o cremallera), la ficha deja elegir si la lleva cerrada o abierta (Motor.ficha: f.abrochable, f.cierre)
   if (['Arriba', 'Abrigo', 'Vestidos'].includes(p.tipo)) pon(p, 'abrocha', ['botones', 'cremallera'].includes(o.abrocha) ? o.abrocha : null);
   if (libre('estacion') && ESTACIONES.includes(o.estacion)) p.estacion = o.estacion;
@@ -3165,6 +3177,39 @@ function mangasViejas() {
     return n;
   })();
   return mangueando;
+}
+// 12/12 (Gabriela, en el panel: «le recomiendas en diario zapatillas deportivas, no puede ser, si tiene muchos zapatos, entre ellos unos sport para el diario… ¿por qué
+// le recomiendas zapatillas deportivas para el diario, que es merienda o cena informal?»): la IA llamaba «Zapatillas deportivas…» y marcaba «Deporte» a todas las
+// zapatillas, también a las de calle (de piel, ante o lona), y el motor no distinguía las de correr o de pista de las de calle. Desde hoy el servidor las separa al
+// clasificar (zv 2). Las que ya estaban se revisan una vez, solas, con su foto (la misma clasificación, ≈ 0,002 $): zapDep dice si son de deporte (el motor lo usa
+// antes que el nombre), el detalle «Deporte» se pone o se quita (si no tocó los detalles a mano, detaMano) y el nombre «Zapatillas deportivas…» de la IA pasa al
+// nuevo. Lo que marque después en la ficha manda (ldeta de at.js)
+let zapateando = null;
+function zapatillasViejas() {
+  if (zapateando) return zapateando;
+  if (clasParado || !cuenta()?.token || window.top !== window || !E.nubeBajada) return Promise.resolve(0);
+  zapateando = (async () => {
+    let n = 0, m = 0;
+    try {
+      for (const p of E.prendas.filter(p => p.tipo === 'Calzado' && !p.zapV && !p.ejemplo && !p.src && ((p.detalles || []).includes('Deporte') || /deportiv/i.test(p.nombre || '')))) {
+        if (p.fotoRota || !(p.cat instanceof Blob || p.foto instanceof Blob)) continue;
+        await new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 800 }));
+        const o = await clasificarIA(p.cat instanceof Blob ? p.cat : p.foto); if (clasParado) break; if (!o || !(o.zv >= 2)) continue; // sin el clasificador nuevo, otra vez en la próxima apertura
+        p.zapV = 1; m++; if (o.categoria !== 'Zapatos') continue;
+        const esDep = (o.detalles || []).includes('Deporte'), d = new Set(p.detalles || []); esDep ? d.add('Deporte') : d.delete('Deporte');
+        if (p.zapDep !== esDep) n++;
+        p.zapDep = esDep; if (!p.detaMano) pon(p, 'detalles', d.size ? [...d] : null); // los detalles que tocó a mano se quedan como los dejó
+        if (idioma() !== 'en' && /^(Zapatillas|Botines) deportiv[ao]s\b/i.test(p.nombre || '')) {
+          const nuevo = /^(Zapatillas|Botines|Botas)\b/i.test(o.nombre || '') && !/deportiv/i.test(o.nombre) ? o.nombre : esDep ? '' : p.nombre.replace(/\s+deportiv[ao]s\b/i, '');
+          if (nuevo) p.nombre = nuevo;
+        }
+      }
+    } finally { zapateando = null; }
+    if (m) { await guardar(); programarNube(); }
+    if (n) { E.propuestas = []; E.generados = []; cuandoQuieto(() => { if (E.pantalla === 'closet') pintarCloset(); else if (E.pantalla === 'hoy') pintarHoy(); }); }
+    return n;
+  })();
+  return zapateando;
 }
 // 18/11 (Sheila, 2755 y 2757): las prendas de arriba, abrigos y vestidos que se subieron antes de que la clasificación dijera si se abrochan y si son oversize se
 // miran una vez, solas, como las mangas. Solo se añade: si se abrochan (p.abrocha), «Oversize» y, en las que nunca pasaron por la clasificación, «Transparente».
@@ -3763,11 +3808,15 @@ async function guardarLook() {
   const ids = E.preseleccion; if (ids.length < 2) return toast(t('Elige al menos dos prendas', 'Pick at least two garments'));
   const nombre = $('nl-nombre').value.trim() || `${ocNombre($('nl-ocasiones').dataset.sel)} ${E.conjuntos.length + 1}`;
   const c = { id: uid(), nombre, ocasion: $('nl-ocasiones').dataset.sel, ids, creada: hoyISO(), usos: [], mano: 1 }, deFoto = !!E.nlFoto; // 02/12: hecho por ella (guarSync)
+  const g0 = E.perfil?.gustos ? structuredClone(E.perfil.gustos) : null, pr0 = E.perfil?.propios ? [...E.perfil.propios] : null; // 12/12 (A2): para «Deshacer»
   E.conjuntos.unshift(c); lookPropio(ids, c);
   // 18/11 (Gabriela, panel: «cuando doy guardar, ¿adónde se supone que van? No veo el look en ningún sitio»): se guardaba en Mis looks, pero Looks se abre en Ideas
   // (es donde está «Crear un look»); ahora, al guardar, se abre Mis looks sin el filtro de favoritos, con el nuevo el primero
   E.lkTab = 'mios'; E.lkTocado = true; E.lkFav = false;
-  await guardar(); programarNube(); E.propuestas = []; E.generados = []; toast(t('Look guardado en Mis looks', 'Look saved in My looks')); ir('looks');
+  // 12/12 (A2 de Producto): el aviso lleva «Deshacer», que quita el look recién creado y lo que el motor aprendió de él. Hasta el sí de las tres, solo las socias
+  const deshacer = async () => { E.conjuntos = E.conjuntos.filter(x => x.id !== c.id); if (E.perfil) { if (g0) E.perfil.gustos = g0; if (pr0) E.perfil.propios = pr0; }
+    await guardar(); programarNube(); E.propuestas = []; if (E.pantalla === 'looks') pintarLooks(); toast(t('Look quitado', 'Look removed')); };
+  await guardar(); programarNube(); E.propuestas = []; E.generados = []; toast(t('Look guardado en Mis looks', 'Look saved in My looks'), socia() ? [t('Deshacer', 'Undo'), deshacer] : undefined); ir('looks');
 }
 function abrirLook(id) {
   const c = E.conjuntos.find(x => x.id === id); if (!c) return;
@@ -5074,7 +5123,7 @@ function entrada(q) { // las puertas del 129 se abren al entrar; un toque la sal
   ir(destino); if (parAviso) setTimeout(() => window.atAbrirPareja?.(), 400);
   if (q.get('ficha')) abrirFicha(q.get('ficha') === 'primera' ? (E.prendas.find(p => !p.ejemplo && p.tipo === 'Arriba') || E.prendas[0])?.id : q.get('ficha')); // ?ficha=primera: la primera prenda de arriba (iconos.html)
   setTimeout(() => revisarRepetidas().then(n => { if (n && E.pantalla === 'closet') cuandoQuieto(() => pintarCloset()); }).catch(() => { }), cuenta() ? 9000 : 2500); // 05/11: prendas repetidas
-  limpiarFotoPrev().catch(() => { }); setTimeout(() => afinarColores().catch(() => 0).then(() => soltarFallosCatalogo()).catch(() => 0).then(() => clasificarViejas()).catch(() => 0).then(() => bikinisViejos()).catch(() => 0).then(() => mangasViejas()).catch(() => 0).then(() => cierresViejos()).catch(() => 0).then(() => nombresHombre()).catch(() => 0).then(() => window.viajesAlCalendario?.()).catch(() => 0).then(() => recogerPlanesPareja()).catch(() => 0).then(() => window.atCombinados?.()).catch(() => 0).then(() => estilizarNuevas()).catch(() => { }), cuenta() ? 15000 : 0); // 09/11: antes, el nombre y los detalles de lo subido sin ellos; 06/11: fotos de catálogo de las prendas nuevas que se quedaron a medias
+  limpiarFotoPrev().catch(() => { }); setTimeout(() => afinarColores().catch(() => 0).then(() => soltarFallosCatalogo()).catch(() => 0).then(() => clasificarViejas()).catch(() => 0).then(() => bikinisViejos()).catch(() => 0).then(() => mangasViejas()).catch(() => 0).then(() => zapatillasViejas()).catch(() => 0).then(() => cierresViejos()).catch(() => 0).then(() => nombresHombre()).catch(() => 0).then(() => window.viajesAlCalendario?.()).catch(() => 0).then(() => recogerPlanesPareja()).catch(() => 0).then(() => window.atCombinados?.()).catch(() => 0).then(() => estilizarNuevas()).catch(() => { }), cuenta() ? 15000 : 0); // 09/11: antes, el nombre y los detalles de lo subido sin ellos; 06/11: fotos de catálogo de las prendas nuevas que se quedaron a medias
   setTimeout(() => recortarOtraVez().catch(() => { }), cuenta() ? 15000 : 4000); // 0.156: recorte nuevo para lo subido desde el 04/11
   setTimeout(medirTodas, 1500); // 0.95: sin repaso con el reconocedor al abrir (bajaba 45 MB y trababa el móvil); el reconocedor solo se usa al subir ropa
   if (cuenta()) setTimeout(async () => { try { if (await bajarNube()) cuandoQuieto(() => { if (E.pantalla === 'hoy') pintarHoy(); else if (E.pantalla === 'closet') pintarCloset(); }); repararFotos().catch(() => { }); await subirNube(); } catch (e) { } setTimeout(enderezarTodas, 3000); }, 800); else setTimeout(enderezarTodas, 5000); // 0.73: al abrir, trae lo de otros móviles y sube lo pendiente

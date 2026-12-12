@@ -14,6 +14,8 @@ const Motor = (() => {
   const TOP_ESP = /lencer|peplum|halter|cruzad|volant|babydoll|encaje|saten|seda|vuelo|asimetric|un hombro|abullon/;
   const PELO_RE = /(^|[^a-z0-9])(crochet|ganchillo|pelo|cabeza|cabello)([^a-z0-9]|$)/; // 09/12: pañuelo de pelo (inferir)
   const DEPORTE_RE = /(^|[^a-z0-9])(deporte|deportiv|tenis|padel|running|correr|trail|yoga|pilates|gimnasio|gym|fitness|crossfit|entreno|entrenamiento|futbol|baloncesto|senderismo|trekking|ciclismo|atletismo)/; // 14/11 (clóset de hombre de prueba): «zapatillas de correr» no contaban y el look de deporte salía sin calzado
+  // 12/12: el calzado de hacer deporte por su nombre (de correr, de pista, de gimnasio o de montaña). «Tenis» suelto no, que en América son las zapatillas de siempre
+  const TECNICA_RE = /(^|[^a-z0-9])(running|trail|correr|padel|de tenis|gimnasio|gym|training|entrenamiento|entreno|baloncesto|basket|futbol|futsal|crossfit|fitness|atletismo|trekking|senderismo|ciclismo)/;
   const A_DEPORTE = { falda_mini: 'falda_deportiva', falda_midi: 'falda_deportiva', falda_plisada: 'falda_deportiva', falda_generica: 'falda_deportiva', camiseta: 'camiseta_tecnica', camiseta_tirantes: 'top_deportivo', top: 'top_deportivo', top_corto: 'top_deportivo', chaqueta: 'chaqueta_deportiva', pantalon_generico: 'jogger' };
   const SUB_EST = { pantalon_de_vestir: 'pantalon_vestir', camiseta_sin_mangas: 'camiseta_tirantes' }; // el vocabulario de la ficha de la estilista (28/10)
   const COLOR_FINO = ['Mostaza', 'Burdeos', 'Terracota', 'Camel', 'Crema', 'Caqui', 'Verde menta', 'Verde salvia', 'Verde oliva', 'Verde botella', 'Azul marino', 'Azul petróleo', 'Azul eléctrico', 'Turquesa', 'Fucsia', 'Coral', 'Chocolate', 'Antracita', 'Nude', 'Melocotón', 'Mantequilla']; // 11/11: más colores (sin Dorado ni Plateado: «bolso con cadena dorada» sigue siendo del color del bolso) // si el nombre lo dice, manda sobre el color general de la app («body mostaza» guardado como Amarillo)
@@ -109,10 +111,12 @@ const Motor = (() => {
     if (p.catM === 'Baño' && sub?.cat !== 'bano') { sub = I.subtipos.find(s => s.id === (/swimsuit/.test(p.x || '') ? 'banador' : 'bikini')) || sub; conSub = true; }
     else if (sub?.cat === 'bano' && p.catM && p.catM !== 'Baño') { sub = null; conSub = false; }
     if (!sub) sub = I.por_defecto_si_nada_coincide[p.tipo] || I.por_defecto_si_nada_coincide.Arriba;
-    const det = (p.detalles || []).join(' '), dep = det.includes('Deporte') || DEPORTE_RE.test(norm(p.nombre || ''));
+    // 12/12: en el calzado, si la app ya revisó con la foto si es de deporte o de calle (p.zapDep), manda eso y no el nombre: la IA llamaba «deportivas» a todas
+    const det = (p.detalles || []).join(' '), dep = typeof p.zapDep === 'boolean' ? p.zapDep : det.includes('Deporte') || DEPORTE_RE.test(norm(p.nombre || ''));
     if (dep && A_DEPORTE[sub.id]) sub = I.subtipos.find(s => s.id === A_DEPORTE[sub.id]) || sub;
     const f = { ...I.defecto_atributos, ...sub.def, subtipo: sub.id, cat: sub.cat, conf: { subtipo: conSub ? 'nombre' : 'defecto' } };
-    const fijados = new Set(), nomM = det ? nom + ' ' + norm(det) : nom;
+    // 12/12: si la revisión con la foto dice que son de calle (zapDep false), «deportivas» del nombre y el detalle «Deporte» no cuentan (el tejido técnico las volvía deportivas)
+    const fijados = new Set(), nomM0 = det ? nom + ' ' + norm(det) : nom, nomM = p.zapDep === false ? nomM0.replace(/(^|[^a-z0-9])(deportiv[oa]s?|deporte)(?![a-z0-9])/g, '$1') : nomM0;
     for (const m of I.modificadores) {
       if (m.solo && !m.solo.includes(f.cat)) continue;
       if (!m.re.some(r => r.test(nomM)) || m.no.some(r => r.test(nomM))) continue;
@@ -131,7 +135,7 @@ const Motor = (() => {
     if (p.manga && f.conf.manga !== 'nombre' && ['arriba', 'capa', 'vestido'].includes(f.cat) && ['larga', 'corta', 'sin_mangas'].includes(p.manga)) { f.manga = p.manga; f.conf.manga = 'foto'; }
     if (dep && ['arriba', 'abajo', 'capa', 'vestido'].includes(f.cat)) { f.deportiva = true; f.uso = 'deporte'; f.form = Math.min(f.form, 1); }
     // 06/11 (Moda, revisión del clóset real): las zapatillas de deporte son deportivas (solo ellas van a Deporte) pero también valen para el día a día, sin «uso: deporte»
-    if (dep && f.cat === 'calzado') { f.deportiva = true; f.form = Math.min(f.form, 1); }
+    if (dep && f.cat === 'calzado') { f.deportiva = true; f.form = Math.min(f.form, 1); f.tecnica = p.zapDep === true || TECNICA_RE.test(norm(p.nombre || '')); } // 12/12: tecnica = de hacer deporte de verdad
     // lo que hace protagonista a una pieza aunque su color sea neutro (cuenta una vez por pieza en n_focos)
     f.foco = /encaje|transparen|lentejuel|abullon|peplum|asimetric|un hombro|volant/.test(nomM);
     // 07/11 (Gabriela: «un jersey que es por los hombros abiertos con una camisa abajo, no tiene sentido»): escotes que no admiten nada debajo
@@ -660,6 +664,15 @@ const Motor = (() => {
     const cerrado = zapatos.some(p => !p.muestra && vaHoy(p, ctx) && !p._f.abierto && !p._f.deportiva && p._f.form >= 3.5 && !(ctx.sub_calzado_no || []).includes(p._f.subtipo));
     const zHoy = zapatos.filter(p => p.muestra || vaHoy(p, ctx) || (bajoTecho && !ctx.lluvia && !cerrado && p._f.form >= 4 && vaHoy(p, dentro))); if (zHoy.length) zapatos = zHoy;
     if (dep) zapatos = zapatos.filter(p => p.muestra || aptoDeporte(p)); // en Deporte, solo zapatillas de deporte (unas de ante no)
+    // 12/12 (Gabriela, en el panel: «le recomiendas en diario zapatillas deportivas, no puede ser, si tiene muchos zapatos, entre ellos unos sport para el diario…
+    // ¿por qué… para el diario, que es merienda o cena informal?»): las de hacer deporte (correr, pista, gimnasio) solo van a Deporte y al plan al aire libre (D5);
+    // y en los planes con gente (comida, merienda, cena, Noche, Oficina, Evento y la cena del viaje) tampoco las que la IA llamó deportivas sin saber si son de calle.
+    // Solo si le queda otro zapato que valga hoy; si no tiene otro, se quedan
+    else {
+      const sb = ctx.sub_base || ctx.sub, social = ['D2', 'D3', 'D4', 'V4'].includes(sb) || ['Noche', 'Oficina', 'Evento'].includes(ctx.ocasion);
+      const fuera = p => !p.muestra && p._f.deportiva && (social || (p._f.tecnica && sb !== 'D5'));
+      if (zapatos.some(p => !p.muestra && !fuera(p))) zapatos = zapatos.filter(p => !fuera(p)); // otro suyo, no uno de muestra
+    }
     const H = r => formula.huecos.filter(h => h.rol === r), salida = [], parejas = [];
     const [hv] = H('vestido');
     if (hv) for (const v of cands(hv, ents)) parejas.push({ vestido: v, n: AF.par * 2 * afin(v) });

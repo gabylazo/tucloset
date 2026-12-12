@@ -2016,3 +2016,4 @@ html.oscuro .pn-error{color:#E8776B}
 .ag-nota{display:flex;align-items:flex-start;justify-content:center;gap:8px;margin:2px auto 12px;max-width:300px;font-size:12.5px;line-height:1.4;color:var(--sec);font-weight:300;text-align:left}
 .ag-nota svg{width:17px;height:17px;flex:none;margin-top:1px;fill:none;stroke:var(--tinta);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 .ag-nota b{font-weight:400;color:var(--tinta)}
+.ag-txt small.ag-nota{white-space:normal;overflow:visible;font-size:12.5px;line-height:1.35;margin-top:2px} /* 12/12: la nota de lo típico de una fecha señalada (socias, hasta el sí) */

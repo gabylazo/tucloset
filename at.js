@@ -5,7 +5,7 @@
    está el conjunto completo… queda muy ajustado, tiene que quedar más holgado»: todo look en baldosa lleva 24 px de aire arriba y abajo.
    Solo actúa con ?propuesta=atelier (o ?ver=atelier una vez): sin ella, la app no cambia. */
 if (AT) (() => {
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.373'; document.head.append(l);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.375'; document.head.append(l);
   document.documentElement.classList.add('at');
   // 20/11 (Gabriela, panel: «sigue saliendo el cuadro que encierra el botón del avatar»): en el iPhone, tocar un botón no lo enfoca y, cuando la pantalla se vuelve a
   // pintar y la app le devuelve el foco (En pareja, E.parFoco), Safari le pone el marco del teclado. Con el dedo o el ratón, sin marco (at.css); con el teclado, vuelve
@@ -832,7 +832,8 @@ if (AT) (() => {
       else if (k === 'parecido') noSeParece(p);
       else if (k === 'cierre') { const v = b.dataset.v; if (Motor.ficha(p).cierre === v) return; p.est = { ...(p.est || {}), cierre: v }; E.propuestas = []; E.generados = [];
         guardar().then(() => { programarNube(); abrirFicha(id); toast(v === 'cerrada' ? t('Cerrada: en los looks irá como prenda principal', 'Closed: looks will use it as the main top') : t('Abierta: en los looks irá encima de otra prenda', 'Open: looks will layer it over another top')); $('at-ficha')?.querySelector(`[data-atfacc="cierre"][data-v="${v}"]`)?.focus({ preventScroll: true }); }); }
-      else if (k === 'ldeta') { const v = b.dataset.v, l = new Set(p.detalles || []), on = !l.has(v); on ? l.add(v) : l.delete(v); p.detalles = [...l]; if (!p.detalles.length) delete p.detalles; p.detaMano = 1; E.propuestas = []; E.generados = [];
+      else if (k === 'ldeta') { const v = b.dataset.v, l = new Set(p.detalles || []), on = !l.has(v); on ? l.add(v) : l.delete(v); p.detalles = [...l]; if (!p.detalles.length) delete p.detalles; p.detaMano = 1;
+        if (v === 'Deporte' && p.tipo === 'Calzado') { p.zapDep = on; p.zapV = 1; } // 12/12: lo que ella marque en el calzado manda sobre la revisión de la IA (zapatillasViejas de app.js) E.propuestas = []; E.generados = [];
         const TX = { Oversize: [t('Oversize: los looks la combinan como tal', 'Oversized: looks will style it that way'), t('Ya no está marcada como oversize', 'No longer marked as oversized')], Transparente: [t('Transparenta: irá con algo debajo si hace falta', 'Sheer: looks will add a layer underneath if needed'), t('Ya no está marcada como transparente', 'No longer marked as sheer')] };
         guardar().then(() => { programarNube(); abrirFicha(id); toast(TX[v][on ? 0 : 1]); $('at-ficha')?.querySelector(`[data-atfacc="ldeta"][data-v="${v}"]`)?.focus({ preventScroll: true }); }); }
       else if (k === 'panlleva') { const v = b.dataset.v, sb = v === 'pelo' ? 'panuelo_pelo' : 'panuelo'; if (Motor.ficha(p).subtipo === sb) return; p.est = { ...(p.est || {}), sub: sb }; E.propuestas = []; E.generados = [];
@@ -2697,13 +2698,44 @@ if (AT) (() => {
   }
 
   /* ---------- NUEVO LOOK: las prendas, con su foto de catálogo ---------- */
+  // 12/12 · A2 de Producto (equipo/producto/2026-12-10-depurar-app.md; Sheila, en la reunión del 9/12: al crear un look «nos vemos perdidas»): un solo orden.
+  // Arriba, «Nombre y ocasión (opcional)» plegado y las prendas con la fila de tipos (rejillaPrendas, como en Con una prenda); abajo, el look que sale y
+  // «Guardar el look», que solo se activa con dos prendas (si no, la línea fija «Elige al menos dos prendas»). La flecha, con dos o más elegidas, pregunta
+  // «¿Salir sin guardar?», y el aviso de guardar lleva «Deshacer» (guardarLook de app.js). Hasta el sí de las tres, solo para las socias (socia()).
+  const nlA2 = () => socia();
   const prepararNuevoLookViejo = prepararNuevoLook;
   prepararNuevoLook = function (pre) {
     prepararNuevoLookViejo(pre);
-    const tit = $('p-nuevo-look').querySelector('.cab .et'); if (tit) tit.textContent = t('Nuevo look', 'New look');
+    const pg = $('p-nuevo-look'), tit = pg.querySelector('.cab .et'); if (tit) tit.textContent = t('Nuevo look', 'New look');
     $('nl-guardar').textContent = t('Guardar el look', 'Save the look');
-    $('nl-prendas').querySelectorAll('[data-sel]').forEach(b => { const p = P(b.dataset.sel), im = b.querySelector('img'); if (p && im && conCat(p)) im.src = urlCat(p); });
+    pg.classList.toggle('nl-a2', nlA2());
+    if (!nlA2()) { $('nl-prendas').classList.add('elegir'); $('nl-prendas').querySelectorAll('[data-sel]').forEach(b => { const p = P(b.dataset.sel), im = b.querySelector('img'); if (p && im && conCat(p)) im.src = urlCat(p); }); return; }
+    let mas = $('nl-mas');
+    if (!mas) { mas = document.createElement('details'); mas.id = 'nl-mas'; mas.className = 'nl-mas'; mas.innerHTML = '<summary></summary>';
+      pg.querySelector('.cab').after(mas); [$('nl-nombre').closest('.campo'), $('nl-ocasiones').closest('.campo')].forEach(c => c && mas.append(c)); }
+    mas.open = false; mas.querySelector('summary').innerHTML = `<span>${t('Nombre y ocasión (opcional)', 'Name and occasion (optional)')}</span>${I.abajo}`;
+    const act = activas();
+    $('nl-prendas').classList.remove('elegir'); // 12/12: sin la rejilla vieja (app.css .elegir), que encajonaba la nueva en una columna
+    if (act.length) $('nl-prendas').innerHTML = rejillaPrendas(act, 'data-sel');
+    pintarElegidas();
   };
+  // abajo, el look que sale con lo elegido; «Guardar el look», activo solo con dos prendas
+  const pintarElegidasViejo = pintarElegidas;
+  pintarElegidas = function () {
+    if (!nlA2()) return pintarElegidasViejo();
+    const z = $('nl-elegidas'); if (!z) return; const ids = E.preseleccion.filter(P), ps = ids.map(P);
+    $('nl-prendas')?.querySelectorAll('[data-sel]').forEach(b => { const on = ids.includes(b.dataset.sel); b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); });
+    const g = $('nl-guardar'); if (g) g.disabled = ids.length < 2;
+    z.innerHTML = ids.length >= 2 ? `${baldosaFija(psDe({ ids, ocasion: $('nl-ocasiones')?.dataset.sel || 'Diario' }), 72, 90, t('Tu look', 'Your look'))}<p>${ids.length} ${t('prendas', 'garments')}</p>`
+      : `${ps.map(p => `<img src="${urlCat(p)}" alt="${esc(p.nombre)}">`).join('')}<p class="nl-falta">${t('Elige al menos dos prendas', 'Pick at least two garments')}</p>`;
+  };
+  // la flecha, con dos o más prendas elegidas, pregunta antes de salir
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#p-nuevo-look .cab [data-ir]'); if (!b || !nlA2() || b.dataset.nlsi || E.preseleccion.filter(P).length < 2) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    confirmar(t('¿Salir sin guardar?', 'Leave without saving?'), t('Se perderán las prendas elegidas.', 'The garments you picked will be lost.'), t('Salir', 'Leave'))
+      .then(ok => { if (!ok) return; b.dataset.nlsi = '1'; b.click(); delete b.dataset.nlsi; });
+  }, true);
 
   /* ---------- repintar cuando llegan las fotos de catálogo ---------- */
   let rt; window.stRepintar = () => { clearTimeout(rt); rt = setTimeout(() => cuandoQuieto(() => {
