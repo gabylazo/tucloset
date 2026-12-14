@@ -14,7 +14,8 @@
      con su sesión de la app; esta página no lleva ningún dato dentro.
      11/11: diseño común de los centros de control (Coordinación de marketing, versión 1: control/kit/centro-comun.css): solo cambia el bloque «Marca»
      (nogal, Bellefair y dorado solo en el logo). Cinco pestañas: Inicio, Cifras, Dinero, Redes y Más. Infraestructura por fase en Más (Gabriela, 11/11).
-     Copias anteriores: prototipo/control.html.antes-comun, .antes-graficos. -->
+     Copias anteriores: prototipo/control.html.antes-comun, .antes-graficos.
+     14/12 (B9 del plan técnico): código por correo en cada entrada y sesión del centro de control de 7 días (copia: control.html.antes-apertura-1412). -->
 <style>
 /* latin-ext */
 @font-face {
@@ -280,6 +281,14 @@ a.trow { min-height: 48px; }
 .mensaje p { margin: 0; color: var(--ink-2); }
 #tip { position: fixed; z-index: 30; pointer-events: none; background: var(--ink); color: #fff; padding: 6px 10px; border-radius: 8px; font-size: .78rem; line-height: 1.3; max-width: 240px; opacity: 0; transition: opacity .12s; }
 #tip b { display: block; font-size: .9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* 14/12 (B9): la pantalla del código de acceso */
+.acceso { gap: 12px; }
+.acceso b { white-space: nowrap; }
+.acceso .btn:disabled { opacity: .55; cursor: default; }
+.acc-campo input { font: inherit; font-size: 1.7rem; font-weight: 600; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; width: 8.5em; max-width: 100%; padding: 10px 8px 10px calc(8px + .3em); border: 1.5px solid var(--ink-3); border-radius: 12px; background: #fff; color: var(--ink); }
+.acc-campo input:disabled { border-color: var(--line); }
+.mensaje .acc-e { min-height: 1.45em; color: var(--ink); font-weight: 600; font-size: .9rem; }
+.acc-otro { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--ink-2); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { #tip { transition: none; } }
 
 html{touch-action:manipulation;-webkit-text-size-adjust:100%}
@@ -302,7 +311,46 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
   const mensaje = (tit, txt, boton) => { raiz.innerHTML = `<main><div class="mensaje"><h1>${tit}</h1><p>${txt}</p>${boton ? `<a class="btn-s" href="./">${boton}</a>` : ''}</div></main>`; };
   let c = null; try { c = JSON.parse(localStorage.getItem('tc_cuenta') || 'null'); } catch (e) { }
   if (!c?.token) return mensaje('Entra primero', 'Abre tu cuenta en la app y vuelve a esta página.', 'Ir a la app');
-  let r; try { r = await fetch(API + '/api/control', { headers: { Authorization: 'Bearer ' + c.token } }); } catch (e) { return mensaje('Sin conexión', 'No he podido hablar con el servidor. Prueba otra vez en un momento.'); }
+  // 14/12 (B9, decisión 7 del plan técnico; Gabriela, 10/12: «g. si»): además de la sesión de la app, un código por correo en cada entrada, que abre una sesión del
+  // centro de control de 7 días (tc_control; va en la cabecera X-Control). La sesión de la app sola ya no abre esta página
+  const LSg = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  const LSs = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+  let ctl = LSg('tc_control'); if (ctl && (ctl.correo !== c.correo || !(Date.parse(ctl.hasta) > Date.now()))) { ctl = null; LSs('tc_control', null); }
+  const cab = () => ({ Authorization: 'Bearer ' + c.token, ...(ctl?.token ? { 'X-Control': ctl.token } : {}) });
+  const pedir = () => fetch(API + '/api/control', { headers: cab() });
+  // la pantalla del código: lo manda al abrirse (si se recarga antes de 14 min, usa el mismo) y, al escribirlo bien, guarda la sesión del centro de control
+  async function entrarControl() {
+    const post = async (ruta, cuerpo) => { try { const x = await fetch(API + ruta, { method: 'POST', headers: { Authorization: 'Bearer ' + c.token, 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo || {}) }); return { st: x.status, j: await x.json().catch(() => ({})) }; } catch (e) { return { st: 0, j: {} }; } };
+    const ERR = { caducado: 'El código ha caducado: pide otro.', intentos: 'Demasiados intentos: pide otro código.', espera: 'Espera un minuto antes de pedir otro.', frenado: 'Demasiados códigos seguidos: espera 15 minutos.',
+      envio: 'No se ha podido mandar el correo. Prueba en un momento.', 'sin-correo': 'El correo del servidor no está en marcha.', privado: 'Este centro de control es solo para las socias de TuCloset.', sesion: 'Tu sesión de la app ha caducado: vuelve a entrar en la app.' };
+    const txtErr = x => x.st === 0 ? 'Sin conexión. Prueba otra vez.' : x.j.error === 'codigo' ? `Ese no es el código${x.j.quedan > 0 ? `: te quedan ${x.j.quedan} intentos` : ''}.` : ERR[x.j.error] || `El servidor ha respondido ${x.st}.`;
+    const corto = x => { const [u, d] = String(x || '').split('@'); return d ? (u.length > 3 ? u.slice(0, 3) + '…' : u) + '@' + d : 'tu correo'; };
+    const SS = { get: () => { try { return JSON.parse(sessionStorage.getItem('tc_control_reto') || 'null'); } catch (e) { return null; } }, set: v => { try { v ? sessionStorage.setItem('tc_control_reto', JSON.stringify(v)) : sessionStorage.removeItem('tc_control_reto'); } catch (e) { } } };
+    let reto = null; const g = SS.get(); if (g?.correo === c.correo && Date.now() - g.t < 14 * 6e4) reto = g.reto;
+    raiz.innerHTML = `<main><form class="mensaje acceso" id="acc" novalidate><h1>Código de acceso</h1><p id="acc-p">Enviando un código a tu correo…</p>
+      <label class="acc-campo"><span class="sr">Código de 6 cifras</span><input id="acc-n" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" aria-describedby="acc-p acc-e" disabled></label>
+      <p id="acc-e" class="acc-e" role="alert"></p><button class="btn" id="acc-ok" type="submit" disabled>Entrar</button><button class="acc-otro" id="acc-otro" type="button">Mandar otro código</button></form></main>`;
+    const $ = id => document.getElementById(id), form = $('acc'), p = $('acc-p'), inp = $('acc-n'), ok = $('acc-ok'), err = $('acc-e'), otro = $('acc-otro');
+    const nuevo = async () => { const x = await post('/api/control/entrar'); if (x.st === 200 && x.j.reto) { reto = x.j.reto; SS.set({ reto, correo: c.correo, t: Date.now() }); return ''; } return txtErr(x); };
+    const listo = () => { p.innerHTML = `Se ha enviado un código de 6 cifras a <b>${esc(corto(c.correo))}</b>. Caduca en 15 minutos.`; inp.disabled = false; inp.focus(); };
+    if (reto) listo(); else { const e = await nuevo(); if (e) { p.textContent = 'No se ha podido enviar el código.'; err.textContent = e; } else listo(); }
+    return new Promise(res => {
+      inp.oninput = () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); ok.disabled = inp.value.length !== 6; err.textContent = ''; if (inp.value.length === 6) ok.click(); };
+      form.onsubmit = async e => { e.preventDefault(); if (ok.disabled || !reto) return; ok.disabled = true;
+        const x = await post('/api/control/codigo', { reto, codigo: inp.value });
+        if (x.st === 200 && x.j.control) { const v = { token: x.j.control, hasta: x.j.hasta, correo: c.correo }; LSs('tc_control', v); SS.set(null); raiz.innerHTML = '<main><p class="vacio">Cargando…</p></main>'; return res(v); }
+        inp.value = ''; inp.focus(); err.textContent = txtErr(x); if (['caducado', 'intentos'].includes(x.j.error)) { reto = null; SS.set(null); } };
+      otro.onclick = async () => { otro.disabled = true; err.textContent = ''; let e = '';
+        if (reto) { const x = await post('/api/control/codigo', { reto, otra: 1 }); if (x.st === 410) { reto = null; SS.set(null); e = await nuevo(); } else if (x.st !== 200) e = txtErr(x); else SS.set({ reto, correo: c.correo, t: Date.now() }); }
+        else e = await nuevo();
+        otro.disabled = false; if (e) err.textContent = e; else { listo(); err.textContent = 'Se ha enviado otro código.'; } };
+    });
+  }
+  let r; try { r = await pedir(); } catch (e) { return mensaje('Sin conexión', 'No he podido hablar con el servidor. Prueba otra vez en un momento.'); }
+  if (r.status === 401 && (await r.clone().json().catch(() => ({}))).error === 'control') {
+    LSs('tc_control', null); ctl = await entrarControl();
+    try { r = await pedir(); } catch (e) { return mensaje('Sin conexión', 'No he podido hablar con el servidor. Prueba otra vez en un momento.'); }
+  }
   if (r.status === 401) return mensaje('Tu sesión ha caducado', 'Vuelve a entrar en la app y abre otra vez esta página.', 'Ir a la app');
   if (r.status === 403) return mensaje('Página privada', 'Este centro de control es solo para las socias de TuCloset.', 'Ir a la app');
   if (!r.ok) return mensaje('Algo ha fallado', `El servidor ha respondido ${r.status}. Prueba otra vez en un momento.`);
@@ -649,7 +697,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
   raiz.addEventListener('click', async e => { const b = e.target.closest('[data-copiar]'); if (!b) return; try { await navigator.clipboard.writeText(b.dataset.copiar); b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 2000); } catch (er) { b.textContent = 'Mantén pulsado el número'; } });
   // el Buzón se refresca solo cada 20 s mientras la página está a la vista y en Inicio (para los códigos), sin abrir las filas que estén abiertas
   if (d.buzon !== undefined) setInterval(async () => { if (document.hidden || document.getElementById('inicio')?.hidden) return;
-    try { const r = await fetch(API + '/api/buzon', { headers: { Authorization: 'Bearer ' + c.token } }); if (!r.ok) return; const j = await r.json(), el = document.getElementById('buzon-c');
+    try { const r = await fetch(API + '/api/buzon', { headers: cab() }); if (!r.ok) return; const j = await r.json(), el = document.getElementById('buzon-c');
       if (!el || el.querySelector('details[open]')) return; const nuevo = buzonHTML(j.buzon); if (el.innerHTML !== nuevo) el.innerHTML = nuevo; } catch (er) { } }, 20000);
 })();
 

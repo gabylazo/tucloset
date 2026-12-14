@@ -88,6 +88,7 @@ const nomColor = c => idioma() === 'en' ? COLOR_EN[c] || c : c;
 /* ---------- idioma ---------- */
 const T = {
   ac_inv: ['Código de invitación', 'Invitation code'], ac_inv_pista: ['TuCloset abre muy pronto. Por ahora se entra con invitación.', 'TuCloset opens very soon. For now, entry is by invitation.'],
+  ac_edad: ['Tengo 18 años o más y acepto la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>', 'I am 18 or older and accept the <a href="privacidad.html" target="_blank" rel="noopener">privacy policy</a>'], // 14/12 (B8), solo con ALTA_EDAD
   ac_crear: ['Crea tu clóset', 'Create your closet'], ac_nombre: ['Tu nombre', 'Your name'], ac_ciudad: ['Tu ciudad', 'Your city'], ac_ubic: ['Usar mi ubicación', 'Use my location'],
   ac_nota: ['La ciudad es solo para el tiempo. Tu clóset se guarda en tu cuenta.', 'The city is only for the weather. Your closet is saved in your account.'], ac_clave_pista: ['mínimo 8 caracteres', 'at least 8 characters'],
   ac_silueta: ['Tu silueta', 'Your silhouette'], ac_sil_sub: ['Con estas dos fotos se calculan tu silueta y tus colores. No se vuelven a pedir.', 'With these two photos the app works out your body type and colours. They are used for everything: you will not be asked again.'], ac_cuerpo: ['Tu tipo de cuerpo', 'Your body type'], ac_estilo: ['Tu estilo', 'Your style'], ac_consejo: ['Luz natural, de frente y sin filtros.', 'Natural light, facing the camera, no filters.'], ac_luego: ['Ahora no', 'Not now'],
@@ -237,6 +238,12 @@ const MUESTRA_PORTADA = true;
 // 27/11 (Gabriela, por la Dirección general: «que todos cambien a ese teléfono y no al mío personal»): el WhatsApp de empresa, común a los proyectos
 const WA_TXT = '+34 621 35 75 03', WA_LINK = 'https://wa.me/34621357503';
 const ESPERA = true; // 23/11, 15:0x: encendida (Brevo con permiso de contactos, listas 4 y 5, plantilla 1; sí de Coordinación tras ver la página y el correo de prueba; orden de Gabriela: «ya debería abrirse sí o sí»)
+// 14/12 (B5 y B8 del plan técnico; Gabriela, 10/12: «h. si · i. si pero sin texto largo»): APAGADOS hasta el sí de Sheila (encuesta 4063). Con false, el alta es la de
+// siempre. ALTA_CAPTCHA: el captcha de Cloudflare (Turnstile) al crear la cuenta y al pedir otro código. ALTA_EDAD: la casilla «Tengo 18 años o más y acepto la política
+// de privacidad». Para encenderlos: primero se publica la app con true y después, en el servidor, TURNSTILE_ON y EDAD_ON = "1" (al revés, la app de antes no podría dar de alta)
+const ALTA_CAPTCHA = false, ALTA_EDAD = false;
+// clave pública del widget «TuCloset alta» (vacía mientras no esté dado de alta: herramientas/turnstile-alta.sh); en localhost, la de pruebas de Cloudflare, que siempre pasa
+const TURNSTILE_SITE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '1x00000000000000000000AA' : '';
 let ORIGEN = ''; // 09/11: la red desde la que llegó esta visita (?o=ig|tt|pin…); vive solo mientras la página está abierta
 const cuenta = () => { if (CLOSET_ACT || !NUBE) return null; try { return JSON.parse(LS.get('tc_cuenta') || 'null'); } catch (e) { return null; } };
 // 09/11 (Gabriela: «acabo de abrir el perfil de Sheila desde mi móvil… se ha unido al mío y ha sumado sus prendas a mi clóset; una cuenta enlazada a un clóset, no
@@ -679,22 +686,48 @@ async function bajarNube() {
   E.propuestas = []; E.generados = []; E.nubeBajada = true; return true;
 }
 const ERR_CUENTA = { invitacion: ['El código de invitación no es válido.', 'That invitation code is not valid. TuCloset opens very soon.'], correo: ['Escribe un correo válido', 'Enter a valid email'], clave_corta: ['La contraseña necesita al menos 8 caracteres', 'Password needs at least 8 characters'], ya_existe: ['Ese correo ya tiene cuenta: entra con él', 'That email already has an account: sign in'], credenciales: ['Correo o contraseña incorrectos', 'Wrong email or password'], frenado: ['Demasiados intentos: espera 15 minutos', 'Too many attempts: wait 15 minutes'],
-  actualiza: ['Hay una versión nueva de la app: ciérrala y vuelve a abrirla', 'There is a new version of the app: close it and open it again'], envio: ['No se ha podido enviar el código. Revisa el correo e inténtalo de nuevo.', 'I could not send you the code. Check the email and try again.'] };
+  actualiza: ['Hay una versión nueva de la app: ciérrala y vuelve a abrirla', 'There is a new version of the app: close it and open it again'], envio: ['No se ha podido enviar el código. Revisa el correo e inténtalo de nuevo.', 'I could not send you the code. Check the email and try again.'],
+  edad: ['Marca la casilla de la edad y la privacidad', 'Tick the age and privacy box'], captcha: ['No se ha podido hacer la comprobación de seguridad. Inténtalo de nuevo.', 'The security check did not work. Try again.'] }; // 14/12: B8 y B5
+// 14/12 (B5): Turnstile, el captcha de Cloudflare, solo con ALTA_CAPTCHA. El script se carga al pedir el primer token. Modo «execute»: la comprobación corre al pulsar y
+// casi nunca se ve (la casilla de Cloudflare sale solo si duda). Cada token vale una vez: se pide uno por petición. La caja va dentro del diálogo abierto, si lo hay
+let tsCarga = null;
+const tsScript = () => tsCarga || (tsCarga = new Promise((ok, ko) => { if (window.turnstile) return ok(window.turnstile); const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true;
+  s.onload = () => window.turnstile ? ok(window.turnstile) : ko(new Error('captcha')); s.onerror = () => { tsCarga = null; s.remove(); ko(new Error('captcha')); }; document.head.append(s); }));
+const cajaCaptcha = (dentro = document.querySelector('dialog[open]') || document.body) => { let c = dentro.querySelector(':scope > .ts-caja'); if (!c) { c = document.createElement('div'); c.className = 'ts-caja'; dentro.append(c); } return c; };
+async function tokenCaptcha(caja = cajaCaptcha()) {
+  if (!TURNSTILE_SITE) throw new Error('captcha');
+  const TS = await tsScript();
+  return new Promise((ok, ko) => {
+    const fin = setTimeout(() => caja._ts?.ko(), 120000);
+    caja._ts = { ok: tok => { clearTimeout(fin); caja._ts = null; ok(tok); }, ko: () => { clearTimeout(fin); caja._ts = null; ko(new Error('captcha')); } };
+    try {
+      if (caja._tsId == null) caja._tsId = TS.render(caja, { sitekey: TURNSTILE_SITE, action: 'alta', execution: 'execute', appearance: 'interaction-only', language: idioma() === 'en' ? 'en' : 'es',
+        callback: tok => caja._ts?.ok(tok), 'error-callback': () => { caja._ts?.ko(); return true; }, 'timeout-callback': () => caja._ts?.ko() });
+      else TS.reset(caja._tsId);
+      TS.execute(caja);
+    } catch (e) { caja._ts?.ko(); }
+  });
+}
+const quitarCaptcha = caja => { if (caja?._tsId != null) try { window.turnstile?.remove(caja._tsId); } catch (e) { } };
+// 14/12 (B8): la casilla de la edad y la privacidad, en una línea, solo con ALTA_EDAD
+const casillaEdad = id => `<label class="pm-cas ac-edad"><input type="checkbox" id="${id}"><span data-t="ac_edad">${t(...T.ac_edad)}</span></label>`;
+if (ALTA_EDAD || ALTA_CAPTCHA) document.head.insertAdjacentHTML('beforeend', '<style>.ac-edad{width:100%;max-width:300px;margin:0 auto;padding:0;font-size:12.5px;line-height:1.45}.ac-edad a{color:inherit;text-decoration:underline;text-underline-offset:2px}body>.ts-caja{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999}dialog>.ts-caja{display:flex;justify-content:center;margin-top:10px}</style>');
 // 09/11 (Gabriela: «aparte de la contraseña, agrega un paso de verificación por correo»): al crear la cuenta y al entrar desde un móvil nuevo, el servidor manda
 // un código de 6 cifras desde app@tucloset.app y la sesión se abre al escribirlo. Cada móvil lleva un número al azar (tc_disp) que no se borra al cerrar sesión,
 // para que el servidor sepa si ya entró antes desde aquí. Mientras el correo no esté en marcha, el servidor abre la sesión como antes y esto no sale.
 const dispId = () => { let d = LS.get('tc_disp'); if (!/^[0-9a-f]{32}$/.test(d || '')) { d = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); LS.set('tc_disp', d); } return d; };
 const ERR_CODIGO = { caducado: ['El código ha caducado: vuelve a empezar', 'The code has expired: start again'], intentos: ['Demasiados intentos: vuelve a empezar', 'Too many attempts: start again'],
-  espera: ['Espera un minuto antes de pedir otro', 'Wait a minute before asking for another'], envio: ['No se ha podido enviar. Inténtalo de nuevo.', 'I could not send it. Try again.'] };
+  espera: ['Espera un minuto antes de pedir otro', 'Wait a minute before asking for another'], envio: ['No se ha podido enviar. Inténtalo de nuevo.', 'I could not send it. Try again.'],
+  captcha: ['No se ha podido hacer la comprobación de seguridad. Inténtalo de nuevo.', 'The security check did not work. Try again.'] }; // 14/12 (B5)
 function pedirCodigo(d) {
   return new Promise(res => {
     const dlg = document.createElement('dialog'); dlg.className = 'dlg-cod'; dlg.setAttribute('aria-labelledby', 'cod-t');
     dlg.innerHTML = `<h2 id="cod-t">${t('Mira tu correo', 'Check your email')}</h2><p>${t('Se ha enviado un código de 6 cifras a', 'I have sent a 6-digit code to')} <b>${escH(d.correo || '')}</b>${t('Escríbelo aquí.', 'Type it here.')}</p>
       <label class="cod-campo"><span class="vh">${t('Código', 'Code')}</span><input id="cod-n" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" aria-describedby="cod-e"></label>
       <p id="cod-e" class="cod-e" role="alert"></p><div class="botones"><button class="boton" id="cod-ok" disabled>${t('Confirmar', 'Confirm')}</button><button class="boton linea" id="cod-no">${t('Cancelar', 'Cancel')}</button></div>
-      <p class="cod-pie">${t('¿No llega? Mira en correo no deseado.', 'Not there? Check your spam folder.')}</p><button class="at-enlace" id="cod-otra">${t('Mandar otro código', 'Send another code')}</button>`;
+      <p class="cod-pie">${t('¿No llega? Mira en correo no deseado.', 'Not there? Check your spam folder.')}</p><button class="at-enlace" id="cod-otra">${t('Mandar otro código', 'Send another code')}</button>${ALTA_CAPTCHA ? '<div class="ts-caja"></div>' : ''}`;
     document.body.appendChild(dlg); dlg.showModal(); const inp = dlg.querySelector('#cod-n'), ok = dlg.querySelector('#cod-ok'), err = dlg.querySelector('#cod-e'); inp.focus();
-    const fin = v => { dlg.close(); dlg.remove(); res(v); };
+    const fin = v => { quitarCaptcha(dlg.querySelector('.ts-caja')); dlg.close(); dlg.remove(); res(v); };
     const mal = e => { err.textContent = e; };
     inp.oninput = () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); ok.disabled = inp.value.length !== 6; mal(''); if (inp.value.length === 6) ok.click(); };
     dlg.addEventListener('cancel', e => { e.preventDefault(); fin(null); }); dlg.querySelector('#cod-no').onclick = () => fin(null);
@@ -703,14 +736,17 @@ function pedirCodigo(d) {
       if (r.ok && j.token) return fin(j);
       if (j.error === 'codigo') { inp.value = ''; inp.focus(); return mal(t(`Ese no es el código${j.quedan > 0 ? `: te quedan ${j.quedan} intentos` : ''}`, `That is not the code${j.quedan > 0 ? `: ${j.quedan} tries left` : ''}`)); }
       const m = ERR_CODIGO[j.error]; mal(m ? t(m[0], m[1]) : t('No se ha podido. Inténtalo de nuevo.', 'It did not work. Try again.')); if (['caducado', 'intentos'].includes(j.error)) setTimeout(() => fin(null), 2500); else ok.disabled = false; };
-    dlg.querySelector('#cod-otra').onclick = async () => { let r, j; try { r = await api('/api/codigo', { method: 'POST', json: { reto: d.reto, otra: 1, en: idioma() === 'en' }, tiempo: 20000 }); j = await r.json().catch(() => ({})); } catch (e) { return mal(t('Sin conexión. Inténtalo de nuevo', 'No connection: try again')); }
+    dlg.querySelector('#cod-otra').onclick = async () => { let r, j, ts; if (ALTA_CAPTCHA) { try { ts = await tokenCaptcha(dlg.querySelector('.ts-caja')); } catch (e) { return mal(t(...ERR_CODIGO.captcha)); } } // 14/12 (B5)
+      try { r = await api('/api/codigo', { method: 'POST', json: { reto: d.reto, otra: 1, en: idioma() === 'en', ts }, tiempo: 20000 }); j = await r.json().catch(() => ({})); } catch (e) { return mal(t('Sin conexión. Inténtalo de nuevo', 'No connection: try again')); }
       if (r.ok) { inp.value = ''; inp.focus(); return mal(t('Se ha enviado otro código', 'I have sent you another code')); } const m = ERR_CODIGO[j.error]; mal(m ? t(m[0], m[1]) : t('No se ha podido. Inténtalo de nuevo.', 'It did not work. Try again.')); };
   });
 }
-async function abrirCuenta(modo, correo, clave, nombre) {
+async function abrirCuenta(modo, correo, clave, nombre, extra = {}) {
   // 0.93 (Sheila, 24/10: «tengo mucho problema para entrar a mi cuenta»: con el clóset de pruebas abierto, entrar se bloqueaba): se pasa sola a «Mi ropa»
   if (CLOSET_ACT) { CLOSET_ACT = ''; try { localStorage.setItem('tc_closet', ''); } catch (e) { } BD.cerrar(); E.perfil = (await BD.get('perfil')) || null; E.prendas = (await BD.get('prendas')) || []; E.conjuntos = (await BD.get('conjuntos')) || []; E.agenda = (await BD.get('agenda')) || {}; E.propuestas = []; E.generados = []; urls.clear(); alfa.clear(); }
-  let r; try { r = await api('/api/' + modo, { method: 'POST', json: { correo, clave, nombre, o: modo === 'alta' && ORIGEN || undefined, inv: modo === 'alta' && LS.get('tc_inv') || undefined, disp: dispId(), en: idioma() === 'en' } }); } catch (e) { toast(t('Sin conexión con el servidor. Inténtalo en un momento.', 'Cannot reach the server. Try again shortly.')); return false; }
+  let ts; if (ALTA_CAPTCHA && modo === 'alta') { try { ts = await tokenCaptcha(); } catch (e) { toast(t(...ERR_CUENTA.captcha)); return false; } } // 14/12 (B5)
+  const edad = ALTA_EDAD && modo === 'alta' ? { edad: !!extra.edad, pv: PERMISO_V } : {}; // 14/12 (B8)
+  let r; try { r = await api('/api/' + modo, { method: 'POST', json: { correo, clave, nombre, o: modo === 'alta' && ORIGEN || undefined, inv: modo === 'alta' && LS.get('tc_inv') || undefined, disp: dispId(), en: idioma() === 'en', ts, ...edad } }); } catch (e) { toast(t('Sin conexión con el servidor. Inténtalo en un momento.', 'Cannot reach the server. Try again shortly.')); return false; }
   let d = await r.json().catch(() => ({}));
   if (!r.ok) { const m = ERR_CUENTA[d.error]; toast(m ? t(m[0], m[1]) : t('No se ha podido. Inténtalo de nuevo.', 'It did not work. Try again.')); return false; }
   if (d.codigo) { d = await pedirCodigo(d); if (!d) return false; } // 09/11: el código del correo
@@ -766,10 +802,11 @@ function pintarCuenta() {
       <div class="ac-campos"><label class="ac-campo"><span class="mini-et">${t('Correo', 'Email')}</span><input type="email" id="cu-correo" autocomplete="email"></label>
       <label class="ac-campo"><span class="mini-et">${t('Contraseña', 'Password')}</span> <small class="ac-pista">${t('mínimo 8 caracteres', 'at least 8 characters')}</small><input type="password" id="cu-clave" autocomplete="new-password"></label>
       <label class="ac-campo"><span class="mini-et">${t('Repite la contraseña', 'Repeat your password')}</span><input type="password" id="cu-clave2" autocomplete="new-password"></label></div>
-      <div class="cu-bts"><button class="boton" id="cu-crear">${t('Crear mi cuenta', 'Create my account')}</button><button class="boton linea" id="cu-entrar">${t('Ya tengo cuenta', 'I have an account')}</button></div>`;
+      ${ALTA_EDAD ? casillaEdad('cu-edad') : ''}<div class="cu-bts"><button class="boton" id="cu-crear">${t('Crear mi cuenta', 'Create my account')}</button><button class="boton linea" id="cu-entrar">${t('Ya tengo cuenta', 'I have an account')}</button></div>`;
     ojos();
     const go = async modo => { if (modo === 'alta' && $('cu-clave2').value !== $('cu-clave').value) { $('cu-clave2').focus(); return toast(t('Las dos contraseñas no coinciden', 'The two passwords do not match')); }
-      const b = $(modo === 'alta' ? 'cu-crear' : 'cu-entrar'); b.disabled = true; const ok = await abrirCuenta(modo, $('cu-correo').value.trim(), $('cu-clave').value, E.perfil?.nombre); b.disabled = false; if (ok) { pintarCuenta(); toast(modo === 'alta' ? t('Cuenta creada: tu clóset ya se guarda', 'Account created: your closet is being saved') : t('Has entrado. Tu clóset está al día', 'Signed in: your closet is up to date')); } };
+      if (modo === 'alta' && ALTA_EDAD && !$('cu-edad').checked) { $('cu-edad').focus(); return toast(t('Marca la casilla para seguir', 'Tick the box to continue')); } // 14/12 (B8)
+      const b = $(modo === 'alta' ? 'cu-crear' : 'cu-entrar'); b.disabled = true; const ok = await abrirCuenta(modo, $('cu-correo').value.trim(), $('cu-clave').value, E.perfil?.nombre, { edad: !!$('cu-edad')?.checked }); b.disabled = false; if (ok) { pintarCuenta(); toast(modo === 'alta' ? t('Cuenta creada: tu clóset ya se guarda', 'Account created: your closet is being saved') : t('Has entrado. Tu clóset está al día', 'Signed in: your closet is up to date')); } };
     $('cu-crear').onclick = () => go('alta'); $('cu-entrar').onclick = () => go('entrar');
   }
 }
@@ -4910,7 +4947,8 @@ async function guardarAlta() {
     if (j?.on) LS.set('tc_inv', cod); }
   if (co && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(co)) return toast(t('Escribe un correo válido', 'Enter a valid email'));
   if (co && cl.length < 8) return toast(t('La contraseña necesita al menos 8 caracteres', 'Password needs at least 8 characters'));
-  if (co && $('a-clave2').value !== cl) { $('a-clave2').focus(); return toast(t('Las dos contraseñas no coinciden', 'The two passwords do not match')); } // 17/11, Sheila (2731, 2741): repetirla para corregir un error al teclear
+  if (co && $('a-clave2').value !== cl) { $('a-clave2').focus(); return toast(t('Las dos contraseñas no coinciden', 'The two passwords do not match')); }
+  if (co && ALTA_EDAD && !cuenta() && !$('a-edad').checked) { $('a-edad').focus(); return toast(t('Marca la casilla para seguir', 'Tick the box to continue')); } // 14/12 (B8) // 17/11, Sheila (2731, 2741): repetirla para corregir un error al teclear
   const pf = E.perfil || {}; E.perfil = Object.assign(pf, { nombre: $('a-nombre').value.trim() || pf.nombre || '', ciudad: $('a-ciudad').value.trim() || pf.ciudad || '', idioma: idioma(), alta: pf.alta || hoyISO() });
   await guardar(); cargarTiempo(true); ir('silueta');
 }
@@ -4996,6 +5034,7 @@ $('mc-borrar').onclick = () => { for (const k in E.f) E.f[k] = []; pintarCloset(
 $('mc-grupos').onclick = e => { const b = e.target.closest('[data-fil]'); if (!b) return; const [k, v] = b.dataset.fil.split('|'); const a = E.f[k]; const i = a.indexOf(v); i >= 0 ? a.splice(i, 1) : a.push(v); pintarCloset(); };
 if ($('c-buscar')) $('c-buscar').onclick = () => { const c = $('busca-caja'); c.classList.toggle('oculto'); if (!c.classList.contains('oculto')) $('busca').focus(); else { E.busca = ''; $('busca').value = ''; pintarCloset(); } };
 $('a-seguir').onclick = guardarAlta;
+if (ALTA_EDAD) $('a-clave2').closest('label').insertAdjacentHTML('afterend', casillaEdad('a-edad')); // 14/12 (B8)
 // «Ya tengo cuenta» (0.11): en esta versión el clóset vive en el móvil, así que entrar te lleva a él; las cuentas llegarán con la versión en la nube
 const entrarYa = async () => { if (!NUBE) { if (!E.perfil?.alta) { E.perfil = Object.assign(E.perfil || {}, { alta: hoyISO(), idioma: idioma() }); await guardar(); } return ir('hoy'); } const b = $('e-entrar'), txt = b.textContent; b.disabled = true; b.textContent = t('Entrando y trayendo tu clóset…', 'Signing in and fetching your closet…'); const ok = await abrirCuenta('entrar', $('e-correo').value.trim(), $('e-clave').value); b.disabled = false; b.textContent = txt; if (!ok) return; if (!E.perfil?.alta) { E.perfil = Object.assign(E.perfil || {}, { alta: hoyISO(), idioma: idioma() }); await guardar(); } ir('closet'); toast(t('Has entrado. Tu clóset está al día', 'Signed in: your closet is up to date')); };
 $('e-entrar').onclick = entrarYa;
@@ -5026,7 +5065,7 @@ if (PUBLICA) {
   const lema = pp.querySelector('[data-pdet="pro"] .plb-lema'); if (lema) lema.textContent = t('Todas las funciones de TuCloset, también las del Básico.', 'Every TuCloset feature, the Basic ones too.');
   $('pl-empezar').textContent = t('Empezar', 'Start'); pp.querySelector('.ac-pie .ac-nota').textContent = t('Mientras estemos en pruebas, no pagas nada.', 'While we are in testing, you pay nothing.');
 }
-$('pl-empezar').addEventListener('click', async () => { E.perfil = Object.assign(E.perfil || {}, { alta: E.perfil?.alta || hoyISO(), idioma: idioma(), planElegido: E.pl.plan, periodo: E.pl.per }); await guardar(); const co = $('a-correo').value.trim(), cl = $('a-clave').value; if (co && cl && !cuenta()) await abrirCuenta('alta', co, cl, E.perfil.nombre); ir('hoy'); toast(PUBLICA ? t('Ya tienes TuCloset Pro', 'You now have TuCloset Pro') : t('Tu prueba de 7 días ha empezado', 'Your 7-day trial has started')); });
+$('pl-empezar').addEventListener('click', async () => { E.perfil = Object.assign(E.perfil || {}, { alta: E.perfil?.alta || hoyISO(), idioma: idioma(), planElegido: E.pl.plan, periodo: E.pl.per }); await guardar(); const co = $('a-correo').value.trim(), cl = $('a-clave').value; if (co && cl && !cuenta()) await abrirCuenta('alta', co, cl, E.perfil.nombre, { edad: !!$('a-edad')?.checked }); ir('hoy'); toast(PUBLICA ? t('Ya tienes TuCloset Pro', 'You now have TuCloset Pro') : t('Tu prueba de 7 días ha empezado', 'Your 7-day trial has started')); });
 document.querySelectorAll('[data-social]').forEach(b => b.onclick = () => toast(t(`Entrar con ${b.dataset.social} llegará con las cuentas en la nube. Ahora tu clóset vive en este móvil.`, `${b.dataset.social} sign-in comes with cloud accounts. For now your closet lives on this phone.`)));
 $('e-olvido').onclick = () => toast(t('Escríbenos a app@tucloset.app desde tu correo y te ayudamos a entrar.', 'Write to app@tucloset.app from your email and we will help you in.'));
 $('a-ubicacion').onclick = () => { if (!navigator.geolocation) return toast(t('Tu navegador no da la ubicación', 'Your browser gives no location')); navigator.geolocation.getCurrentPosition(async p => { E.perfil = Object.assign(E.perfil || {}, { lat: p.coords.latitude, lon: p.coords.longitude, ciudad: '', lugar: '' }); $('a-ciudad').value = ''; await guardar(); await cargarTiempo(true); toast(E.tiempo ? `${E.tiempo.nombre || t('Ubicación', 'Location')} · ${E.tiempo.t}°` : t('Ubicación guardada', 'Location saved')); }, () => toast(t('Sin permiso de ubicación: escribe la ciudad', 'No location permission: type the city'))); };
