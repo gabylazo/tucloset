@@ -43,6 +43,7 @@ const Motor = (() => {
   // los zapatos de muestra de la app (prototipo/app/zapatos/): solo salen si la usuaria no ha subido ninguno
   const ZAPS = [['zapatillas-blancas', 'zapatillas', 'Blanco', 'plano'], ['zapatillas-negras', 'zapatillas', 'Negro', 'plano'], ['botines-negros-planos', 'botines', 'Negro', 'plano'], ['botines-negros-plataforma', 'botines', 'Negro', 'bajo'], ['botines-camel-plataforma', 'botines', 'Camel', 'bajo'], ['botines-negros-tacon', 'botines', 'Negro', 'medio'], ['mocasines-negros', 'mocasines', 'Negro', 'plano'], ['bailarinas-negras', 'bailarinas', 'Negro', 'plano'], ['sandalias-negras-planas', 'sandalias_planas', 'Negro', 'plano'], ['sandalias-marrones-planas', 'sandalias_planas', 'Marrón', 'plano'], ['sandalias-beige-plataforma', 'sandalias_planas', 'Beige', 'bajo'], ['sandalias-negras-tacon', 'sandalias_tacon', 'Negro', 'medio']];
   const TACON = { plano: 0, bajo: 1, medio: 2, alto: 3 };
+  const BOTAS = ['botines', 'botas_altas']; // 14/12: las que mira SUB_Z2 (la bota de vestir)
 
   function iniciar(reglas, formulas, siluetas) { COMP = new WeakMap(); // 20/11: reglas nuevas, condiciones compiladas de nuevo
     R = reglas; F = formulas; S = siluetas || {};
@@ -65,12 +66,15 @@ const Motor = (() => {
       if (f.sub) { const s = SUBS.get(f.sub); if (s) s.fecha = fe; continue; }
       const b = SUBS.get(f.base); if (!b) continue;
       const id = 'F_' + f.id, c = { ...b, id, base: b.id, nombre: f.nombre, en: f.en || f.nombre, detectar: (f.detectar || []).map(norm), fecha: fe };
-      for (const k of ['form', 'hora', 'calzado_si', 'calzado_no', 'tacon_no']) if (f[k] != null) c[k] = f[k];
+      for (const k of ['form', 'hora', 'calzado_si', 'calzado_no', 'tacon_no', 'bota_vestir']) if (f[k] != null) c[k] = f[k];
+      // 14/12: la bota de vestir (SUB_Z2) no se hereda: Nochebuena, San Valentín o Amor y amistad bajan el arreglo del restaurante elegante; solo si fechas.json la pone
+      if (f.bota_vestir == null) delete c.bota_vestir;
       delete c.solo_viaje; SUBS.set(id, c);
     }
     const zm =([k, sub, color, tacon]) => {
       const s = R.inferencia.subtipos.find(x => x.id === sub), f = { ...R.inferencia.defecto_atributos, ...s.def, subtipo: sub, cat: 'calzado', conf: {}, tacon, tacon_num: TACON[tacon], estilos: [] };
       if (sub.startsWith('sandalias')) f.abierto = true;
+      f.con_tacon = TACON[tacon] >= 2; f.suela_gruesa = /plataforma/.test(k); // 14/12: para SUB_Z2 (los botines de muestra de tacón valen; los planos y los de plataforma, no)
       return { id: 'zm-' + k, muestra: k, _f: conColor(f, color) };
     };
     ZV = ZAPS.map(zm);
@@ -210,7 +214,10 @@ const Motor = (() => {
     const tr = R.clima.tramos.find(x => t_ref >= x.desde) || R.clima.tramos[R.clima.tramos.length - 1];
     const lluvia = !Sb?.interior && ((tiempo.lluvia ?? 0) >= R.clima.lluvia.umbral_probabilidad || tiempo.lluviaH != null);
     return { t_ref, t_aire: tiempo.t ?? t_ref /* 10/12: la temperatura del aire, la que se apunta con cada cambio (lo quitado se compara con ella) */, t_min: tmin, t_max: tmax, amplitud: tmax - tmin, lluvia, viento: v, humedad: tiempo.hum ?? 50, hora: h, ocasion: plan, evento: extra.evento || null, lugar: extra.lugar || 'normal',
-      tramo: tr, clo_min: tr.clo[0], clo_max: tr.clo[1], clo_min_menos_0_4: tr.clo[0] - .4, clo_min_menos_1: tr.clo[0] - 1, clo_max_mas_0_35: tr.clo[1] + .35, clo_ir_volver: Math.max(0, 1.22 - .06 * t_ref), sol: (tiempo.uv ?? 0) >= 6, paraguas: !!extra.paraguas, ...subCtx(Sb) };
+      tramo: tr, clo_min: tr.clo[0], clo_max: tr.clo[1], clo_min_menos_0_4: tr.clo[0] - .4, clo_min_menos_1: tr.clo[0] - 1, clo_max_mas_0_35: tr.clo[1] + .35, clo_ir_volver: Math.max(0, 1.22 - .06 * t_ref), sol: (tiempo.uv ?? 0) >= 6, paraguas: !!extra.paraguas, ...subCtx(Sb),
+      // 14/12 (Gabriela, grupo: «la ropa que le pones para una boda en botas»): en este plan, una bota o un botín solo si es de vestir (veto SUB_Z2); lo dice la subocasión
+      // o, sin ella, la ocasión (R.ocasiones.Evento). Siempre true o false: en las reglas, un campo sin valor hace falsa cualquier condición
+      bota_vestir: Sb ? !!Sb.bota_vestir : !!R.ocasiones?.[plan]?.bota_vestir };
   }
   /* 15/11 (Sheila, grupo, 12/11, 2135: cóctel, boda, gala, concierto de clásica, gimnasio, merienda…): la subocasión que se elige en Hoy o en el calendario.
      Los datos son de Moda (R.subocasiones, 13/11); aquí solo se pasan al contexto para que los lean los vetos SUB_ y los puntos SUB_P de reglas-looks.json.
@@ -661,8 +668,14 @@ const Motor = (() => {
     if (formula.huecos.some(h => h.rol === 'arriba' && h.tipos.includes('americana'))) ents = [...ents, ...ents0.filter(p => p._f.subtipo === 'americana' && !ents.includes(p) && !(p._f.tmax != null && ctx.t_ref > p._f.tmax + 3))];
     // bajo techo, también sus sandalias de tacón (sin lluvia), pero solo si no tiene un zapato de vestir cerrado que valga con el frío de hoy (16/11, Gabriela: «con frío,
     // teniendo tacones cerrados, me propone los abiertos»)
-    const cerrado = zapatos.some(p => !p.muestra && vaHoy(p, ctx) && !p._f.abierto && !p._f.deportiva && p._f.form >= 3.5 && !(ctx.sub_calzado_no || []).includes(p._f.subtipo));
-    const zHoy = zapatos.filter(p => p.muestra || vaHoy(p, ctx) || (bajoTecho && !ctx.lluvia && !cerrado && p._f.form >= 4 && vaHoy(p, dentro))); if (zHoy.length) zapatos = zHoy;
+    // 14/12 (Gabriela, grupo: «la ropa que le pones para una boda en botas»; sin botas en las bodas, con frío hace falta otro zapato): bajo techo, su zapato de vestir
+    // cerrado (tacón, destalonado, de cordones) vale aunque fuera haga frío, como el vestido: el abrigo es para ir y volver (V11). Antes solo entraba si no tenía otro
+    // cerrado que valiera con el frío de hoy. Las sandalias de tacón, igual que antes, solo si no tiene ninguno cerrado de vestir, contando la bota o el botín de tacón
+    // donde el plan los admite (V13 las deja hasta 5 °C con abrigo)
+    const dentroOk = p => bajoTecho && !ctx.lluvia && p._f.form >= 4 && vaHoy(p, dentro);
+    const deVestir = p => !p.muestra && !p._f.abierto && !p._f.deportiva && (p._f.form >= 3.5 || (BOTAS.includes(p._f.subtipo) && p._f.con_tacon && !p._f.suela_gruesa)) && !(ctx.sub_calzado_no || []).includes(p._f.subtipo);
+    const cerrado = zapatos.some(p => deVestir(p) && (vaHoy(p, ctx) || dentroOk(p)));
+    const zHoy = zapatos.filter(p => p.muestra || vaHoy(p, ctx) || (dentroOk(p) && (!p._f.abierto || !cerrado))); if (zHoy.length) zapatos = zHoy;
     if (dep) zapatos = zapatos.filter(p => p.muestra || aptoDeporte(p)); // en Deporte, solo zapatillas de deporte (unas de ante no)
     // 12/12 (Gabriela, en el panel: «le recomiendas en diario zapatillas deportivas, no puede ser, si tiene muchos zapatos, entre ellos unos sport para el diario…
     // ¿por qué… para el diario, que es merienda o cena informal?»): las de hacer deporte (correr, pista, gimnasio) solo van a Deporte y al plan al aire libre (D5);
@@ -1257,7 +1270,7 @@ const Motor = (() => {
   const NOMBRES = { chaqueta_tecnica: 'chaqueta técnica', mocasines: 'mocasines', botines: 'botines', zapatillas: 'zapatillas', sandalias_planas: 'sandalias planas', sandalias_tacon: 'sandalias de tacón', bailarinas: 'bailarinas', tacones: 'tacones', zapato_cordones: 'zapatos de cordones', botas_altas: 'botas altas', botas_agua: 'botas de agua', botas_montana: 'botas de montaña', alpargatas: 'alpargatas', abrigo_lana: 'abrigo de lana', plumifero: 'plumífero', pantalon_vestir: 'pantalón de vestir', pantalon_fluido: 'pantalón fluido', pantalon_lino: 'pantalón de lino', cardigan: 'cárdigan', jersey_cuello_alto: 'jersey de cuello alto', vestido_midi: 'vestido midi', falda_midi: 'falda midi', mono: 'mono (enterizo)' }; // 15/11: «el mono, ¿qué es?» (Gabriela, 2368)
   const nombreTipo = x => { const id = String(x).replace(/[\^$]/g, ''); return String(NOMBRES[id] || R.inferencia.subtipos.find(s => s.id === id)?.palabras?.[0] || id.replace(/_/g, ' ')).replace(/[\^$\\]/g, ''); }; // 14/11: sin «mono$» (las palabras del lector son patrones)
   const SOLO_MUJER = /^(falda|vestido|blusa|body$|top|malla$|mono$|kimono$|bailarinas$|sandalias_tacon$|tacones$|clutch$|bolso_mano$)/;
-  function faltas(ctx, plan, ents, zapatosPropios, pf) {
+  function faltas(ctx, plan, ents, zapatosPropios, pf, todosZ) { // 14/12: todosZ, todo su calzado (para «ya lo tiene»); zapatosPropios, sin las botas que el plan no admite
     const ps = formulasPosibles(ctx, pf, plan, 1), cuenta = {};
     // 15/11 (Gabriela, 2372: «puse Diario, merienda o café, y me ponen unos tacones y cosas que me recomiendas para un cóctel o una oficina»): lo que falta es de ese plan.
     // Fuera los tipos que se salen de su nivel de arreglo (el del plan concreto o el de la ocasión, con medio punto de margen) y los zapatos o tacones que el plan descarta
@@ -1269,7 +1282,7 @@ const Motor = (() => {
       const sin = f.huecos.filter(h => !h.opcional && !cands(h, h.rol === 'calzado' ? zapatosPropios : ents).length);
       if (sin.length !== 1) continue;
       const h = sin[0], abrigo = h.rol === 'capa' && tiposDe(h).some(t => R.grupos['@abrigo_frio'].includes(t)), g = abrigo ? 'abrigo' : h.rol === 'base_interior' ? 'arriba' : h.rol;
-      const tiene = new Set((h.rol === 'calzado' ? zapatosPropios : ents).map(p => p._f.subtipo)); // 17/11 (Gabriela: «me recomienda jersey, si yo tengo un montón de jersey»): si ya tiene ese tipo y solo le falla el ajuste o el color, no le falta
+      const tiene = new Set((h.rol === 'calzado' ? todosZ || zapatosPropios : ents).map(p => p._f.subtipo)); // 17/11 (Gabriela: «me recomienda jersey, si yo tengo un montón de jersey»): si ya tiene ese tipo y solo le falla el ajuste o el color, no le falta
       const ts = (pf.publico === 'masculino' ? tiposDe(h).filter(t => !SOLO_MUJER.test(t)) : tiposDe(h)).filter(delPlan).filter(t => !tiene.has(String(t).replace(/[\^$]/g, ''))); if (!ts.length) continue; // 14/11: con ropa de hombre no se le dice que le falta una falda ni una malla
       const c = cuenta[g] = cuenta[g] || { n: 0, tipos: {}, todos: new Set() }; c.n++; const t0 = g === 'calzado' && pf.publico !== 'masculino' && (plan === 'Evento' || (ctx.sub_calzado_si || []).includes('tacones')) && ts.includes('tacones') ? 'tacones' : ts[0]; c.tipos[t0] = (c.tipos[t0] || 0) + 1; for (const t of ts) c.todos.add(t); // 15/11: a una mujer, para un evento, tacones antes que zapatos de cordones
     }
@@ -1326,7 +1339,12 @@ const Motor = (() => {
     const vale = x => !sb || !(x._f.cat === 'capa' && (sb.capa_no || []).includes(x._f.subtipo)) && !(x._f.cat === 'abajo' && ((sb.abajo_no || []).includes(x._f.subtipo) || (sb.abajo_si && !sb.abajo_si.includes(x._f.subtipo))))
       && !(x._f.cat === 'calzado' && ((sb.calzado_no || []).includes(x._f.subtipo) || (sb.tacon_no || []).includes(x._f.tacon)));
     if (sb) ropa = ropa.filter(vale);
-    const susZ = propios.filter(vale); let zapatos = susZ.length ? susZ : sb ? [...ZV, ...ZV_SUB].filter(vale) : propios.length ? propios : ZV;
+    // 14/12 (Gabriela, grupo: «la ropa que le pones para una boda en botas»): la bota o el botín que el plan no admite (SUB_Z2: plano o de suela gruesa en el cóctel, el
+    // restaurante elegante, el teatro, la ceremonia, Nochevieja o Evento sin plan) tampoco se prueba, con o sin subocasión; la regla es la de Moda, no una copia
+    const Z2 = R.vetos.lista.find(v => v.id === 'SUB_Z2'), botaNo = x => !!Z2 && x._f.cat === 'calzado' && cumple(Z2.si, { ctx: ctx0, perfil: pf, calzado: x._f });
+    // y lo que falta (faltas) no cuenta esas botas como un zapato que ya vale: con unos botines planos y nada más, en un evento le falta un zapato de tacón
+    const propiosF = propios.filter(x => !(BOTAS.includes(x._f.subtipo) && (botaNo(x) || (sb?.calzado_no || []).includes(x._f.subtipo))));
+    const susZ = propios.filter(x => vale(x) && !botaNo(x)); let zapatos = susZ.length ? susZ : sb ? [...ZV, ...ZV_SUB].filter(x => vale(x) && !botaNo(x)) : propios.length ? propios : ZV;
     // 16/11 (looks de playa de «Tu viaje»): solo sandalias planas, chanclas o alpargatas; las suyas y, si no tiene, las de muestra (unas zapatillas no van a la playa)
     if (plan === 'Playa') { const pz = p => ['sandalias_planas', 'chanclas', 'alpargatas'].includes(p._f.subtipo) && !(p._f.tacon_num >= 2), suyas = propios.filter(pz); zapatos = suyas.length ? suyas : ZV.filter(pz); }
     // 16/11 (Gabriela: «¿cómo para diario me propones un pantalón, tacones, gabardina y camisa?»): Diario sin matiz va sin tacones; el tacón es de Cena con amigos o de una comida formal
@@ -1399,8 +1417,8 @@ const Motor = (() => {
     // con zapatillas, nada que sea de deporte); si da menos de 3 looks, se completa con los de «Cena informal o copas» (N1), que es el plan de noche más corriente
     // 02/12: cuentan los looks que no son flojos (con el descanso de 14 días, uno flojo podía tapar esta ayuda), y los flojos van detrás de los de N1
     if (plan === 'Noche' && !sb && res.filter(l => !l.flojo).length < 3 && !o._n1) { const r1 = looks({ ...o, sub: 'N1', _n1: true, _pr: pf.pr }), mas = r1.looks.filter(l => l.calzado && !l.calzado.muestra && !(l.abajo?._f.tejido === 'denim' && l.calzado._f.subtipo === 'zapatillas') && !res.some(r => !r.flojo && claveRopa(r) === claveRopa(l))); // solo con zapato suyo y sin vaquero con zapatillas (V48 de Moda para la noche sin matiz)
-      if (mas.length) return { ...r1, looks: [...res.filter(l => !l.flojo), ...mas, ...res.filter(l => l.flojo && !mas.some(m => claveRopa(m) === claveRopa(l)))].slice(0, n), sub: null, casi: [], falta: faltas(ctx0, plan, ropa, propios, pf), ctx: ctx0 }; }
-    return { looks: res, casi, falta: faltas(ctx0, plan, ropa, propios, pf), ctx: ctx0, sub: sb ? { id: sb.id, nombre: sb.nombre, en: sb.en, oc: sb.oc } : null, subCorto, ms: Date.now() - t0, candidatos: cs.length, todos: o.depurar ? cs : undefined };
+      if (mas.length) return { ...r1, looks: [...res.filter(l => !l.flojo), ...mas, ...res.filter(l => l.flojo && !mas.some(m => claveRopa(m) === claveRopa(l)))].slice(0, n), sub: null, casi: [], falta: faltas(ctx0, plan, ropa, propiosF, pf, propios), ctx: ctx0 }; }
+    return { looks: res, casi, falta: faltas(ctx0, plan, ropa, propiosF, pf, propios), ctx: ctx0, sub: sb ? { id: sb.id, nombre: sb.nombre, en: sb.en, oc: sb.oc } : null, subCorto, ms: Date.now() - t0, candidatos: cs.length, todos: o.depurar ? cs : undefined };
   }
   /* 17/11 (Gabriela, 2618: «¿qué función tiene entonces poner ocasiones diferentes?»): con un plan concreto, los mejores looks se ordenan también por lo que
      ese plan los prefiere frente a los otros planes de su ocasión y a la ocasión sin plan (su nota aquí menos la mejor de las otras, ±0,3, a la mitad).
