@@ -5,7 +5,7 @@
    está el conjunto completo… queda muy ajustado, tiene que quedar más holgado»: todo look en baldosa lleva 24 px de aire arriba y abajo.
    Solo actúa con ?propuesta=atelier (o ?ver=atelier una vez): sin ella, la app no cambia. */
 if (AT) (() => {
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.375'; document.head.append(l);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.379'; document.head.append(l);
   document.documentElement.classList.add('at');
   // 20/11 (Gabriela, panel: «sigue saliendo el cuadro que encierra el botón del avatar»): en el iPhone, tocar un botón no lo enfoca y, cuando la pantalla se vuelve a
   // pintar y la app le devuelve el foco (En pareja, E.parFoco), Safari le pone el marco del teclado. Con el dedo o el ratón, sin marco (at.css); con el teclado, vuelve
@@ -41,6 +41,10 @@ if (AT) (() => {
   ocasionesPrenda = p => [...new Set([...ocasionesViejas(p), ...Motor.ocasionesDe(p)])].filter(o => Motor.usoVale(p, o)); // 23/11: «La uso para»
   const caja = () => { const a = $('app'); return [Math.min(a.clientWidth || innerWidth, 430), a.clientHeight || innerHeight]; };
   const DOS = '<span class="at-dos" aria-hidden="true"></span>';
+  // 15/12 (Gabriela, panel: «lo de las festividades y cosas así solo en el calendario, quita lo de Nochebuena en ocasión»): las fechas señaladas (F_<id>) y la fiesta de
+  // Nochevieja (E7) ya no salen en las filas de planes de Hoy, Ideas, «Con una prenda» ni En pareja; quedan en el calendario (punto, «Añadir» y su plan, con su
+  // formulario) y en «Tu viaje», que no usan estas filas. En Hoy, si el plan de hoy ya es una fiesta (apuntada en el calendario), sigue marcado en su fila
+  const esFiesta = id => /^F_/.test(id) || id === 'E7', subsFila = (o, ya) => Motor.subocasiones(o).filter(x => !esFiesta(x.id) || x.id === ya);
   // los botones (Gabriela, 03/11: «son muy grandes… generan ruido visual, prueba dorados u otra forma, proponme varias opciones»): ?boton=1…4 elige uno en este navegador
   // (1 contorno nogal fino, 2 contorno dorado, 3 dorado lleno, 4 solo letra con raya dorada); sin elegir, el 1. Decide ella
   // 06/11 (Gabriela: «queda horrible ese borde cuadrado y dentro el icono…»; eligió la opción 1 de cuatro: «la opción 1»): iconos solos en nogal, sin recuadro;
@@ -395,7 +399,7 @@ if (AT) (() => {
   const looksConPrenda = (p, oc0, estilo, soloOc) => {
     const f = Motor.ficha(p), min = Motor.R.puntos.umbrales.pasable, w = E.tiempo?.t != null ? E.tiempo : { t: 18, max: 21, min: 12 }, g = E.perfil?.gustos;
     const ocs = soloOc ? [oc0] : [...new Set([oc0, ...Motor.ocasionesDe(p)].filter(o => o && o !== 'Todos'))];
-    const pasos = soloOc ? [null, ...Motor.subocasiones(oc0).map(x => x.id)].map(sub => ({ plan: oc0, sub })) : ocs.map(plan => ({ plan, sub: null })), porPaso = soloOc ? 2 : 3;
+    const pasos = soloOc ? [null, ...subsFila(oc0).map(x => x.id)].map(sub => ({ plan: oc0, sub })) : ocs.map(plan => ({ plan, sub: null })), porPaso = soloOc ? 2 : 3;
     const m = Math.round((Math.max(f.tmin ?? 5, 5) + Math.min(f.tmax ?? 28, 28)) / 2), tiempos = [w, ...(Math.abs(m - w.t) >= 4 ? [{ t: m, max: m + 3, min: m - 6 }] : [])];
     const a = estilo ? [estilo, '', '', '', [estilo]] : null, FS = a ? FSM() : null, perfil = a ? { ...(E.perfil || {}), estilos: [estilo] } : E.perfil, tope = a ? 99 : 6;
     // de su misma categoría solo entra ella (si no, el motor prueba antes otras parejas y la elegida casi no llega)
@@ -534,7 +538,7 @@ if (AT) (() => {
     // 15/11 (Sheila, 2135): con la fila abierta, debajo de las ocasiones, los planes concretos de la elegida (opcional); el elegido sale junto a la ocasión
     const subO = o => subHoy(o), ocTxt = o => ocNombre(o) + (subO(o) ? ' · ' + subNom(subO(o)) : '');
     const ocBoton = o => `<button class="at-oc" data-hzpreg aria-expanded="${!!E.hzPreg}" aria-label="${ocTxt(o)}: ${t('cambiar la ocasión', 'change the occasion')}">${ocTxt(o)}${I.abajo}</button>`;
-    const subsDe = o => { const ss = Motor.subocasiones(o), s0 = subO(o); return ss.length ? `<div class="at-fila at-subs" role="group" aria-label="${t('Qué plan es', 'What kind of plan')} (${t('opcional', 'optional')})">${ss.map(x => `<button class="${x.id === s0 ? 'on' : ''}" data-hzsub="${esc(x.id)}" aria-pressed="${x.id === s0}">${t(x.nombre, x.en)}</button>`).join('')}</div>` : ''; };
+    const subsDe = o => { const s0 = subO(o), ss = subsFila(o, s0); return ss.length ? `<div class="at-fila at-subs" role="group" aria-label="${t('Qué plan es', 'What kind of plan')} (${t('opcional', 'optional')})">${ss.map(x => `<button class="${x.id === s0 ? 'on' : ''}" data-hzsub="${esc(x.id)}" aria-pressed="${x.id === s0}">${t(x.nombre, x.en)}</button>`).join('')}</div>` : ''; };
     const ocsDe = o => E.hzPreg ? `<div class="at-fila at-ocs">${OCASIONES.map(x => `<button class="${x === o ? 'on' : ''}" data-hzoc="${x}">${ocNombre(x)}${DOS}</button>`).join('')}</div>${OCASIONES.includes(o) ? subsDe(o) : ''}` : '';
     // Gabriela, 03/11: «este texto debe aparecer en la pestaña donde no haya ropa para esa ocasión, por ejemplo de deporte, no en diario»: si la ocasión de hoy no tiene
     // ropa, se dice ahí, sin inventar un look, y se ofrece uno de diario (que ya no lleva el aviso)
@@ -547,7 +551,7 @@ if (AT) (() => {
     }
     if (!pr) {
       const hay = activas().length, rech = E.perfil?.gustos?.fuera?.length || (E.perfil?.gustos?.hoy?.d === hoyISO() && E.perfil.gustos.hoy.k.length);
-      pant.innerHTML = `<div class="at-pant">${cab}<div class="at-vacio"><p>${hay && rech ? t('Hoy no quedan combinaciones nuevas con tu ropa. Sube más prendas para ver otras.', 'No new combinations left for today. Upload more garments and I’ll suggest others.') : hay ? (E.perfil?.ropa === 'hombre' ? t('Para este tiempo falta una prenda de arriba y una de abajo.', 'For this weather I need a top and a bottom.') : t('Para este tiempo falta una prenda de arriba y una de abajo, o un vestido.', 'For this weather I need a top and a bottom, or a dress.')) : t('Tu look de hoy aparecerá aquí cuando tengas una prenda de arriba, una de abajo y unos zapatos.', 'Your look of the day will appear here once you have a top, a bottom and shoes.')}</p><button class="at-btn" data-ir="subir">${t('Subir prendas', 'Add garments')}</button>${hay || PUBLICA ? '' : `<button class="at-enlace" id="at-ejemplo">${t('Ver un ejemplo', 'See an example')}</button>`}</div></div>`;
+      pant.innerHTML = `<div class="at-pant">${cab}<div class="at-vacio"><p>${hay && rech ? t('Hoy no quedan combinaciones nuevas con tu ropa. Sube más prendas para ver otras.', 'No new combinations left for today. Upload more garments and I’ll suggest others.') : hay ? (E.perfil?.ropa === 'hombre' ? t('Para este tiempo falta una prenda de arriba y una de abajo.', 'For this weather I need a top and a bottom.') : t('Para este tiempo falta una prenda de arriba y una de abajo, o un vestido.', 'For this weather I need a top and a bottom, or a dress.')) : t('Tu look de hoy aparecerá aquí cuando tengas una prenda de arriba, una de abajo y unos zapatos.', 'Your look of the day will appear here once you have a top, a bottom and shoes.')}</p><button class="at-btn" data-ir="subir">${EV2 && !hay ? t('Sube tu primera prenda', 'Add your first garment') : t('Subir prendas', 'Add garments')}</button>${hay || PUBLICA ? '' : `<button class="at-enlace" id="at-ejemplo">${t('Ver un ejemplo', 'See an example')}</button>`}</div></div>`;
       const ej = $('at-ejemplo'); if (ej) ej.onclick = cargarEjemplo;
       return;
     }
@@ -1273,15 +1277,15 @@ if (AT) (() => {
       pedirMotor(o, n, subDe(o), true); preT = setTimeout(prePaso, 1200); };
     preT = setTimeout(prePaso, conFondo() ? 600 : 2500);
   }
-  const precalcularIdeas = oc => precalcular(oc, 12, () => E.pantalla === 'looks' && E.lkTab === 'ideas', o => { const ss = Motor.subocasiones(o); return ss.some(x => x.id === E.ideaSub?.[o]) ? E.ideaSub[o] : null; });
+  const precalcularIdeas = oc => precalcular(oc, 12, () => E.pantalla === 'looks' && E.lkTab === 'ideas', o => { const ss = subsFila(o); return ss.some(x => x.id === E.ideaSub?.[o]) ? E.ideaSub[o] : null; });
   const precalcularHoy = () => E.hzPreg && E.plan !== 'Todos' && precalcular(E.plan, 8, () => E.pantalla === 'hoy' && E.hzPreg, () => null);
   /* ---------- IDEAS: lo que el motor saca de su ropa para el tiempo de hoy, en rejilla como Pinterest; el corazón guarda sin abrir; sin frases a la vista ---------- */
   // 20/11: lo que va a pedir pintarIdeas, calculado antes en segundo plano (calcularFondo)
-  const fondoIdeas = () => { const oc = E.ideaOc || 'Todos', sub = Motor.subocasiones(oc).some(x => x.id === E.ideaSub?.[oc]) ? E.ideaSub[oc] : null; return calcularFondo(oc, 12, sub); };
+  const fondoIdeas = () => { const oc = E.ideaOc || 'Todos', sub = subsFila(oc).some(x => x.id === E.ideaSub?.[oc]) ? E.ideaSub[oc] : null; return calcularFondo(oc, 12, sub); };
   function pintarIdeas(raiz) {
     // 17/11 (Sheila, 2589: «aquí no te deja personalizar»): debajo de la ocasión, sus planes concretos, como en Hoy (opcional; otra vez el mismo, se quita).
     // Lo elegido aquí no toca Hoy ni el calendario: solo cambia las ideas. E.subCorto es de Hoy, así que se deja como estaba
-    const oc = E.ideaOc || 'Todos', subs = Motor.subocasiones(oc), sub = subs.some(x => x.id === E.ideaSub?.[oc]) ? E.ideaSub[oc] : null, sc0 = E.subCorto, r = pedirMotor(oc, 12, sub), w = E.tiempo; E.subCorto = sc0;
+    const oc = E.ideaOc || 'Todos', subs = subsFila(oc), sub = subs.some(x => x.id === E.ideaSub?.[oc]) ? E.ideaSub[oc] : null, sc0 = E.subCorto, r = pedirMotor(oc, 12, sub), w = E.tiempo; E.subCorto = sc0;
     // 16/11 (auditoría, Gabriela «3 sí»): Ideas no repite el look que está en Hoy (si no queda otro, se deja)
     const deHoy = (E.propuestas || [])[E.hoyIdx || 0], k0 = deHoy ? claveLook(deHoy.ids) : '', todas = deVerdad(oc, (r.looks.length ? r.looks : r.casi).map(Motor.aPropuesta)), sinHoy = todas.filter(x => claveLook(x.ids) !== k0);
     let lista = E.ideas = sinHoy.length ? sinHoy : todas;
@@ -2118,7 +2122,7 @@ if (AT) (() => {
     let d; try { d = await parejaDatos(); } catch (e) { cap.innerHTML = `${cab}<p class="at-vj-sub">${t('Sin conexión. Inténtalo de nuevo.', 'No connection. Try again in a moment.')}</p>${agAc('data-parotra', 'girar', t('Probar otra vez', 'Try again'))}`; return; }
     if (!cap.isConnected) return;
     if (!d) { cap.innerHTML = enlazar(t('Enlaza tu clóset con el de tu pareja: eliges tu look y le propones tres que van con él. Cada persona conserva su cuenta y su ropa.', 'Link your closet with your partner’s: pick your look and suggest three that go with it. Each keeps their own account and clothes.')); return; }
-    const subs = Motor.subocasiones(S.oc); if (S.sub && !subs.some(x => x.id === S.sub)) S.sub = null;
+    const subs = subsFila(S.oc); if (S.sub && !subs.some(x => x.id === S.sub)) S.sub = null;
     parOpc(d, S.oc, S.sub); const quien = d.nombre || t('Tu pareja', 'Your partner'), Q = escH(quien), PR = await propuestas();
     if (!cap.isConnected) return; if (PR) await combinadosAlCal(PR, quien);
     const hoy = diaISO(new Date()), L = PR || [], suPs = ids => (ids || []).map(id => PAREJA.ps.get(id)).filter(Boolean), miPs = (ids, oc) => psDe({ ids, ocasion: oc });
@@ -2288,12 +2292,13 @@ if (AT) (() => {
   function preguntarHoyUno() {
     let visto = true; try { visto = !!localStorage.getItem('tc_hoyuno_visto') || window.top !== window || (cuenta() && !E.nubeBajada); } catch (e) { }
     if ($('at-ropa') || $('at-gusto') || $('at-gu-preg') || document.querySelector('dialog[open]') || !E.perfil || E.perfil.hoyUno != null || visto) return;
+    if (EV2 && !(E.pantalla === 'hoy' && E.propuestas.length)) return; // 15/12, entrada nueva: espera a que Hoy enseñe un look (con el clóset vacío no se entiende la pregunta)
     const cap = document.createElement('div'); cap.id = 'at-ropa'; cap.className = 'ay-capa at-vj at-ropa'; cap.setAttribute('role', 'dialog'); cap.setAttribute('aria-modal', 'true'); cap.setAttribute('aria-labelledby', 'at-ropa-t');
     cap.innerHTML = `<h1 id="at-ropa-t" tabindex="-1">${t('¿Cuántos looks quieres en Hoy?', 'How many looks do you want in Today?')}</h1><p class="at-vj-sub">${t('Lo cambias cuando quieras en Yo → Ajustes.', 'You can change it any time in Me → Settings.')}</p>
-      <div class="at-ropa-ops"><button class="at-btn" data-hoyuno="1">${t('Uno al día', 'One a day')}</button><button class="at-btn" data-hoyuno="0">${t('Varios para elegir', 'Several to choose from')}</button></div>`;
+      <div class="at-ropa-ops"><button class="at-btn" data-hoyuno="1">${t('Uno al día', 'One a day')}</button><button class="at-btn" data-hoyuno="0">${t('Varios para elegir', 'Several to choose from')}</button></div>${EV2 ? `<button class="at-enlace" data-hoyuno="">${t('Ahora no', 'Not now')}</button>` : ''}`;
     document.body.append(cap); $('at-ropa-t').focus({ preventScroll: true });
     try { localStorage.setItem('tc_hoyuno_visto', '1'); } catch (x) { }
-    cap.onclick = async e => { const b = e.target.closest('[data-hoyuno]'); if (!b) return; cap.remove(); E.perfil.hoyUno = b.dataset.hoyuno === '1'; E.hoyIdx = 0; await guardar(); programarNube(); if (E.pantalla === 'hoy') pintarHoy(); };
+    cap.onclick = async e => { const b = e.target.closest('[data-hoyuno]'); if (!b) return; cap.remove(); if (b.dataset.hoyuno === '') return; /* 15/12, entrada nueva: «Ahora no» deja lo de siempre (varios) y no vuelve a preguntar */ E.perfil.hoyUno = b.dataset.hoyuno === '1'; E.hoyIdx = 0; await guardar(); programarNube(); if (E.pantalla === 'hoy') pintarHoy(); };
   }
 
   /* ---------- TU GUSTO (Sheila, 11/11: «Deberías diseñar un mecanismo con al menos unos 10 primeros outfits sugeridos por ti de me lo pondría o no me lo
@@ -2736,6 +2741,227 @@ if (AT) (() => {
     confirmar(t('¿Salir sin guardar?', 'Leave without saving?'), t('Se perderán las prendas elegidas.', 'The garments you picked will be lost.'), t('Salir', 'Leave'))
       .then(ok => { if (!ok) return; b.dataset.nlsi = '1'; b.click(); delete b.dataset.nlsi; });
   }, true);
+
+  /* ---------- ENTRADA NUEVA (15/12/2026; Gabriela, panel, sobre el estudio de Closfi de Mercado, equipo/mercado/2026-12-15-closfi.md, apdo. 4: «hazlo como veas, no
+     copiemos, solo mejoremos lo que tenemos con esa información, fieles a nuestro estilo, y me enseñas»). Solo con EV2 (ENTRADA_V2 de app.js; en local, ?entrada=2):
+     sin él no se ejecuta nada de esto y la entrada es la de siempre. Es lo que ya había, reordenado: la portada con «Empezar»; una pregunta por pantalla, de un toque
+     (qué ropa llevas, hasta tres estilos con sus muestras, cómo quieres tus looks, dónde vives); un momento con el armario dorado de la carga; «Tu estilo», con su
+     paleta y tres looks que hace el motor con el clóset de demostración (fotos de producto hechas con IA, sin personas: muestra/ev2-*.webp, que salen de
+     equipo/producto/entrada-v2/hacer-muestras.py), y la cuenta al final. Sin fotos de la cara ni del cuerpo ni planes: siguen en Yo. Lo elegido va al perfil con los
+     campos de siempre (ropa y ropaVista, estilos, usoRopa, ciudad o lat/lon, nombre, alta). Barra fina de 7 tramos y «Atrás» en cada paso; al cambiar de paso, 220 ms.
+     La portada «Muy pronto» de quien llega de las redes (portadaPronto) no cambia. Prueba: herramientas/pruebas/probar-entrada-v2.mjs; detalle: equipo/producto/entrada-v2/LEEME.md
+     15/12, tarde (Gabriela, al ver las capturas: «de la entrada nueva rectifica: que no recortes los outfits, que el fondo no sea gris, que no se vea cargado, que
+     aparezca algún avatar predeterminado probándose ropa, lo que pones en cómo quieres tus looks»): las muestras de estilo enteras y sobre blanco
+     (muestra/ev2-est-*.webp y ev2-esth-*.webp, las de Mi estilo con el fondo pasado a blanco), «Mujer» y «Hombre» con su look entero y «Las dos» en una fila;
+     estilos de dos en dos y sin la tira de colores; en «¿Cómo quieres tus looks?», un avatar de muestra (persona inventada, muestra/ev2-av-*.webp) que se
+     prueba varios looks una vez, en menos de 5 s; en «Tu estilo», un look grande y debajo Diario, Oficina y Noche para cambiarlo; textos de una línea. */
+  if (EV2) {
+    const EV2_PASOS = 7, EV2_MAX = 3;
+    // el clóset de demostración (equipo/marca/redes/closet-demo y closet-demo-hombre): [n, nombre, tipo, color, estación, alto / ancho de su foto, campos de más]
+    const EV2_DEMO = {
+      m: [[1, 'Camiseta blanca', 'Arriba', 'Blanco', 'Todo el año', 1.0, { est: { largo: 'cadera' }, manga: 'corta' }], [2, 'Camiseta de rayas', 'Arriba', 'Estampado', 'Entretiempo', 0.972, { est: { largo: 'cadera' }, manga: 'larga' }], [3, 'Top de tirantes negro', 'Arriba', 'Negro', 'Verano', 1.525, { detalles: ['Punto'], est: { largo: 'cadera' } }],
+        [4, 'Camisa blanca', 'Arriba', 'Blanco', 'Todo el año', 1.139, { est: { largo: 'cadera' }, manga: 'larga' }], [5, 'Blusa de satén champán', 'Arriba', 'Beige', 'Entretiempo', 1.0, { detalles: ['Satén'], est: { largo: 'cadera' }, manga: 'larga' }], [6, 'Camisa de lino azul', 'Arriba', 'Azul claro', 'Verano', 1.108, { est: { largo: 'cadera' }, manga: 'larga' }],
+        [7, 'Jersey gris perla', 'Arriba', 'Gris claro', 'Entretiempo', 1.184, { detalles: ['Punto'], est: { largo: 'cadera' }, manga: 'larga' }], [8, 'Jersey cuello alto crudo', 'Arriba', 'Crema', 'Invierno', 1.084, { detalles: ['Punto'], est: { largo: 'cadera' }, manga: 'larga' }], [9, 'Cárdigan camel', 'Arriba', 'Camel', 'Entretiempo', 1.165, { detalles: ['Punto'], est: { largo: 'cadera' }, manga: 'larga' }],
+        [10, 'Gabardina beige', 'Abrigo', 'Beige', 'Entretiempo', 1.364, { manga: 'larga' }], [11, 'Abrigo de lana camel', 'Abrigo', 'Camel', 'Invierno', 1.506, { manga: 'larga' }], [12, 'Blazer negro', 'Abrigo', 'Negro', 'Todo el año', 1.132, { manga: 'larga' }], [13, 'Chaqueta vaquera clara', 'Abrigo', 'Azul claro', 'Entretiempo', 1.034, { detalles: ['Vaquero'], manga: 'larga' }],
+        [14, 'Pantalón ancho gris', 'Abajo', 'Antracita', 'Todo el año', 1.827, { est: { tiro: 'alto' } }], [15, 'Pantalón recto negro', 'Abajo', 'Negro', 'Todo el año', 2.264, { est: { tiro: 'alto' } }], [16, 'Pantalón de lino crudo', 'Abajo', 'Crema', 'Verano', 1.895, { est: { tiro: 'alto' } }],
+        [17, 'Vaqueros rectos azul oscuro', 'Abajo', 'Azul marino', 'Todo el año', 2.045, { est: { tiro: 'alto' } }], [18, 'Falda midi plisada verde oliva', 'Abajo', 'Verde oliva', 'Todo el año', 1.525], [19, 'Falda de tubo marino', 'Abajo', 'Azul marino', 'Todo el año', 1.614], [20, 'Short de lino beige', 'Abajo', 'Beige', 'Verano', 0.983, { est: { tiro: 'alto' } }],
+        [21, 'Vestido midi negro', 'Vestidos', 'Negro', 'Verano', 2.353, { manga: 'sin_mangas' }], [22, 'Vestido camisero de lino', 'Vestidos', 'Blanco', 'Verano', 1.739, { manga: 'corta' }], [23, 'Vestido de punto burdeos', 'Vestidos', 'Burdeos', 'Entretiempo', 1.946, { detalles: ['Punto'], manga: 'larga' }],
+        [24, 'Zapatillas blancas', 'Calzado', 'Blanco', 'Todo el año', 0.506, { detalles: ['Piel'] }], [25, 'Botines negros', 'Calzado', 'Negro', 'Entretiempo', 0.742, { detalles: ['Piel'] }], [26, 'Sandalias planas camel', 'Calzado', 'Camel', 'Verano', 0.497, { detalles: ['Piel'] }], [27, 'Mocasines marrón', 'Calzado', 'Marrón', 'Todo el año', 0.503, { detalles: ['Piel'] }],
+        [28, 'Bolso de mano camel', 'Bolsos', 'Camel', 'Todo el año', 1.158, { detalles: ['Piel'] }], [29, 'Bolso bandolera negro', 'Bolsos', 'Negro', 'Todo el año', 1.0, { detalles: ['Piel'] }], [30, 'Bufanda gris', 'Accesorios', 'Gris', 'Invierno', 1.417]],
+      h: [[1, 'Camiseta blanca', 'Arriba', 'Blanco', 'Todo el año', 1.008], [2, 'Camiseta gris jaspeada', 'Arriba', 'Gris', 'Todo el año', 1.023], [3, 'Polo azul marino', 'Arriba', 'Azul marino', 'Verano', 1.125, { detalles: ['Punto'] }], [4, 'Camisa Oxford azul claro', 'Arriba', 'Azul claro', 'Todo el año', 1.129],
+        [5, 'Camisa blanca', 'Arriba', 'Blanco', 'Todo el año', 1.158], [6, 'Camisa de lino cruda', 'Arriba', 'Crema', 'Verano', 1.071], [7, 'Jersey azul marino', 'Arriba', 'Azul marino', 'Entretiempo', 1.184, { detalles: ['Punto'] }], [8, 'Jersey de cuello alto gris', 'Arriba', 'Gris', 'Invierno', 1.268, { detalles: ['Punto'] }],
+        [9, 'Americana azul marino', 'Abrigo', 'Azul marino', 'Todo el año', 1.065], [10, 'Chaqueta vaquera', 'Abrigo', 'Azul', 'Entretiempo', 1.125, { detalles: ['Vaquero'] }], [11, 'Abrigo de lana camel', 'Abrigo', 'Camel', 'Invierno', 1.475], [12, 'Sobrecamisa verde oliva', 'Abrigo', 'Verde oliva', 'Entretiempo', 1.075],
+        [13, 'Vaqueros rectos azul oscuro', 'Abajo', 'Azul marino', 'Todo el año', 1.957], [14, 'Chinos beige', 'Abajo', 'Beige', 'Todo el año', 2.105], [15, 'Pantalón de traje gris', 'Abajo', 'Gris', 'Todo el año', 2.13], [16, 'Pantalón negro', 'Abajo', 'Negro', 'Todo el año', 2.069], [17, 'Bermudas azul marino', 'Abajo', 'Azul marino', 'Verano', 1.017],
+        [18, 'Zapatillas blancas', 'Calzado', 'Blanco', 'Todo el año', 0.531, { detalles: ['Piel'] }], [19, 'Mocasines marrones', 'Calzado', 'Marrón', 'Todo el año', 0.486, { detalles: ['Piel'] }], [20, 'Botines chelsea de ante', 'Calzado', 'Marrón', 'Entretiempo', 0.839, { detalles: ['Ante'] }], [21, 'Zapatos derby negros', 'Calzado', 'Negro', 'Todo el año', 0.558, { detalles: ['Piel'] }],
+        [22, 'Mochila negra', 'Bolsos', 'Negro', 'Todo el año', 1.343, { detalles: ['Piel'] }], [23, 'Cinturón de piel marrón', 'Accesorios', 'Marrón', 'Todo el año', 1.047, { detalles: ['Piel'] }], [24, 'Bufanda gris', 'Accesorios', 'Gris', 'Invierno', 1.259, { detalles: ['Punto'] }], [25, 'Camisa negra', 'Arriba', 'Negro', 'Todo el año', 1.161]] };
+    Object.assign(T, { ev2_lema: ['Cada día, un look con tu ropa', 'Every day, a look from your clothes'], ev2_empezar: ['Empezar', 'Start'], ev2_pie: ['Gratis durante las pruebas. Sin tarjeta.', 'Free while we are testing. No card needed.'] });
+    // la portada: el lema, «Empezar» (lleva a la entrada nueva) y el pie; la de «Muy pronto», tal cual
+    const portadaAntesEv2 = portadaPronto;
+    portadaPronto = function () {
+      portadaAntesEv2();
+      const pi = $('p-inicio'), ab = pi?.querySelector('.abajo'); if (!ab || ab.querySelector('.pronto')) return;
+      pi.classList.add('ev2-portada'); const l = pi.querySelector('.lema .t'); if (l) l.dataset.t = 'ev2_lema';
+      const b = ab.querySelector('[data-ir="alta"]'); if (b) { b.dataset.ir = 'ev2'; b.dataset.t = 'ev2_empezar'; }
+      const p = ab.querySelector('.legal'); if (p) p.dataset.t = 'ev2_pie';
+      traducir();
+    };
+    document.querySelectorAll('#p-entrar [data-ir="alta"]').forEach(b => { b.dataset.ir = 'ev2'; }); // «¿Aún no tienes cuenta? Crea tu clóset», también a la nueva
+    // la pantalla: la barra y «Atrás» fijos arriba; cada paso se pinta debajo
+    const ev2Pant = document.createElement('main'); ev2Pant.className = 'pantalla sin-tabs ev2'; ev2Pant.id = 'p-ev2';
+    ev2Pant.innerHTML = `<div class="ev2-cab"><div class="ev2-barra" role="progressbar" aria-valuemin="1" aria-valuemax="${EV2_PASOS}"><i></i></div><button class="ev2-atras" id="ev2-atras"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button></div><div class="ev2-cuerpo" id="ev2-cuerpo"></div>`;
+    $('p-entrar').before(ev2Pant);
+    // lo elegido empieza con lo que ya hubiera en el perfil (nunca se rehace lo que eligió): solo se escribe lo que se toca
+    const ev2Nuevo = () => { const pf = E.perfil || {}; return { paso: 1, dir: 1, ropa: pf.ropa || '', estilos: [...(pf.estilos || [])], uso: pf.usoRopa || '', ciudad: pf.ciudad || '', looks: null, tiempo: null, vuelta: 0 }; };
+    const ev2Espera = ms => new Promise(r => setTimeout(r, ms));
+    const ev2Cab = (h, sub) => `<div class="ev2-arriba"><h1 id="ev2-t" tabindex="-1">${h}</h1>${sub ? `<p class="ev2-sub">${sub}</p>` : ''}</div>`;
+    const EV2_OK = '<span class="ev2-ok" aria-hidden="true"></span>'; // lo elegido: en nogal y con la marca de «Crear un look»
+    const ev2Marcar = b => b.parentElement.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+    // 1 · ¿Qué ropa llevas? (preguntarRopa, que ahora va antes): avanza sola
+    // «Mujer» y «Hombre», con el look Clásico entero sobre blanco; «Las dos», una fila de texto (15/12, tarde: antes, tres tarjetas con la foto recortada)
+    const EV2_FOTO_ROPA = { mujer: 'muestra/ev2-est-clasico.webp', hombre: 'muestra/ev2-esth-clasico.webp' };
+    const ev2Ropa = () => { const v0 = E.ev2.ropa;
+      return ev2Cab(t('¿Qué ropa llevas?', 'What do you wear?'), t('Para proponerte looks a tu medida.', 'So your looks fit you.'))
+        + `<div class="ev2-medio ev2-ropa" role="group" aria-labelledby="ev2-t">${[['mujer', t('Mujer', 'Women')], ['hombre', t('Hombre', 'Men')], ['dos', t('Las dos', 'Both')]].map(([v, n]) => `<button class="ev2-tar${v === 'dos' ? ' ev2-dos' : ''}${v0 === v ? ' on' : ''}" data-ev2ropa="${v}" aria-pressed="${v0 === v}">${EV2_FOTO_ROPA[v] ? `<span class="ev2-fotos"><img src="${EV2_FOTO_ROPA[v]}" alt=""></span>` : ''}<b>${n}</b>${EV2_OK}</button>`).join('')}</div>`; };
+    // 2 · ¿Con cuáles te identificas? Los 13 estilos de dos en dos, con su foto entera sobre blanco (de hombre con ropa de hombre) y su nombre; hasta tres.
+    // La cuenta, en una línea: «Elegidos: 2 de 3» (antes llevaba los nombres y la tira de colores de cada estilo: se veía cargado)
+    const ev2CuentaEst = () => { const n = E.ev2.estilos.length; return n ? `${t('Elegidos:', 'Chosen:')} <b>${n} ${t('de', 'of')} ${Math.max(EV2_MAX, n)}</b>` : '&nbsp;'; };
+    const ev2Estilo = () => { const el = E.ev2.estilos, es = en() ? 1 : 0, pre = E.ev2.ropa === 'hombre' ? 'ev2-esth-' : 'ev2-est-';
+      return ev2Cab(t('¿Con cuáles te identificas?', 'Which ones feel like you?'), t('Elige hasta tres.', 'Pick up to three.'))
+        + `<div class="ev2-medio ev2-est" role="group" aria-labelledby="ev2-t">${ESTILOS.map(x => `<button class="ev2-es${el.includes(x.k) ? ' on' : ''}" data-ev2est="${x.k}" aria-pressed="${el.includes(x.k)}"><span class="ev2-foto"><img src="muestra/${pre}${x.k}.webp" alt="" loading="lazy">${EV2_OK}</span><b>${x.n[es]}</b></button>`).join('')}</div>`
+        + `<div class="ev2-pie ev2-fijo"><p class="ev2-cuenta" aria-live="polite">${ev2CuentaEst()}</p><button class="boton" data-ev2sig>${t('Seguir', 'Continue')}</button></div>`; };
+    // 3 · ¿Cómo quieres tus looks? (usoRopa de Mi estilo): avanza sola. Lo de «Variar» y «Repetir», más corto, para que quepa en una línea a 360 px
+    const EV2_USO_CORTO = { variar: ['Lo puesto hace poco sale menos.', 'What you wore lately comes up less.'], repetir: ['Sale hasta que la marques como sucia.', 'It comes back until you mark it as dirty.'] };
+    // el avatar de muestra (15/12, tarde; Gabriela: «que aparezca algún avatar predeterminado probándose ropa»): una persona inventada con IA, vestida con la
+    // ropa del clóset de muestra (equipo/tecnologia/prueba-nb3-0912/; hacer-muestras.py avatar), mujer u hombre según la ropa; se prueba sus looks una vez
+    // (uno cada 1,3 s, menos de 5 s en total: sin botón de pausa, WCAG 2.2.2) y se queda en el último; con «reducir movimiento», solo el último
+    const EV2_AV = { m: 4, h: 2 }, EV2_AV_PASO = 1300;
+    const ev2AvSrcs = () => { const k = E.ev2?.ropa === 'hombre' ? 'h' : 'm'; return Array.from({ length: EV2_AV[k] }, (_, i) => `muestra/ev2-av-${k}${i + 1}.webp`); };
+    const ev2Avatar = () => `<div class="ev2-avatar"><span class="ev2-av-caja" role="img" aria-label="${t('Avatar de muestra probándose looks', 'Sample avatar trying on looks')}">${ev2AvSrcs().map((s, i) => `<img src="${s}" alt=""${i ? '' : ' class="on"'} decoding="async">`).join('')}</span><span class="ev2-av-t" aria-hidden="true">${t('Avatar de muestra', 'Sample avatar')}</span></div>`;
+    const ev2Probar = () => { const s = E.ev2, imgs = [...ev2Pant.querySelectorAll('.ev2-av-caja img')]; clearTimeout(s.tProbar);
+      if (imgs.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      let i = 0; const sig = () => { if (!imgs[0].isConnected || E.pantalla !== 'ev2' || E.ev2 !== s || s.paso !== 3) return;
+        imgs[i].classList.remove('on'); imgs[++i].classList.add('on'); if (i < imgs.length - 1) s.tProbar = setTimeout(sig, EV2_AV_PASO); };
+      s.tProbar = setTimeout(sig, EV2_AV_PASO); };
+    const ev2Uso = () => { const u = E.ev2.uso;
+      return ev2Cab(t('¿Cómo quieres tus looks?', 'How do you want your looks?'), t('Lo cambias cuando quieras en Mi estilo.', 'Change it any time in My style.'))
+        + ev2Avatar()
+        + `<div class="ev2-medio ev2-uso" role="group" aria-labelledby="ev2-t">${USOS_ROPA().map(([k, n, d]) => `<button class="ev2-tar${u === k ? ' on' : ''}" data-ev2uso="${k}" aria-pressed="${u === k}"><b>${n}</b><span>${EV2_USO_CORTO[k] ? t(...EV2_USO_CORTO[k]) : d}</span>${EV2_OK}</button>`).join('')}</div>`; };
+    // 4 · ¿Dónde vives? (el campo de la ciudad del alta y «Usar mi ubicación»); «Más tarde» no pide nada
+    const EV2_PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.2"/></svg>';
+    const ev2Ciudad = () => ev2Cab(t('¿Dónde vives?', 'Where do you live?'), t('Para vestirte según el tiempo.', 'So you dress for the weather.'))
+      + `<div class="ev2-medio ev2-campos"><label class="ac-campo"><span class="mini-et">${t(...T.ac_ciudad)}</span><input id="ev2-ciudad" autocomplete="address-level2" enterkeyhint="done" value="${esc(E.ev2.ciudad)}"></label>`
+      + `<button class="at-enlace ev2-ubic" data-ev2ubic>${EV2_PIN}<span>${t(...T.ac_ubic)}</span></button></div>`
+      + `<div class="ev2-pie"><button class="boton" data-ev2sig>${t('Seguir', 'Continue')}</button><button class="at-enlace" data-ev2luego>${t('Más tarde', 'Later')}</button></div>`;
+    // 5 · un momento, con el armario dorado de la carga: dura lo que tardan el motor, el tiempo y las fotos (al menos 0,9 s, para que se lea; 6 s como mucho)
+    const ev2EsperaHtml = () => `<div class="ev2-espera" role="status">${cargaIco('tc-carga-g')}<h1 id="ev2-t" tabindex="-1">${t('Preparando tus primeros looks', 'Preparing your first looks')}</h1></div>`;
+    const EV2_TEMPLADO = { t: 20, sens: 20, max: 23, min: 15, lluvia: 0, lluviaH: null, viento: 8, hum: 50, uv: 4 }; // sin ciudad, un día templado, como «Tu gusto»
+    // tres looks del motor con el clóset de demostración, con lo elegido (ropa, estilos y uso): diario, oficina y noche, sin repetir la de arriba ni la de abajo
+    const ev2Looks = w => {
+      const k = E.ev2.ropa === 'hombre' ? 'h' : 'm', dd = n => String(n).padStart(2, '0');
+      const lista = EV2_DEMO[k].map(([n, nombre, tipo, color, estacion, r, ex]) => ({ id: `ev2${k}${dd(n)}`, nombre, tipo, color, estacion, usos: [], estado: '', ...(ex || {}), r, src: `muestra/ev2-${k}${dd(n)}.webp` }));
+      const por = new Map(lista.map(p => [p.id, p])), perfil = { ropa: E.ev2.ropa || 'mujer', estilos: [...E.ev2.estilos], usoRopa: E.ev2.uso || '' };
+      const tiempos = w ? [w, EV2_TEMPLADO] : [EV2_TEMPLADO], out = [], usadas = new Set(), hoy = hoyISO(), clave = ids => ids.slice().sort().join();
+      const grande = id => ['Arriba', 'Abajo', 'Vestidos'].includes(por.get(id)?.tipo);
+      const pedir = (oc, hora) => { for (const tiempo of tiempos) { let r; try { r = Motor.looks({ prendas: lista, tiempo, plan: oc, perfil, n: 8, hoy, hora, pro: true, complementos: true }); } catch (e) { continue; }
+        const c = r.looks.map(Motor.aPropuesta).filter(x => x.ids.some(id => por.get(id)?.tipo === 'Calzado') && !out.some(o => clave(o.ids) === clave(x.ids)));
+        const x = c.find(x => !x.ids.some(id => grande(id) && usadas.has(id))) || c[0]; if (x) return { oc, ids: x.ids }; } return null; };
+      for (const [oc, hora] of [['Diario', 13], ['Oficina', 10], ['Noche', 20], ['Diario', 13], ['Diario', 13]]) { if (out.length >= 3) break; const x = pedir(oc, hora); if (x) { out.push(x); x.ids.forEach(id => usadas.add(id)); } }
+      // para pintarlos, cada prenda como una muestra: su foto tal cual, a escala por su alto y ancho, y sin ficha que abrir
+      return out.map(x => ({ oc: x.oc, ps: x.ids.map(id => por.get(id)).filter(Boolean).map(p => ({ ...p, muestra: 'ev2', caja: [0, 0, 1, 1, p.r, .5] })) }));
+    };
+    const ev2Preparar = async () => {
+      const s = E.ev2, yo = ++s.vuelta, t0 = Date.now();
+      const w = s.tiempo ? await Promise.race([Promise.resolve(s.tiempo).catch(() => null), ev2Espera(2500)]) : null;
+      let looks = []; try { looks = ev2Looks(w && typeof w.t === 'number' ? w : null); } catch (e) { looks = []; }
+      await Promise.race([Promise.all([...new Set(looks.flatMap(l => l.ps.map(p => p.src)))].map(u => cargaImg(u).catch(() => null))), ev2Espera(3000)]);
+      const falta = 900 - (Date.now() - t0); if (falta > 0) await ev2Espera(falta);
+      if (E.pantalla !== 'ev2' || E.ev2 !== s || s.vuelta !== yo || s.paso !== 5) return; // se fue, volvió atrás o empezó otra espera
+      s.looks = looks; s.oc = 0; ev2Ir(6);
+    };
+    // 6 · Tu estilo: los nombres, la paleta (cuatro colores de sus estilos) y un look grande, entero y sobre blanco, con «Diario · Oficina · Noche» debajo
+    // para ver los otros (15/12, tarde: antes, los tres en pequeño en una fila); el pie dice la verdad, en una línea
+    const ev2Paleta = sel => { const out = [], add = c => { c = c.toLowerCase(); if (out.length < 4 && !out.includes(c)) out.push(c); };
+      if (sel.length === 1) sel[0].c.forEach(add); else { sel.forEach(x => add(x.c[0])); sel.forEach(x => x.c.slice(1).forEach(add)); } return out; };
+    const ev2Y = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + t(' y ', ' and ') + l[l.length - 1];
+    const ev2Resultado = () => {
+      const s = E.ev2, es = en() ? 1 : 0, sel = s.estilos.map(k => ESTILOS.find(x => x.k === k)).filter(Boolean), pal = ev2Paleta(sel), looks = s.looks || [];
+      // el look se compone a la medida con que se pinta (at.css, .ev2-look: 236 px de ancho, 5:7) y va en proporción: si el ancho es menor, se encoge sin salirse
+      const W = 236, H = Math.round(W * 1.4), Wi = W - 2 * Math.round(W * .1), Hi = H - 2 * Math.round(H * .08), k = Math.min(s.oc || 0, Math.max(0, looks.length - 1));
+      const nomOc = (l, i) => ocNombre(l.oc) + (looks.slice(0, i).some(x => x.oc === l.oc) ? ' 2' : '');
+      const fig = ps => figura(ps, Wi, Hi).replace(/^<div class="at-look" style="[^"]*">/, '<div class="at-look ev2-fig">')
+        .replace(/<div class="at-lz" style="width:([\d.]+)px;height:([\d.]+)px">/, (m, x, y) => `<div class="at-lz" style="width:${(x / Wi * 100).toFixed(2)}%;height:${(y / Hi * 100).toFixed(2)}%">`);
+      return ev2Cab(sel.length ? t('Tu estilo', 'Your style') : t('Tus primeros looks', 'Your first looks'), sel.length ? esc(ev2Y(sel.map(x => x.n[es]))) : '')
+        + (pal.length ? `<div class="ev2-paleta" role="img" aria-label="${t('Tu paleta', 'Your palette')}">${pal.map(c => `<i style="background:${c}"></i>`).join('')}</div>` : '')
+        + (looks.length ? `<div class="ev2-medio ev2-res">${looks.map((l, i) => `<div class="at-bal ev2-look" id="ev2-look-${i}" role="img" aria-label="${esc(nomOc(l, i))}: ${esc(l.ps.map(p => p.nombre.toLowerCase()).join(', '))}"${i === k ? '' : ' hidden'}>${fig(l.ps)}</div>`).join('')}`
+          + (looks.length > 1 ? `<div class="ev2-ocs" role="group" aria-label="${t('Ocasión', 'Occasion')}">${looks.map((l, i) => `<button data-ev2oc="${i}" aria-pressed="${i === k}" aria-controls="ev2-look-${i}">${esc(nomOc(l, i))}</button>`).join('')}</div>` : `<p class="ev2-oc1">${esc(nomOc(looks[0], 0))}</p>`)
+          + `</div><p class="ev2-nota">${t('Con ropa de ejemplo. Después, con la tuya.', 'Made with sample clothes. Then, with yours.')}</p>` : '')
+        + `<div class="ev2-pie"><button class="boton" data-ev2sig>${sel.length ? t('Guardar mi estilo', 'Save my style') : t('Seguir', 'Continue')}</button></div>`;
+    };
+    // 7 · la cuenta, al final: nombre, correo y contraseña con el ojo para verla; el código de invitación solo si hoy se pide; la edad y el captcha, con sus interruptores
+    const ev2Cuenta = () => ev2Cab(t('Guarda tu clóset', 'Save your closet'))
+      + `<div class="ev2-medio ev2-campos"><label class="ac-campo"><span class="mini-et">${t(...T.ac_nombre)}</span><input id="ev2-nombre" autocomplete="given-name" value="${esc(E.perfil?.nombre || '')}"></label>`
+      + `<label class="ac-campo"><span class="mini-et">${t(...T.ac_correo)}</span><input type="email" id="ev2-correo" autocomplete="email" autocapitalize="off" spellcheck="false"></label>`
+      + `<label class="ac-campo"><span class="mini-et">${t(...T.ac_clave)}</span><input type="password" id="ev2-clave" autocomplete="new-password"><small class="ac-pista">${t(...T.ac_clave_pista)}</small></label>`
+      + `<label class="ac-campo" id="ev2-inv-c" hidden><span class="mini-et">${t(...T.ac_inv)}</span><input id="ev2-inv" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24"><small class="ac-pista">${t(...T.ac_inv_pista)}</small></label>`
+      + `${ALTA_EDAD ? casillaEdad('ev2-edad') : ''}</div>`
+      + `<div class="ev2-pie"><button class="boton" data-ev2crear>${t('Crear mi cuenta', 'Create my account')}</button><p class="ev2-nota">${t('Tu ropa y tu estilo se guardan en tu cuenta.', 'Your clothes and style are saved in your account.')}</p><button class="at-enlace" data-ev2sin>${t('Ahora no', 'Not now')}</button></div>`;
+    const ev2CuentaLista = () => { ojos(); const pinta = () => { const c = $('ev2-inv-c'); if (c) c.hidden = !(INV_ON && !LS.get('tc_inv')); }; pinta(); mirarInvitacion().then(pinta).catch(() => 0); };
+    // «Crear mi cuenta» (con correo y contraseña) o «Ahora no» (sin cuenta, como dejar el correo vacío en el alta de siempre); la invitación, como en guardarAlta
+    const ev2Terminar = async (conCuenta, b) => {
+      const nom = $('ev2-nombre').value.trim(), co = $('ev2-correo').value.trim(), cl = $('ev2-clave').value;
+      if (conCuenta && !cuenta()) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(co)) { $('ev2-correo').focus(); return toast(t(...ERR_CUENTA.correo)); }
+        if (cl.length < 8) { $('ev2-clave').focus(); return toast(t(...ERR_CUENTA.clave_corta)); }
+        if (ALTA_EDAD && !$('ev2-edad')?.checked) { $('ev2-edad')?.focus(); return toast(t('Marca la casilla para seguir', 'Tick the box to continue')); }
+      }
+      b.disabled = true;
+      try {
+        if (INV_ON !== false && !cuenta()) { const cod = ($('ev2-inv').value || LS.get('tc_inv') || '').trim().toUpperCase(), j = await mirarInvitacion(cod || '-');
+          if (j?.on && !j.ok) { LS.set('tc_inv', null); $('ev2-inv-c').hidden = false; $('ev2-inv').focus(); return toast(cod ? t(...ERR_CUENTA.invitacion) : t('Escribe tu código de invitación', 'Enter your invitation code')); }
+          if (j?.on) LS.set('tc_inv', cod); }
+        const pf = E.perfil = E.perfil || {}; Object.assign(pf, { nombre: nom || pf.nombre || '', idioma: idioma(), alta: pf.alta || hoyISO(), planElegido: 'pro', periodo: 'mes' }); await guardar();
+        if (conCuenta && !cuenta() && !await abrirCuenta('alta', co, cl, pf.nombre, { edad: !!$('ev2-edad')?.checked })) return; // el aviso ya lo da abrirCuenta: se queda aquí para corregir
+        E.ev2 = null; E.propuestas = []; ir('hoy'); if (conCuenta) toast(t('Cuenta creada: tu clóset ya se guarda', 'Account created: your closet is being saved'));
+      } finally { b.disabled = false; }
+    };
+    // pintar un paso: la barra, «Atrás», el paso y el foco en su título
+    const EV2_PINTA = [null, ev2Ropa, ev2Estilo, ev2Uso, ev2Ciudad, ev2EsperaHtml, ev2Resultado, ev2Cuenta];
+    const ev2Pintar = () => {
+      const s = E.ev2, c = $('ev2-cuerpo'), barra = ev2Pant.querySelector('.ev2-barra');
+      barra.setAttribute('aria-valuenow', s.paso); barra.setAttribute('aria-label', t(`Paso ${s.paso} de ${EV2_PASOS}`, `Step ${s.paso} of ${EV2_PASOS}`)); barra.firstElementChild.style.width = `${s.paso / EV2_PASOS * 100}%`;
+      $('ev2-atras').setAttribute('aria-label', t('Atrás', 'Back'));
+      c.innerHTML = EV2_PINTA[s.paso](); c.classList.remove('ev2-va', 'ev2-vuelve'); void c.offsetWidth; c.classList.add(s.dir < 0 ? 'ev2-vuelve' : 'ev2-va');
+      ev2Pant.scrollTop = 0;
+      if (s.paso === 5) ev2Preparar(); else if (s.paso === 7) ev2CuentaLista(); else if (s.paso === 3) ev2Probar(); else if (s.paso === 2) ev2AvSrcs().forEach(u => cargaImg(u).catch(() => 0));
+      c.querySelector('h1')?.focus({ preventScroll: true });
+    };
+    const ev2Ir = (paso, dir = 1) => { clearTimeout(E.ev2.tPasar); clearTimeout(E.ev2.tProbar); Object.assign(E.ev2, { paso, dir }); ev2Pintar(); };
+    const ev2Pasar = paso => { const s = E.ev2; clearTimeout(s.tPasar); s.tPasar = setTimeout(() => { if (E.pantalla === 'ev2' && E.ev2 === s) ev2Ir(paso); }, 160); }; // lo tocado se ve marcado un instante
+    const ev2GuardarCiudad = async () => { const s = E.ev2, v = ($('ev2-ciudad')?.value || '').trim(), pf = E.perfil = E.perfil || {};
+      if (v && v !== pf.ciudad) { pf.ciudad = v; delete pf.lat; delete pf.lon; pf.lugar = ''; await guardar(); } // la ciudad escrita manda sobre una ubicación de antes
+      s.ciudad = v; s.tiempo = v || pf.lat ? cargarTiempo(!!v).catch(() => null) : null; ev2Ir(5); };
+    const ev2Ubicar = b => {
+      if (!navigator.geolocation) return toast(t('Tu navegador no da la ubicación', 'Your browser gives no location'));
+      b.disabled = true;
+      navigator.geolocation.getCurrentPosition(async p => { b.disabled = false; const s = E.ev2; if (!s || E.pantalla !== 'ev2' || s.paso !== 4) return;
+        E.perfil = Object.assign(E.perfil || {}, { lat: p.coords.latitude, lon: p.coords.longitude, ciudad: '', lugar: '' }); s.ciudad = ''; await guardar(); s.tiempo = cargarTiempo(true).catch(() => null); ev2Ir(5); },
+      () => { b.disabled = false; toast(t('Sin permiso de ubicación: escribe la ciudad', 'No location permission: type the city')); }, { timeout: 15000, maximumAge: 600000 });
+    };
+    // al entrar desde la portada (o desde «¿Aún no tienes cuenta?») se empieza por el paso 1, con lo ya elegido marcado; al salir, la espera no sigue
+    const irAntesEv2 = ir;
+    ir = function (n, d) {
+      const de = E.pantalla;
+      if (n === 'ev2' && de !== 'ev2') { if (!E.ev2) E.ev2 = ev2Nuevo(); if (de === 'inicio' || de === 'entrar') Object.assign(E.ev2, { paso: 1, dir: 1 }); }
+      if (n !== 'ev2' && E.ev2) { E.ev2.vuelta++; clearTimeout(E.ev2.tPasar); clearTimeout(E.ev2.tProbar); }
+      irAntesEv2(n, d);
+      if (n === 'ev2') ev2Pintar();
+    };
+    ev2Pant.addEventListener('click', async e => {
+      const b = e.target.closest('button'), s = E.ev2; if (!b || !s) return;
+      if (b.id === 'ev2-atras') { s.vuelta++; return s.paso <= 1 ? ir('inicio') : ev2Ir(s.paso === 5 || s.paso === 6 ? 4 : s.paso - 1, -1); } // del resultado se vuelve a la ciudad, sin pasar por la espera
+      if (b.dataset.ev2ropa) { s.ropa = b.dataset.ev2ropa; ev2Marcar(b); E.perfil = Object.assign(E.perfil || {}, { ropa: s.ropa, ropaVista: 1 }); try { localStorage.setItem('tc_ropa_vista', '1'); } catch (x) { }
+        E.inspG = null; E.propuestas = []; await guardar(); return ev2Pasar(2); }
+      if (b.dataset.ev2est) { const k = b.dataset.ev2est, el = s.estilos;
+        if (!el.includes(k) && el.length >= EV2_MAX) return toast(t('Como mucho tres. Quita uno para elegir otro.', 'Three at most. Remove one to pick another.'));
+        s.estilos = el.includes(k) ? el.filter(x => x !== k) : [...el, k]; const on = s.estilos.includes(k); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+        const c = ev2Pant.querySelector('.ev2-cuenta'); if (c) c.innerHTML = ev2CuentaEst(); return; }
+      if (b.dataset.ev2uso) { s.uso = b.dataset.ev2uso; ev2Marcar(b); E.perfil = Object.assign(E.perfil || {}, { usoRopa: s.uso }); E.propuestas = []; E.generados = []; await guardar(); return ev2Pasar(4); }
+      if (b.dataset.ev2oc != null) { s.oc = +b.dataset.ev2oc; ev2Pant.querySelectorAll('[data-ev2oc]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        ev2Pant.querySelectorAll('.ev2-look').forEach((l, i) => { l.hidden = i !== s.oc; }); return; }
+      if (b.dataset.ev2ubic != null) return ev2Ubicar(b);
+      if (b.dataset.ev2luego != null) { s.tiempo = E.perfil?.ciudad || E.perfil?.lat ? cargarTiempo().catch(() => null) : null; return ev2Ir(5); }
+      if (b.dataset.ev2sig != null) {
+        if (s.paso === 2) { const pf = E.perfil = E.perfil || {}; if ((pf.estilos || []).join() !== s.estilos.join()) { pf.estilos = [...s.estilos]; E.propuestas = []; E.generados = []; await guardar(); } return ev2Ir(3); }
+        if (s.paso === 4) return ev2GuardarCiudad();
+        if (s.paso === 6) return ev2Ir(7);
+      }
+      if (b.dataset.ev2crear != null) return ev2Terminar(true, b);
+      if (b.dataset.ev2sin != null) return ev2Terminar(false, b);
+    });
+    // Intro en un campo: la ciudad sigue; en la cuenta, crea
+    ev2Pant.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.matches('input:not([type=checkbox])')) return; e.preventDefault(); ev2Pant.querySelector(E.ev2?.paso === 7 ? '[data-ev2crear]' : '[data-ev2sig]')?.click(); });
+    window.atPrueba && (window.atPrueba.ev2 = { looks: w => ev2Looks(w), demo: EV2_DEMO }); // herramientas/pruebas/probar-entrada-v2.mjs
+  }
 
   /* ---------- repintar cuando llegan las fotos de catálogo ---------- */
   let rt; window.stRepintar = () => { clearTimeout(rt); rt = setTimeout(() => cuandoQuieto(() => {

@@ -242,6 +242,12 @@ const ESPERA = true; // 23/11, 15:0x: encendida (Brevo con permiso de contactos,
 // siempre. ALTA_CAPTCHA: el captcha de Cloudflare (Turnstile) al crear la cuenta y al pedir otro código. ALTA_EDAD: la casilla «Tengo 18 años o más y acepto la política
 // de privacidad». Para encenderlos: primero se publica la app con true y después, en el servidor, TURNSTILE_ON y EDAD_ON = "1" (al revés, la app de antes no podría dar de alta)
 const ALTA_CAPTCHA = false, ALTA_EDAD = false;
+// 15/12 (Gabriela, panel, sobre el estudio de Closfi de Mercado, equipo/mercado/2026-12-15-closfi.md: «hazlo como veas, no copiemos, solo mejoremos lo que tenemos con esa
+// información, fieles a nuestro estilo, y me enseñas»): la entrada nueva (portada con «Empezar», cuatro preguntas de un toque, «Tu estilo» con ropa de ejemplo y la cuenta
+// al final), APAGADA. Con false, la app es la de siempre; en local (localhost o 127.0.0.1) se ve con ?entrada=2. Se pinta en at.js, bloque «ENTRADA NUEVA»;
+// detalle y prueba en equipo/producto/entrada-v2/LEEME.md
+const ENTRADA_V2 = false;
+const EV2 = ENTRADA_V2 || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('entrada') === '2');
 // clave pública del widget «TuCloset alta» (vacía mientras no esté dado de alta: herramientas/turnstile-alta.sh); en localhost, la de pruebas de Cloudflare, que siempre pasa
 const TURNSTILE_SITE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '1x00000000000000000000AA' : '';
 let ORIGEN = ''; // 09/11: la red desde la que llegó esta visita (?o=ig|tt|pin…); vive solo mientras la página está abierta
@@ -2015,6 +2021,7 @@ function generarLooksAuto(n, plan) {
 
 /* ---------- navegación ---------- */
 const SIN_TABS = ['inicio', 'alta', 'entrar', 'planes', 'silueta', 'cuerpo', 'estilo', 'anadir', 'nuevo-look', 'subir'];
+if (EV2) SIN_TABS.push('ev2'); // 15/12: la entrada nueva, sin la barra de abajo (at.js, «ENTRADA NUEVA»)
 function ir(nombre, datos) {
   quitarToast();
   if (nombre === 'inicio' && !$('intro')) $('p-inicio').classList.add('aparece');

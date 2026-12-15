@@ -991,3 +991,94 @@ html.at #p-nuevo-look.nl-a2 #nl-guardar { flex: none; width: auto; }
 html.at #nl-prendas .at-cel { position: relative; }
 html.at #nl-prendas .at-cel.sel::after { content: "✓"; position: absolute; right: 4px; top: 4px; width: 20px; height: 20px; background: var(--tinta); color: var(--fondo); font-size: 12px; line-height: 1; display: grid; place-items: center; }
 html.at #p-nuevo-look .at-elegir { margin-left: -18px; margin-right: -18px; } /* 12/12: esta pantalla tiene 18 px de margen (.con-margen); las capas, 20 */
+
+/* ---------- ENTRADA NUEVA (15/12/2026; solo con ENTRADA_V2 de app.js, o ?entrada=2 en local; at.js, «ENTRADA NUEVA»; equipo/producto/entrada-v2/LEEME.md).
+   Una pregunta por pantalla, barra fina arriba y «Atrás»; tarjetas cuadradas con borde fino; lo elegido, en nogal y con la marca ✓ de «Crear un look»;
+   el dorado solo en la barra, en la raya de la ocasión elegida y en las muestras; colores con variables, para que el modo oscuro salga solo.
+   15/12, tarde (Gabriela, al ver las capturas: «que no recortes los outfits, que el fondo no sea gris, que no se vea cargado, que aparezca algún avatar
+   predeterminado probándose ropa»): las fotos enteras (contain, con aire), sobre blanco; dos estilos por fila y sin la tira de colores; el avatar de muestra
+   en «¿Cómo quieres tus looks?»; en «Tu estilo», un look grande y la ocasión debajo ---------- */
+html.at #p-ev2.activa { display: flex; flex-direction: column; }
+html.at .ev2-cab { position: sticky; top: 0; z-index: 3; flex: none; display: flex; align-items: center; height: calc(54px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 6px 0; background: var(--fondo); }
+html.at .ev2-barra { position: absolute; left: 0; right: 0; top: env(safe-area-inset-top, 0px); height: 2px; background: var(--linea); }
+html.at .ev2-barra i { display: block; width: 0; height: 100%; background: var(--oro); transition: width .25s ease-out; }
+html.at .ev2-atras { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--tinta); cursor: pointer; }
+html.at .ev2-atras svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+html.at .ev2-cuerpo { flex: 1 0 auto; display: flex; flex-direction: column; width: 100%; max-width: 440px; margin: 0 auto; padding: 0 24px calc(24px + env(safe-area-inset-bottom, 0px)); text-align: center; }
+html.at .ev2-cuerpo:has(.ev2-fijo) { padding-bottom: 0; }
+html.at .ev2-arriba h1 { margin: 6px 0 0; font: 400 30px/1.15 var(--f-marca); color: var(--tinta); text-wrap: balance; }
+html.at .ev2-sub { margin: 10px auto 0; max-width: 40ch; font-size: 15px; line-height: 1.45; color: var(--sec); text-wrap: balance; }
+html.at .ev2-medio { margin-top: 28px; }
+html.at .ev2-pie { margin-top: auto; padding-top: 28px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+html.at .ev2-pie .boton { width: 100%; max-width: 320px; }
+html.at .ev2-nota { margin: 10px auto 0; max-width: 36ch; font-size: 13px; line-height: 1.45; color: var(--sec); }
+/* al cambiar de paso, 220 ms; con «reducir movimiento», sin nada */
+html.at .ev2-va { animation: ev2-va .22s ease-out both; }
+html.at .ev2-vuelve { animation: ev2-vuelve .22s ease-out both; }
+@keyframes ev2-va { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes ev2-vuelve { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { html.at .ev2-va, html.at .ev2-vuelve { animation: none; } html.at .ev2-barra i { transition: none; } html.at .ev2-tar, html.at .ev2-es { transition: none; } }
+/* las tarjetas: un toque (se encogen un poco al pulsar); lo elegido, en nogal y con la marca */
+html.at .ev2-tar { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 44px; padding: 0; border: 1px solid var(--linea); border-radius: 0; background: var(--fondo); color: var(--tinta); font: inherit; text-align: center; cursor: pointer; transition: transform .12s ease, border-color .12s ease; }
+html.at .ev2-tar:active, html.at .ev2-es:active { transform: scale(.97); }
+html.at .ev2-tar.on { border-color: var(--tinta); box-shadow: inset 0 0 0 1px var(--tinta); }
+html.at .ev2-ok { display: none; position: absolute; right: 6px; top: 6px; z-index: 1; width: 22px; height: 22px; background: var(--tinta); color: var(--fondo); font-size: 13px; line-height: 22px; text-align: center; }
+html.at .ev2-ok::after { content: '✓'; }
+html.at .on .ev2-ok { display: block; }
+/* las fotos de los estilos (muestra/ev2-est-*.webp, con el fondo pasado a blanco): enteras, con aire alrededor y sobre blanco, nunca recortadas */
+html.at .ev2-fotos, html.at .ev2-foto { position: relative; display: block; width: 100%; aspect-ratio: 3 / 4; background: #fff; }
+html.at .ev2-fotos img, html.at .ev2-foto img { position: absolute; left: 7%; top: 5.25%; width: 86%; height: 89.5%; object-fit: contain; } /* la foto no estira la caja: 7 % de aire igual a los cuatro lados */
+/* 1 · ropa: Mujer y Hombre con su look entero; «Las dos», una fila de texto debajo */
+html.at .ev2-ropa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+html.at .ev2-ropa .ev2-tar { padding-bottom: 14px; }
+html.at .ev2-ropa .ev2-tar b { display: block; margin-top: 8px; font: 400 19px/1.1 var(--f-marca); color: var(--tinta); }
+html.at .ev2-ropa .ev2-dos { grid-column: 1 / -1; flex-direction: row; justify-content: center; min-height: 52px; padding: 0 40px; }
+html.at .ev2-ropa .ev2-dos b { margin: 0; }
+html.at .ev2-ropa .ev2-dos .ev2-ok { top: 50%; right: 12px; margin-top: -11px; }
+/* 2 · estilos: dos por fila, como en Mi estilo, con la foto entera y el nombre; «Seguir» fijo abajo */
+html.at .ev2-est { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 18px; }
+html.at .ev2-est > :last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 9px); }
+html.at .ev2-es { display: block; min-width: 0; padding: 0 0 2px; border: 0; background: none; color: var(--tinta); font: inherit; text-align: center; cursor: pointer; transition: transform .12s ease; }
+html.at .ev2-foto { outline: 1px solid var(--linea); }
+html.at .ev2-es.on .ev2-foto { outline: 2px solid var(--tinta); outline-offset: 2px; }
+html.at .ev2-es b { display: block; margin-top: 9px; font: 400 19px/1.15 var(--f-marca); color: var(--tinta); overflow-wrap: anywhere; }
+html.at .ev2-fijo { position: sticky; bottom: 0; z-index: 2; margin: 0 -24px; padding: 12px 24px calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--fondo); border-top: 1px solid var(--linea); }
+html.at .ev2-cuenta { min-height: 1.45em; margin: 0 0 8px; font-size: 13px; line-height: 1.45; color: var(--sec); }
+html.at .ev2-cuenta b { font-weight: 500; color: var(--tinta); }
+/* 3 · cómo quieres tus looks: el avatar de muestra probándose looks (muestra/ev2-av-*.webp, persona inventada) y una fila por opción */
+html.at .ev2-avatar { display: flex; flex-direction: column; align-items: center; margin-top: 20px; }
+html.at .ev2-av-caja { position: relative; display: block; width: 100%; height: clamp(150px, 25vh, 214px); }
+html.at .ev2-av-caja img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .28s ease; }
+html.at .ev2-av-caja img.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { html.at .ev2-av-caja img, html.at .ev2-av-caja img.on { opacity: 0; transition: none; } html.at .ev2-av-caja img:last-child { opacity: 1; } }
+html.at .ev2-av-t { margin-top: 8px; font-size: 12px; line-height: 1.3; letter-spacing: .02em; color: var(--sec); }
+html.at .ev2-avatar + .ev2-medio { margin-top: 20px; }
+html.at .ev2-uso { display: grid; gap: 10px; }
+html.at .ev2-uso .ev2-tar { align-items: flex-start; justify-content: center; min-height: 60px; padding: 10px 40px 10px 14px; text-align: left; }
+html.at .ev2-uso .ev2-tar b { font: 400 16px/1.2 var(--f); color: var(--tinta); }
+html.at .ev2-uso .ev2-tar span:not(.ev2-ok) { margin-top: 3px; font-size: 13px; line-height: 1.35; color: var(--sec); }
+html.at .ev2-uso .ev2-ok { top: 50%; right: 12px; margin-top: -11px; }
+/* 4 y 7 · campos (los del alta de siempre, a 44 px de alto) */
+html.at .ev2-campos { display: grid; gap: 26px; justify-items: center; width: 100%; max-width: 320px; margin-left: auto; margin-right: auto; }
+html.at .ev2-campos .ac-campo input { height: 44px; }
+html.at .ev2-ubic { gap: 6px; margin-top: -10px; font-size: 14px; }
+html.at .ev2-ubic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+html.at .ev2-campos .pm-cas { width: 100%; max-width: 300px; }
+/* 5 · la espera, con el armario dorado de la carga */
+html.at .ev2-espera { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60vh; }
+html.at .ev2-espera h1 { margin: 0; font: 400 24px/1.2 var(--f-marca); color: var(--tinta); }
+/* 6 · tu estilo: la paleta, un look grande sobre blanco (entero, con aire) y las tres ocasiones debajo; la elegida, en nogal con la raya dorada */
+html.at .ev2-paleta { display: flex; justify-content: center; gap: 8px; margin: 16px 0 0; }
+html.at .ev2-paleta i { display: block; width: 24px; height: 24px; box-shadow: inset 0 0 0 1px var(--linea); }
+html.at .ev2-res { display: flex; flex-direction: column; align-items: center; margin-top: 22px; }
+html.at .ev2-look { width: min(236px, 100%); height: auto; aspect-ratio: 5 / 7; padding: 11.2% 10%; box-sizing: border-box; background: var(--fondo); outline: 1px solid var(--linea); }
+html.at .ev2-look[hidden] { display: none; }
+html.at .ev2-fig { width: 100%; height: 100%; }
+html.at .ev2-ocs { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+html.at .ev2-ocs button { min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; background: none; font: 400 12px/1 var(--f); letter-spacing: .12em; text-transform: uppercase; color: var(--sec); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 6px; text-decoration-thickness: 1.5px; cursor: pointer; }
+html.at .ev2-ocs button[aria-pressed="true"] { color: var(--tinta); font-weight: 500; text-decoration-color: var(--oro); }
+html.at .ev2-oc1 { margin: 12px 0 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--sec); }
+html.at .ev2-res + .ev2-nota { margin-top: 4px; }
+/* la portada: el idioma, con la letra pequeña de siempre y el toque de 44 px de alto */
+html.at #p-inicio.ev2-portada .idioma button { position: relative; }
+html.at #p-inicio.ev2-portada .idioma button::after { content: ''; position: absolute; left: -8px; right: -8px; top: -14px; bottom: -14px; }
