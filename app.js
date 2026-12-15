@@ -1946,10 +1946,16 @@ function zapatoPara(spec, ps) {
   if (!spec) return null; let mejor = null, mp = -Infinity; // 0.112: con zapatos subidos siempre devuelve uno suyo, aunque ninguno sea del tipo pedido
   // 08/11: en un look de deporte sin calzado, solo zapatillas de deporte suyas; si no tiene, las de muestra (antes salían unos tacones)
   const zs = activas().filter(p => p.tipo === 'Calzado' && (!spec.deporte || (typeof Motor !== 'undefined' && Motor.aptoDeporte({ p, _f: Motor.ficha(p) }))));
+  // 15/12 (captura del ep. 2: en «Evento · Gala» salían sus botines planos de suela gruesa con «Lo ideal para este plan: tacones negros», teniendo sandalias
+  // de tacón negras; Gabriela, grupo, 14/12, 4202: «la ropa que le pones para una boda en botas»): sin tildes al comparar el nombre («tacón» no casaba con
+  // «tacon»), y en un plan con matiz manda lo que pide su subocasión (calzado_si, +3) frente a lo que prohíbe (calzado_no, −3); bajo techo, sin el castigo del frío
+  const sinT = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, ''), Sb = spec.sub && typeof Motor !== 'undefined' ? [].concat(Motor.R?.subocasiones?.lista || Motor.R?.subocasiones || []).find(x => x?.id === spec.sub) : null;
+  const subZ = z => { if (!Sb) return 0; const st = Motor.ficha(z).subtipo; return (Sb.calzado_si || []).includes(st) ? 3 : (Sb.calzado_no || []).includes(st) ? -3 : 0; };
+  const techo = !!Sb && ['E1', 'E2', 'E3', 'E4', 'N2', 'N4', 'V4', 'E7'].includes(Sb.base || Sb.id);
   for (const z of zs) {
-    const n = `${z.nombre || ''} ${z.x || ''}`.toLowerCase(), tipo = (spec.tipo || '').toLowerCase().replace(/s$/, '').replace(/e$/, '');
-    let s = (tipo && n.includes(tipo.slice(0, 5)) ? 1.2 : 0) + (spec.color && (z.color || '').toLowerCase().startsWith(spec.color.slice(0, 4)) ? .5 : 0) + afinZapato(z, ps, E.tiempo?.t) * .3
-      + (spec.sub ? (estDe(z).form || 3) * .5 : 0); // 15/11: en un plan con matiz que ninguno suyo cumple, el más arreglado (para una gala, mejor unos botines que unas zapatillas)
+    const n = sinT(`${z.nombre || ''} ${z.x || ''}`.toLowerCase()), tipo = sinT((spec.tipo || '').toLowerCase()).replace(/s$/, '').replace(/e$/, '');
+    let s = (tipo && n.includes(tipo.slice(0, 5)) ? 1.2 : 0) + (spec.color && (z.color || '').toLowerCase().startsWith(spec.color.slice(0, 4)) ? .5 : 0) + afinZapato(z, ps, techo ? null : E.tiempo?.t) * .3
+      + (spec.sub ? (estDe(z).form || 3) * .5 + subZ(z) : 0); // 15/11: en un plan con matiz que ninguno suyo cumple, el más arreglado (para una gala, mejor unos botines que unas zapatillas)
     if (s > mp) { mp = s; mejor = z; }
   }
   return mejor;
