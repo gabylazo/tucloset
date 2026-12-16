@@ -433,7 +433,7 @@ html.at .at-insp-a { font-size: 12.5px; line-height: 1.3; letter-spacing: .04em;
 html.at .at-insp h1 + .at-insp-a { margin: 4px 0 0; }
 html.at .at-insp-g { margin: 14px 0 6px; }
 html.at .at-insp-lista .at-insp-f { width: 104px; height: 138px; margin: 4px 0 6px; }
-html.at .at-insp-f { display: block; width: 100%; max-width: 220px; aspect-ratio: 3 / 4; height: auto; object-fit: cover; margin: 16px auto 0; background: #F4F3F1; }
+html.at .at-insp-f { display: block; width: 100%; max-width: 220px; aspect-ratio: 3 / 4; height: auto; object-fit: cover; margin: 16px auto 0; background: #FFFFFF; } /* 16/12 (Gabriela: «a lo de inspirarte en… quitar el fondo gris, que sea blanco»): fondo blanco; las fotos, blanqueadas (equipo/producto/guia-1612/blanquear-inspira.py) */
 html.at .at-insp-legal { font-size: 12px; line-height: 1.4; color: var(--sec); margin: 18px auto 0; max-width: 320px; }
 html.at .at-ropa { display: flex; flex-direction: column; align-items: center; justify-content: center; }
 html.at .at-ropa .at-ropa-ops { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 28px 0 18px; }
@@ -789,7 +789,7 @@ html.at:not(.oscuro) .ag-mini img.at-p { mix-blend-mode: multiply; } /* 13/11: l
    En oscuro no cambia nada. Con el foco del teclado manda el aro dorado de siempre. */
 html.at:not(.oscuro) { --baldosa: #FFFFFF; }
 html.at:not(.oscuro) #p-closet #pared, html.at:not(.oscuro) .at-con-rej { gap: 0; }
-html.at:not(.oscuro) :is(.at-bal, .at-cel, .at-foto, .at-cap-p, .at-conp-n img, .av-t, .at-cp-elegida img, .at-cm-guia, .at-cm-prenda, .at-cm-parb img, .at-cam-actual img, .at-rc-f img, .at-rc-l img, .at-rc-hueco, .ag-mini, .dg-mini, .gs-f, #nl-prendas button):not(:focus-visible) { outline: 1px solid var(--raya); outline-offset: -.5px; }
+html.at:not(.oscuro) :is(.at-bal, .at-cel, .at-foto, .at-cap-p, .at-conp-n img, .av-t, .at-cp-elegida img, .at-cm-guia, .at-cm-prenda, .at-cm-parb img, .at-cam-actual img, .at-rc-f img, .at-rc-l img, .at-rc-hueco, .ag-mini, .dg-mini, .gs-f, #nl-prendas.elegir button):not(:focus-visible) { outline: 1px solid var(--raya); outline-offset: -.5px; } /* 16/12: #nl-prendas.elegir (la rejilla vieja); con el «Crear un look» nuevo las celdas son .at-cel y la fila de tipos va sin recuadro, como en el Clóset */
 
 /* 14/11 (Sheila, 2277): el armario de carga (cargaIco) en el sitio del avatar mientras se crea y en «Vistiéndote…»; ya no late el bloque entero, se mueven las puertas */
 html.at .av-vacio .tc-carga svg { width: 100%; height: 100%; stroke: var(--oro-t); stroke-width: 1.2; }
@@ -991,6 +991,14 @@ html.at #p-nuevo-look.nl-a2 #nl-guardar { flex: none; width: auto; }
 html.at #nl-prendas .at-cel { position: relative; }
 html.at #nl-prendas .at-cel.sel::after { content: "✓"; position: absolute; right: 4px; top: 4px; width: 20px; height: 20px; background: var(--tinta); color: var(--fondo); font-size: 12px; line-height: 1; display: grid; place-items: center; }
 html.at #p-nuevo-look .at-elegir { margin-left: -18px; margin-right: -18px; } /* 12/12: esta pantalla tiene 18 px de margen (.con-margen); las capas, 20 */
+/* 16/12 (Gabriela, panel: «quita los cuadrados esos de los botones… si ya elegiste unos zapatos que no te deje seleccionar otro, que salga en rojo»): en «Crear un
+   look», la fila de tipos sin recuadro (como en el Clóset) y lo que ya no cabe con lo elegido, atenuado y con un círculo tachado en el rojo de borrar de la app
+   (#8E3B2E, 7,6:1 sobre blanco; en oscuro, #E8776B en oscuro-mano.css). Al tocarlo, la línea del motivo (nlMotivo de at.js) */
+html.at #p-nuevo-look .at-cats button { outline: 0; border: 0; background: none; box-shadow: none; }
+html.at #p-nuevo-look .at-cats button:focus-visible { outline: 2px solid var(--tinta); outline-offset: -2px; }
+html.at #nl-prendas .at-cel.nl-no { cursor: not-allowed; }
+html.at #nl-prendas .at-cel.nl-no img { opacity: .28; filter: grayscale(.6); }
+html.at #nl-prendas .at-cel.nl-no::after { content: ''; position: absolute; right: 6px; top: 6px; width: 22px; height: 22px; box-sizing: border-box; border: 2px solid var(--no, #8E3B2E); border-radius: 50%; background: linear-gradient(45deg, transparent calc(50% - 1px), var(--no, #8E3B2E) calc(50% - 1px), var(--no, #8E3B2E) calc(50% + 1px), transparent calc(50% + 1px)), var(--fondo); }
 
 /* ---------- ENTRADA NUEVA (15/12/2026; solo con ENTRADA_V2 de app.js, o ?entrada=2 en local; at.js, «ENTRADA NUEVA»; equipo/producto/entrada-v2/LEEME.md).
    Una pregunta por pantalla, barra fina arriba y «Atrás»; tarjetas cuadradas con borde fino; lo elegido, en nogal y con la marca ✓ de «Crear un look»;
@@ -1045,19 +1053,24 @@ html.at .ev2-es b { display: block; margin-top: 9px; font: 400 19px/1.15 var(--f
 html.at .ev2-fijo { position: sticky; bottom: 0; z-index: 2; margin: 0 -24px; padding: 12px 24px calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--fondo); border-top: 1px solid var(--linea); }
 html.at .ev2-cuenta { min-height: 1.45em; margin: 0 0 8px; font-size: 13px; line-height: 1.45; color: var(--sec); }
 html.at .ev2-cuenta b { font-weight: 500; color: var(--tinta); }
-/* 3 · cómo quieres tus looks: el avatar de muestra probándose looks (muestra/ev2-av-*.webp, persona inventada) y una fila por opción */
-html.at .ev2-avatar { display: flex; flex-direction: column; align-items: center; margin-top: 20px; }
-html.at .ev2-av-caja { position: relative; display: block; width: 100%; height: clamp(150px, 25vh, 214px); }
+/* 3 · ¿para qué te vistes más?: el avatar de muestra (muestra/ev2-av-*.webp, persona inventada) se pone el look de la ocasión que se toca; las seis ocasiones,
+   de dos en dos, con su icono; «Seguir» y «Más tarde» abajo (15/12, noche: antes, «¿Cómo quieres tus looks?», con cuatro filas de texto) */
+/* 15/12, noche (Gabriela, al ver la simulación: «que los avatares se vean más grandes»): el avatar es lo protagonista y ocupa el hueco que quedaba entre las
+   tarjetas y «Seguir»: el alto de la pantalla menos lo demás (a 390 × 844, unos 370 px, el doble que antes); entero (contain), sin fondo; a partir de 220 px
+   desplaza la pantalla y «Seguir» se alcanza bajando. Las tarjetas, más bajas (48 px) */
+html.at .ev2-avatar { display: flex; flex-direction: column; align-items: center; margin-top: 10px; }
+html.at .ev2-av-caja { position: relative; display: block; width: 100%; height: clamp(220px, calc(100vh - var(--ev2-av-resto, 476px)), 480px); height: clamp(220px, calc(100dvh - var(--ev2-av-resto, 476px)), 480px); }
 html.at .ev2-av-caja img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .28s ease; }
 html.at .ev2-av-caja img.on { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { html.at .ev2-av-caja img, html.at .ev2-av-caja img.on { opacity: 0; transition: none; } html.at .ev2-av-caja img:last-child { opacity: 1; } }
-html.at .ev2-av-t { margin-top: 8px; font-size: 12px; line-height: 1.3; letter-spacing: .02em; color: var(--sec); }
-html.at .ev2-avatar + .ev2-medio { margin-top: 20px; }
-html.at .ev2-uso { display: grid; gap: 10px; }
-html.at .ev2-uso .ev2-tar { align-items: flex-start; justify-content: center; min-height: 60px; padding: 10px 40px 10px 14px; text-align: left; }
-html.at .ev2-uso .ev2-tar b { font: 400 16px/1.2 var(--f); color: var(--tinta); }
-html.at .ev2-uso .ev2-tar span:not(.ev2-ok) { margin-top: 3px; font-size: 13px; line-height: 1.35; color: var(--sec); }
-html.at .ev2-uso .ev2-ok { top: 50%; right: 12px; margin-top: -11px; }
+@media (prefers-reduced-motion: reduce) { html.at .ev2-av-caja img { transition: none; } }
+html.at .ev2-av-t { margin-top: 4px; font-size: 12px; line-height: 1.3; letter-spacing: .02em; color: var(--sec); }
+html.at .ev2-avatar + .ev2-medio { margin-top: 12px; }
+html.at .ev2-pie.ev2-pie-c { padding-top: 14px; }
+html.at .ev2-ocf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+html.at .ev2-ocf .ev2-tar { justify-content: center; gap: 3px; min-height: 48px; padding: 5px 6px; }
+html.at .ev2-ocf .ev2-tar .at-ic { flex: none; width: 18px; height: 18px; color: var(--tinta); }
+html.at .ev2-ocf .ev2-tar b { max-width: 100%; font: 400 14px/1.25 var(--f); color: var(--tinta); white-space: nowrap; }
+html.at .ev2-ocf .ev2-ok { width: 18px; height: 18px; line-height: 18px; font-size: 11px; top: 4px; right: 4px; }
 /* 4 y 7 · campos (los del alta de siempre, a 44 px de alto) */
 html.at .ev2-campos { display: grid; gap: 26px; justify-items: center; width: 100%; max-width: 320px; margin-left: auto; margin-right: auto; }
 html.at .ev2-campos .ac-campo input { height: 44px; }
@@ -1079,6 +1092,116 @@ html.at .ev2-ocs button { min-width: 44px; min-height: 44px; padding: 0 8px; bor
 html.at .ev2-ocs button[aria-pressed="true"] { color: var(--tinta); font-weight: 500; text-decoration-color: var(--oro); }
 html.at .ev2-oc1 { margin: 12px 0 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--sec); }
 html.at .ev2-res + .ev2-nota { margin-top: 4px; }
+/* 7 · la línea del avatar, en «Guarda tu clóset» (15/12, noche: «indicar en la apertura lo de las fotos para el avatar») */
+html.at .ev2-avl { margin: 22px auto 0; max-width: 40ch; font-size: 12.5px; line-height: 1.4; color: var(--sec); text-wrap: balance; }
+/* Hoy: el aviso de las fotos al llegar a 10 prendas, una vez; el texto y, debajo, «Subir mis fotos» y «Ahora no» */
+html.at .ev2-avf { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; margin: 2px 16px 0; }
+html.at .ev2-avf p { flex: 1 0 100%; margin: 4px 0 0; font-size: 13px; line-height: 1.35; color: var(--tinta); text-align: center; text-wrap: balance; }
+html.at .ev2-avf .ev2-avf-no { color: var(--sec); text-decoration-color: currentColor; }
 /* la portada: el idioma, con la letra pequeña de siempre y el toque de 44 px de alto */
 html.at #p-inicio.ev2-portada .idioma button { position: relative; }
 html.at #p-inicio.ev2-portada .idioma button::after { content: ''; position: absolute; left: -8px; right: -8px; top: -14px; bottom: -14px; }
+/* 15/12 · 16 cambios aprobados por Gabriela (equipo/producto/16cambios-1512/) */
+/* cambio 12: las preguntas del primer día en una sola ventana (#at-ropa.at-pd) */
+html.at .at-pd h2.at-pd-t { margin: 26px 0 10px; font: 400 15px/1.3 var(--f); letter-spacing: .04em; color: var(--tinta); text-align: center; }
+html.at .at-pd .at-pd-ops { margin: 0 0 4px; flex-wrap: nowrap; }
+html.at .at-pd .at-pd-ops .at-uso-b { min-height: 44px; padding: 0 12px; font-size: 14px; color: var(--tinta); }
+html.at .at-pd .at-pd-ops .at-uso-b[aria-pressed="true"] { color: var(--fondo); }
+html.at .at-pd .at-pd-ops + .at-enlace { margin-top: 22px; }
+/* cambio 9: «Estado» de la ficha, desplegado debajo de los iconos */
+html.at .at-estado-l { margin: 16px 20px 0; padding: 12px 0 2px; border-top: 1px solid var(--raya); display: flex; flex-direction: column; align-items: center; }
+html.at .at-estado-l[hidden] { display: none; }
+html.at .at-estado-l .at-uso { margin: 0; flex-wrap: nowrap; } /* como «La uso para», justo encima */
+html.at .at-estado-l .at-enlace { margin-top: 4px; font-size: 14px; }
+/* cambio 8: las opciones de un look, cada icono con su palabra debajo (como la ficha); «Borrar», aparte y al final */
+html.at .at-acc-pal { width: 100%; max-width: 380px; gap: 4px; margin-top: 10px; align-items: flex-start; flex-wrap: nowrap; }
+html.at .at-acc-pal .at-ib { flex: 0 0 auto; min-width: 46px; gap: 4px; padding: 0 2px; font-size: 11.5px; line-height: 1.15; color: var(--sec); background: none; border: 0; cursor: pointer; }
+html.at .at-acc-pal .at-ib-c { width: 44px; height: 36px; }
+html.at .at-acc-pal .at-ib-c svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+html.at .at-acc-pal .at-ib-t { white-space: nowrap; } /* con seis (Puesto, Eleva, Prendas, Pareja, Calendario y Borrar) caben en 390 px sin partir palabras */
+html.at .at-acc-pal .at-ib[aria-pressed="true"] .at-ib-t, html.at .at-acc-pal .at-ib[aria-expanded="true"] .at-ib-t { color: var(--tinta); font-weight: 500; text-decoration: underline 2px var(--oro); text-underline-offset: 5px; }
+html.at .at-acc-pal .at-ib.probado svg { fill: var(--oro); stroke: var(--tinta); }
+html.at .at-acc-pal .at-ib.cargando svg { animation: av-lat 1.2s ease-in-out infinite; }
+html.at .at-acc-pal .at-acc-borrar { margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--raya); }
+@media (prefers-reduced-motion: reduce) { html.at .at-acc-pal .at-ib.cargando svg { animation: none; } }
+/* cambio 7: el panel «Prendas» (Quitar y Añadir) */
+html.at .at-pr-capa .at-pr-h { margin: 22px 0 2px; font: 400 20px/1.2 var(--f-marca); color: var(--tinta); text-align: left; }
+html.at .at-pr-capa .at-pr-h + .at-con-txt { text-align: left; margin: 2px 0 14px; font-size: 14px; }
+html.at .at-pr-capa h3.at-cam-sub { margin: 18px 0 8px; text-align: left; }
+html.at .at-pr-q .at-pr-menos { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--fondo, #fff); box-shadow: inset 0 0 0 1px rgba(74, 53, 38, .45); color: var(--tinta); }
+html.at .at-pr-q .at-pr-menos svg { width: 16px; height: 16px; }
+html.at .at-pr-orig { display: flex; justify-content: center; margin: 0 0 4px; }
+html.at .at-pr-orig .at-enlace { gap: 8px; color: var(--tinta); }
+html.at .at-pr-orig svg { width: 18px; height: 18px; flex: none; }
+/* cambio 7 en el viaje: cada look se toca entero (sin los tres iconos de 18 px); su panel, con el look y cuatro iconos con palabra; el editor «Prendas» con «Guardar» fijo abajo */
+html.at .at-vj-bal { cursor: pointer; }
+html.at .at-vj-bal:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+html.at .at-vj-menu-fig { margin: 8px auto 0; }
+html.at .at-vj-menu { margin: 18px auto 4px; }
+html.at .at-pr-capa .at-con-rej .at-cel.at-pr-q.on img { opacity: .3; }
+html.at .at-pr-capa .at-con-rej .at-cel.at-pr-q.on .at-pr-menos { background: var(--tinta); color: #fff; box-shadow: none; }
+html.at .at-pr-pie { position: sticky; bottom: 0; background: var(--fondo, #fff); padding: 12px 0 16px; }
+html.at .at-pr-pie .at-btn { display: flex; width: 100%; }
+html.at .at-vj-pie.at-acc-pal { margin: 18px auto 8px; }
+/* cambio 5: «Inspírate», dos caminos */
+html.at .at-insp-ops { display: grid; gap: 12px; margin: 18px 0 0; }
+html.at .at-insp-op { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; min-height: 72px; padding: 14px 16px; text-align: left; background: none; border: 1px solid rgba(74, 53, 38, .35); border-radius: 0; color: var(--tinta); cursor: pointer; }
+html.at .at-insp-op-t { display: flex; align-items: center; gap: 8px; font: 400 17px/1.2 var(--f); color: var(--tinta); }
+html.at .at-insp-op-s { font: 400 14px/1.35 var(--f); color: var(--sec); }
+html.at .at-insp-op:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+/* cambio 10: «Tu viaje», con «Ajustar la maleta (opcional)» plegado y la maleta de la carga (nogal y dorado) mientras se prepara */
+html.at .at-vj-aj { margin: 6px 0 0; border-top: 1px solid var(--raya); }
+html.at .at-vj-aj > summary { list-style: none; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; cursor: pointer; font: 400 15px/1.3 var(--f); color: var(--tinta); }
+html.at .at-vj-aj > summary::-webkit-details-marker { display: none; }
+html.at .at-vj-aj > summary::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid var(--sec); border-bottom: 1.5px solid var(--sec); transform: translateY(-2px) rotate(45deg); }
+html.at .at-vj-aj[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+html.at .at-vj-aj > summary:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+html.at .at-vj-prep { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52vh; gap: 14px; }
+html.at .at-vj-prep[hidden] { display: none; }
+html.at .at-vj-prep p { margin: 0; font: 400 22px/1.25 var(--f-marca); color: var(--tinta); text-align: center; }
+html.at .at-maleta { width: 72px; height: 72px; overflow: visible; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+html.at .at-maleta .at-maleta-cuerpo { stroke: var(--tinta); }
+html.at .at-maleta .at-maleta-oro { stroke: var(--oro); }
+html.at .at-maleta path, html.at .at-maleta rect, html.at .at-maleta circle { vector-effect: non-scaling-stroke; }
+html.at .at-maleta .at-maleta-tapa { transform-box: view-box; transform-origin: 40px 17px; animation: at-maleta-tapa 2.8s cubic-bezier(.45, 0, .2, 1) infinite; }
+html.at .at-maleta .at-maleta-ropa { opacity: 0; animation: at-maleta-ropa 2.8s cubic-bezier(.45, 0, .2, 1) infinite; }
+@keyframes at-maleta-tapa { 0%, 12%, 84%, 100% { transform: none; } 26%, 66% { transform: rotate(62deg); } }
+@keyframes at-maleta-ropa { 0%, 22% { opacity: 0; transform: translateY(-7px); } 32% { opacity: 1; transform: translateY(-3px); } 58% { opacity: 1; transform: translateY(13px); } 64%, 100% { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) { html.at .at-maleta .at-maleta-tapa, html.at .at-maleta .at-maleta-ropa { animation: none; } }
+/* cambio 9: los cinco iconos de la ficha en una sola fila */
+html.at #at-ficha .at-iconos .at-ib { flex: 1 1 0; min-width: 0; }
+
+/* 16/12 · GUÍA DE PRIMEROS PASOS (apagada: GUIA de app.js; en local, ?guia=1). Un foco con aro dorado sobre la pantalla de verdad, el resto en penumbra, y una
+   burbuja blanca de una línea con «2 de 6», «Saltar» y «Siguiente» (44 px). Cuadrada, como los botones de la marca. Con «reducir movimiento», sin animación */
+html.at .gu-capa { position: fixed; inset: 0; z-index: 140; }
+html.at .gu-foco { position: fixed; box-shadow: 0 0 0 200vmax rgba(26, 20, 16, .62); outline: 2px solid var(--oro); outline-offset: 0; pointer-events: none; }
+html.at .gu-burbuja { position: fixed; box-sizing: border-box; background: var(--fondo); color: var(--tinta); padding: 16px 16px 8px; box-shadow: 0 8px 28px rgba(26, 20, 16, .28); }
+html.at .gu-burbuja h2 { margin: 0 0 4px; font: 400 21px/1.15 var(--f-marca); color: var(--tinta); }
+html.at .gu-burbuja p { margin: 0 0 6px; font: 400 15px/1.35 var(--f); color: var(--tinta); }
+html.at .gu-pie { display: flex; align-items: center; gap: 4px; }
+html.at .gu-pie #gu-n { flex: 1; font: 400 13px/1 var(--f); color: var(--sec); letter-spacing: .02em; }
+html.at .gu-pie button { min-height: 44px; min-width: 44px; padding: 0 14px; font: 500 12px/1 var(--f); letter-spacing: .14em; text-transform: uppercase; border: 0; border-radius: 0; cursor: pointer; }
+html.at .gu-saltar { background: none; color: var(--sec); }
+html.at .gu-sig { background: var(--tinta); color: var(--fondo); }
+html.at .gu-pie button:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+html.at .gu-sig:focus-visible { outline-color: var(--oro-g, #B48B35); }
+html.at .gu-flecha { position: fixed; width: 14px; height: 14px; background: var(--fondo); transform: rotate(45deg); }
+@media (prefers-reduced-motion: no-preference) {
+  html.at .gu-burbuja, html.at .gu-flecha { animation: gu-entra .22s ease-out both; }
+  @keyframes gu-entra { from { opacity: 0; } to { opacity: 1; } }
+}
+
+/* 16/12 (Gabriela: «que en las estaciones esté la opción de crear look»): en «Otra estación», «Crear un look» con su icono y sin recuadro, como las filas de
+   encima; en «Crear un look» abierto desde ahí, la estación y su temperatura típica en una línea */
+html.at .at-est-crear { display: flex; justify-content: center; margin: 2px 0 6px; }
+html.at .at-est-crear button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; background: none; border: 0; font: 500 12px/1 var(--f); letter-spacing: .14em; text-transform: uppercase; color: var(--tinta); cursor: pointer; }
+html.at .at-est-crear button .at-ic, html.at .at-est-crear button svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.4; }
+html.at .at-est-crear button:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+html.at #p-nuevo-look .nl-est { margin: 0 0 6px; font: 400 14px/1.35 var(--f); color: var(--sec); text-align: center; }
+
+/* 16/12 (Gabriela: «si en invierno propone vestidos, que recomiende térmicas»): la línea de las medias, debajo del look, sin el alto mínimo de las notas que se tocan */
+html.at .at-nota.at-medias { min-height: 0; margin: 6px 0 0; text-align: center; }
+html.at .at-hoy .at-nota.at-medias { margin-top: 6px; }
+
+/* 16/12 (Sheila, grupo, 16:35: los consejos de lavado, como sugerencias): el aviso arriba de Cuidar, en nogal y un punto más pequeño */
+html.at .at-cuidar-l li.at-cuidar-aviso { color: var(--tinta); font-size: 12.5px; padding-bottom: 10px; }

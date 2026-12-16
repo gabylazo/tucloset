@@ -47,7 +47,7 @@ const Motor = (() => {
 
   function iniciar(reglas, formulas, siluetas) { COMP = new WeakMap(); // 20/11: reglas nuevas, condiciones compiladas de nuevo
     R = reglas; F = formulas; S = siluetas || {};
-    for (const s of R.inferencia.subtipos) s.re = s.palabras.map(re);
+    for (const s of R.inferencia.subtipos) { s.re = s.palabras.map(re); s.no = (s.excluir || []).map(re); } // 16/12: un subtipo puede excluir palabras («de dedo» es chancla, salvo con tacón o plataforma)
     for (const m of R.inferencia.modificadores) {
       m.re = m.palabras.map(re); m.no = (m.excluir || []).map(re);
       if (m.volumen != null && VOL[m.campo]) VOL[m.campo][m.valor] = m.volumen;
@@ -95,7 +95,7 @@ const Motor = (() => {
 
   /* ---------- 1. la ficha de cada prenda: lo que dice su nombre, y lo que dieron la usuaria o la estilista manda ---------- */
   function inferir(p, perfil = {}) {
-    const I = R.inferencia, nom = norm((p.nombre || '') + ' ' + (p.x || '')), est = p.est || {}, buscar = txt => txt && I.subtipos.find(s => s.tiposApp.includes(p.tipo) && s.re.some(r => r.test(txt)));
+    const I = R.inferencia, nom = norm((p.nombre || '') + ' ' + (p.x || '')), est = p.est || {}, buscar = txt => txt && I.subtipos.find(s => s.tiposApp.includes(p.tipo) && s.re.some(r => r.test(txt)) && !(s.no || []).some(r => r.test(txt)));
     // manda el nombre; lo reconocido en la foto (p.x, en inglés) solo afina si el nombre no dice el tipo: «Pantalón negro» + wide leg pants
     let sub = buscar(norm(p.nombre)); if (!sub || (COMODIN[sub.id] && !(sub.id === 'top' && TOP_ESP.test(norm(p.nombre))))) sub = buscar(norm(p.x)) || sub;
     // 06/11: un top de tirantes o una camiseta con volantes, encaje, satén… es un top arreglado, no una camiseta básica (no va a deporte ni cuenta como básico)
@@ -1257,7 +1257,7 @@ const Motor = (() => {
   const ocasionesDe0 = p => { const f0 = ficha(p, {}), e = [{ id: p.id, p, _f: f0 }];
     if (f0.cat === 'bolso') return [...(grupo('@bolso_dia').includes(f0.subtipo) ? ['Diario', 'Oficina', 'Viaje'] : []), ...(grupo('@bolso_noche').includes(f0.subtipo) ? ['Noche', 'Evento'] : [])]; // 06/11: complementos
     if (f0.subtipo === 'cinturon') return ['Diario', 'Oficina', 'Noche', 'Evento'];
-    return [...new Set(F.formulas.filter(f => (!soloDeporte(f0) || f.ocasiones.includes('Deporte')) && f.huecos.some(h => cands(h, e).length)).flatMap(f => f.ocasiones))].filter(o => o !== 'Playa' && !(f0.form < (R.ocasiones[o]?.form_media_min ?? 0) - .5)); };
+    return [...new Set(F.formulas.filter(f => !f.solo_publico && (!soloDeporte(f0) || f.ocasiones.includes('Deporte')) && f.huecos.some(h => cands(h, e).length)).flatMap(f => f.ocasiones))].filter(o => o !== 'Playa' && !(f0.form < (R.ocasiones[o]?.form_media_min ?? 0) - .5)); };
   const claveLook = l => PIEZAS.map(k => l[k]).filter(p => p && !p.muestra).map(p => p.id).sort().join();
 
   /* ---------- 6. fórmulas posibles, qué falta y la llamada de la app ---------- */
@@ -1265,7 +1265,7 @@ const Motor = (() => {
   function formulasPosibles(ctx, pf, plan, margen = 1) {
     const ocs = ctx.sub_ocs || (plan === 'Todos' ? OC_TODOS(ctx) : [plan]); // 15/11: una subocasión también mira fórmulas de la ocasión vecina (la cena con amigos, las de noche)
     const tf = f => ctx.bajo_techo && f.huecos.some(h => h.rol === 'vestido') ? Math.max(ctx.t_ref, 20) : ctx.t_ref; // 15/11: bajo techo (boda, gala), las fórmulas de vestido también con frío fuera
-    return F.formulas.filter(f => f.ocasiones.some(o => ocs.includes(o)) && tf(f) >= f.tmin - margen && ctx.t_ref <= f.tmax + margen && (!ctx.lluvia || f.lluvia) && (!f.requiere_estilo || pf.estilos.some(e => f.requiere_estilo.includes(e))) && !(pf.publico === 'masculino' && f.publico === 'femenino'));
+    return F.formulas.filter(f => f.ocasiones.some(o => ocs.includes(o)) && tf(f) >= f.tmin - margen && ctx.t_ref <= f.tmax + margen && (!ctx.lluvia || f.lluvia) && (!f.requiere_estilo || pf.estilos.some(e => f.requiere_estilo.includes(e))) && !(pf.publico === 'masculino' && f.publico === 'femenino') && !(f.solo_publico && f.solo_publico !== pf.publico)); // 15/12 (cambio 16): «solo_publico», solo para ese perfil (H-05 y H-06, solo con ropa de hombre: ningún look de mujer cambia)
   }
   const NOMBRES = { chaqueta_tecnica: 'chaqueta técnica', mocasines: 'mocasines', botines: 'botines', zapatillas: 'zapatillas', sandalias_planas: 'sandalias planas', sandalias_tacon: 'sandalias de tacón', bailarinas: 'bailarinas', tacones: 'tacones', zapato_cordones: 'zapatos de cordones', botas_altas: 'botas altas', botas_agua: 'botas de agua', botas_montana: 'botas de montaña', alpargatas: 'alpargatas', abrigo_lana: 'abrigo de lana', plumifero: 'plumífero', pantalon_vestir: 'pantalón de vestir', pantalon_fluido: 'pantalón fluido', pantalon_lino: 'pantalón de lino', cardigan: 'cárdigan', jersey_cuello_alto: 'jersey de cuello alto', vestido_midi: 'vestido midi', falda_midi: 'falda midi', mono: 'mono (enterizo)' }; // 15/11: «el mono, ¿qué es?» (Gabriela, 2368)
   const nombreTipo = x => { const id = String(x).replace(/[\^$]/g, ''); return String(NOMBRES[id] || R.inferencia.subtipos.find(s => s.id === id)?.palabras?.[0] || id.replace(/_/g, ' ')).replace(/[\^$\\]/g, ''); }; // 14/11: sin «mono$» (las palabras del lector son patrones)
@@ -1873,7 +1873,19 @@ const Motor = (() => {
     return { pct: posibles.length ? Math.round(100 * conEl.length / posibles.length) : null, con: conEl.map(x => x.id), posibles: posibles.length, nLooks: vistos.size,
       ocasiones: ocs.filter(x => enOc.has(x)), temps, looks: lista.map(aPropuesta), parecidas, tipos: CON_TIPO[p.tipo] || [], aporta, nNuevos, claves };
   }
-  return { iniciar, netoCambios: (cam, prendas) => { const m = new Map((prendas || []).map(p => [p.id, p])); return netoCambios(cam, id => m.has(id) ? ficha(m.get(id), {}) : null); }, subocasiones, fechasHoy, fechasDe, ponerLugar, detectarSub, inferir, planViaje, planesDeTexto, itinerario, afinEstilo, rasgo, txtAfin, ficha: p => ficha(p, {}), ocasionesDe, usoVale, vaHoy, aptoDeporte, soloDeporte, contexto, perfilMotor, looks, juzgar, recrear, aPropuesta, faltas, faltaCon, nombreTipo, claveLook, claveRopa, utilidad, apuntarVistos, recortarVistos, get R() { return R; }, get F() { return F; } };
+  // 16/12 (Gabriela: «si en invierno propone vestidos, que recomiende térmicas»): las medias no son prendas del clóset (recrear las deja fuera), así que el look no
+  // las lleva; con un vestido o una falda y frío, la app lo dice en una línea debajo del look. Con el tramo «frío» o más (t_ref por debajo de 11 °C: T5, T6 y T7),
+  // 'termicas'; por debajo de 14 °C, 'tupidas' (T4 pide «falda con medias gruesas»). Nada con ropa de hombre, en la playa, en deporte ni bajo techo (cóctel, bodas,
+  // gala, teatro, restaurante elegante: el abrigo es para ir y volver, V11). Solo lee: no cambia ningún look
+  function medias(o) {
+    const pf = perfilMotor(o.perfil, o), plan = o.plan || 'Diario'; if (pf.publico === 'masculino' || ['Playa', 'Deporte'].includes(plan)) return null;
+    const fs = (o.prendas || []).filter(Boolean).map(p => ficha(p, pf));
+    if (!fs.some(f => (f.cat === 'vestido' && f.subtipo !== 'mono') || (f.cat === 'abajo' && String(f.subtipo).startsWith('falda') && f.subtipo !== 'falda_deportiva'))) return null;
+    let ctx; try { ctx = contexto(o.tiempo, plan, { hora: o.hora, sub: o.sub }); } catch (e) { return null; }
+    if (ctx.bajo_techo || (o.sub && SUBS.get(o.sub)?.interior)) return null;
+    return ctx.t_ref < 11 ? 'termicas' : ctx.t_ref < 14 ? 'tupidas' : null;
+  }
+  return { iniciar, medias, netoCambios: (cam, prendas) => { const m = new Map((prendas || []).map(p => [p.id, p])); return netoCambios(cam, id => m.has(id) ? ficha(m.get(id), {}) : null); }, subocasiones, fechasHoy, fechasDe, ponerLugar, detectarSub, inferir, planViaje, planesDeTexto, itinerario, afinEstilo, rasgo, txtAfin, ficha: p => ficha(p, {}), ocasionesDe, usoVale, vaHoy, aptoDeporte, soloDeporte, contexto, perfilMotor, looks, juzgar, recrear, aPropuesta, faltas, faltaCon, nombreTipo, claveLook, claveRopa, utilidad, apuntarVistos, recortarVistos, get R() { return R; }, get F() { return F; } };
 })();
 if (typeof module !== 'undefined') module.exports = Motor;
 else if (typeof MOTOR_DATOS !== 'undefined') Motor.iniciar(MOTOR_DATOS.R, MOTOR_DATOS.F, MOTOR_DATOS.S);

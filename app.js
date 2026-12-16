@@ -219,7 +219,7 @@ const LS = { get: k => { try { return localStorage.getItem(k); } catch (e) { ret
 const PRONTO = true;
 function portadaPronto() {
   const q = new URLSearchParams(location.search);
-  if (!(q.get('pronto') === '1' || (PRONTO && /^(ig|tt|pin|wa)/.test(ORIGEN) && !LS.get('tc_cuenta')))) return;
+  if (!(q.get('pronto') === '1' || (PRONTO && /^(ig|tt|pin|wa|yt)/.test(ORIGEN) && !LS.get('tc_cuenta')))) return;
   const ab = $('p-inicio')?.querySelector('.abajo'); if (!ab) return;
   // 18/11 (formación «Primeras pantallas»; Gabriela, panel: «sí, me parece bien que prepares lo que has aprendido»): antes de pedir nada, un look de verdad del clóset
   // de muestra, tal cual sale en Hoy, y una línea. Apagada hasta el sí de Sheila (MUESTRA_PORTADA); se prueba con ?pronto=1&muestra=1
@@ -230,7 +230,7 @@ function portadaPronto() {
     <a class="${ESPERA ? 'sigue' : 'boton'}" href="https://www.instagram.com/tucloset.app/" rel="noopener">${t('Síguenos en Instagram', 'Follow us on Instagram')}</a><br><a class="sigue" href="${WA_LINK}" target="_blank" rel="noopener">${t('Escríbenos por WhatsApp', 'Message us on WhatsApp')}</a>`;
   // y cuántas visitas de cada red tocan «Síguenos» (solo el día y la red, como las visitas), para comparar la semana antes y la de después
   // (keepalive y texto plano: llega aunque la página se vaya a Instagram, sin consulta previa del navegador)
-  ab.querySelector('a[href*="instagram.com"]').addEventListener('click', () => { if (/^(ig|tt|pin|wa)$/.test(ORIGEN)) try { fetch(API + '/api/visita', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ o: 'sigue-' + ORIGEN }), keepalive: true }).catch(() => { }); } catch (e) { } });
+  ab.querySelector('a[href*="instagram.com"]').addEventListener('click', () => { if (/^(ig|tt|pin|wa|yt)$/.test(ORIGEN)) try { fetch(API + '/api/visita', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ o: 'sigue-' + ORIGEN }), keepalive: true }).catch(() => { }); } catch (e) { } });
 }
 const MUESTRA_PORTADA = true;
 // 20/11 (Gabriela, panel: «la lista de espera tiene que estar funcionando hoy»): en la portada «Muy pronto», «Apúntate a la lista» (espera.html, con la red de origen)
@@ -242,12 +242,25 @@ const ESPERA = true; // 23/11, 15:0x: encendida (Brevo con permiso de contactos,
 // siempre. ALTA_CAPTCHA: el captcha de Cloudflare (Turnstile) al crear la cuenta y al pedir otro código. ALTA_EDAD: la casilla «Tengo 18 años o más y acepto la política
 // de privacidad». Para encenderlos: primero se publica la app con true y después, en el servidor, TURNSTILE_ON y EDAD_ON = "1" (al revés, la app de antes no podría dar de alta)
 const ALTA_CAPTCHA = false, ALTA_EDAD = false;
+// 15/12 (cobro; Gabriela: «monta todo para hacerlo así… simulando clientes en los diferentes planes y con dinero de mentira»): «Tu plan», los planes, el paso al pago y
+// los avisos de tope están en pagos.js, que solo se carga con PAGOS_V1 o, en localhost, con ?pagos=1 (simulación; servidor con PAGOS = "simulado"). APAGADO: sin
+// pagos.js, window.Pagos no existe y los enganches de abajo (api, Subir, Yo, avatar) no hacen nada: la app es la de siempre
+const PAGOS_V1 = false;
+const PAGOS_ON = PAGOS_V1 || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && (new URLSearchParams(location.search).get('pagos') === '1' || LS.get('tc_pagos') === '1'));
+if (PAGOS_ON) { if (!PAGOS_V1) LS.set('tc_pagos', '1'); document.write('<script src="pagos.js?v=1"><\/script>'); }
 // 15/12 (Gabriela, panel, sobre el estudio de Closfi de Mercado, equipo/mercado/2026-12-15-closfi.md: «hazlo como veas, no copiemos, solo mejoremos lo que tenemos con esa
 // información, fieles a nuestro estilo, y me enseñas»): la entrada nueva (portada con «Empezar», cuatro preguntas de un toque, «Tu estilo» con ropa de ejemplo y la cuenta
 // al final), APAGADA. Con false, la app es la de siempre; en local (localhost o 127.0.0.1) se ve con ?entrada=2. Se pinta en at.js, bloque «ENTRADA NUEVA»;
 // detalle y prueba en equipo/producto/entrada-v2/LEEME.md
 const ENTRADA_V2 = false;
 const EV2 = ENTRADA_V2 || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('entrada') === '2');
+// 16/12 (Gabriela, panel: «sería bueno que cuando abras la app te empiecen a decir cómo usarla, como salen en varias apps, y ahí te identifiquen lo de la foto y
+// cosas de configuración. Prepara eso y enséñame una simulación»): la guía de primeros pasos, APAGADA. En local se ve con ?guia=1 (una vez por carga, aunque ya se
+// haya visto). Al encenderla, GUIA_DESDE = el día en que se publica: solo la ven las cuentas dadas de alta desde ese día. Se pinta en at.js, bloque «GUÍA»;
+// detalle, prueba y capturas en equipo/producto/guia-1612/
+const GUIA_V1 = false, GUIA_DESDE = '2026-12-16';
+const GUIA_URL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('guia') === '1';
+const GUIA = GUIA_V1 || GUIA_URL;
 // clave pública del widget «TuCloset alta» (vacía mientras no esté dado de alta: herramientas/turnstile-alta.sh); en localhost, la de pruebas de Cloudflare, que siempre pasa
 const TURNSTILE_SITE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '1x00000000000000000000AA' : '';
 let ORIGEN = ''; // 09/11: la red desde la que llegó esta visita (?o=ig|tt|pin…); vive solo mientras la página está abierta
@@ -271,6 +284,7 @@ async function api(ruta, op = {}) {
   const ac = op.tiempo && typeof AbortController === 'function' ? new AbortController() : null, tm = ac && setTimeout(() => ac.abort(), op.tiempo);
   let r; try { r = await fetch(API + ruta, { method: op.method || 'GET', headers: h, body: op.body, signal: ac?.signal }); } catch (e) { throw ac?.signal.aborted ? new Error('tiempo ' + Math.round(op.tiempo / 1000) + ' s') : e; } finally { clearTimeout(tm); }
   if (r.status === 401 && c && !/alta|entrar/.test(ruta)) { LS.set('tc_cuenta', null); toast(t('Tu sesión ha caducado: vuelve a entrar', 'Your session expired: sign in again')); }
+  if (r.status === 429 && window.Pagos) Pagos.mirar(r.clone()); // 15/12 (pagos.js): el tope del plan («tope-plan») saca su aviso
   return r;
 }
 async function subirFoto(ruta, b) {
@@ -2371,16 +2385,17 @@ function registrar(tipo, d) { if (!cuenta() || window.top !== window) return; ap
 // poner eventos en algún día como lo hace Google Calendar»): un mes pequeño arriba (un punto en los días con eventos) y, debajo, los eventos
 // del día elegido con su look; «Añadir evento» en ese día, con la opción de repetirlo.
 // 13/11 («Mes, más limpio»): los planes del día, como tarjetas con su look; un solo «+» junto al día (Añadir evento o Planear varios días)
+// 15/12 (cambio 4, B1 de depurar; sí de Gabriela): fuera «Varios días» del «+», que es Evento › Repetir › «Varios días seguidos»; el «+» queda en Evento y Viaje
 // 09/12 (Gabriela, panel: «que salga apuntando el calendario como sale el calendario de los móviles… con puntico en la fecha festiva… y que tú elijas añadir ese
 // evento y preparar el outfit»): las fechas señaladas del lugar de la persona (las de Hoy: Nochebuena, Navidad, Reyes…), marcadas en el mes con un punto; al tocar
 // el día salen con «Añadir», que las apunta como un plan más (con su plan concreto, F_<id>) y abre sus looks
 // 12/12 (Moda, equipo/moda/fechas-tipicas-1012/, versión 1 del 2026-12-09; reunión del 9/12, Sheila: que las fechas tengan en cuenta lo que se lleva en
 // cada país): una línea con lo típico bajo la fecha señalada del calendario y bajo su plan, solo las notas con confianza alta o media: [id, país, días desde Pascua
-// o null, nota]. Sin traducir: en inglés no sale. Las reglas suaves del motor van aparte. Hasta el sí de las tres, solo las socias (socia())
+// o null, nota]. Sin traducir: en inglés no sale. Las reglas suaves del motor van aparte. 15/12 (cambio 15, sí de Gabriela): para todas, solo en el calendario
 const FECHAS_NOTA = [["navidad", "US", null, "Si te apetece, un jersey navideño: es un guiño divertido, no una norma."], ["navidad", "GB", null, "Si te apetece, un jersey navideño: es un guiño divertido, no una norma."], ["nochevieja", "ES", null, "Tradición: estrenar ropa interior roja, mejor si te la regalan."], ["nochevieja", "MX", null, "Tradición: ropa interior roja para estrenar el año."], ["nochevieja", "VE", null, "Tradición: ropa interior roja para estrenar el año."], ["semanasanta", "ES", [-7, -7], "Domingo de Ramos: es costumbre estrenar algo de ropa (sobre todo en la Comunitat Valenciana)."], ["semanasanta", "ES", [-3, -2], "Jueves y Viernes Santo, en las procesiones: lo clásico es de negro o tonos oscuros, y sobrio."], ["julio4", "US", null, "Rojo, blanco y azul, los colores de la bandera."], ["feria", "ES", null, "Si no llevas traje de flamenca, vístete como para una boda; un detalle andaluz (flor, mantón, pendientes) basta. En las casetas, ellos de americana y camisa, no de shorts ni camiseta."]];
 function pascuaDe(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1; return new Date(y, mes - 1, dia); }
 function notaFecha(idF, dia) {
-  if (!socia() || idioma() === 'en' || !idF || !dia) return ''; const id = idF === 'E7' ? 'nochevieja' : String(idF).replace(/^F_/, ''), pais = lugarFechas().pais; // Nochevieja es la subocasión E7 del motor
+  if (idioma() === 'en' || !idF || !dia) return ''; const id = idF === 'E7' ? 'nochevieja' : String(idF).replace(/^F_/, ''), pais = lugarFechas().pais; // Nochevieja es la subocasión E7 del motor
   const dp = (() => { const p = pascuaDe(+dia.slice(0, 4)), x = new Date(dia + 'T12:00'); return Math.round((x - new Date(p.getFullYear(), p.getMonth(), p.getDate(), 12)) / 864e5); })();
   const f = FECHAS_NOTA.find(([i, ps, c]) => i === id && (ps === pais || ps === '*') && (!c || (dp >= c[0] && dp <= c[1])));
   return f ? f[3] : '';
@@ -2413,7 +2428,7 @@ function pintarAgenda(raiz) {
     <div class="cal ag${f ? ' con-form' : ''}">${f ? '' : `<div class="ag-mes"><button data-agmes="-1" aria-label="${t('Mes anterior', 'Previous month')}"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><h2>${cap(m.toLocaleDateString(loc, { month: 'long', year: 'numeric' }))}</h2><button data-agmes="1" aria-label="${t('Mes siguiente', 'Next month')}"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>
     <div class="ag-sem7">${sem}</div><div class="ag-rej">${celdas}</div>`}
     <section class="ag-dia"><div class="ag-dia-cab"><h3${f ? ' role="heading" aria-level="2"' : ''}>${cap(sel.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' }))}</h3>${f ? `<button class="ag-mas" data-agcancela aria-label="${t('Cancelar', 'Cancel')}">${agIc('cerrar')}</button>` : d >= hoy ? `<button class="ag-mas" data-agmenu aria-expanded="${!!E.cal.menu}" aria-label="${t('Añadir', 'Add')}">${agIc('mas')}</button>` : ''}</div>
-      ${E.cal.menu && !f && d >= hoy ? `<div class="ag-menu" role="group" aria-label="${t('Añadir', 'Add')}">${agMi('data-agnuevo', 'cal', t('Evento', 'Event'))}${agMi('data-agvarios', 'dias', t('Varios días', 'Several days'))}${typeof abrirViaje === 'function' ? agMi('data-agviaje', 'maleta', t('Viaje', 'Trip')) : ''}</div>` : ''}
+      ${E.cal.menu && !f && d >= hoy ? `<div class="ag-menu" role="group" aria-label="${t('Añadir', 'Add')}">${agMi('data-agnuevo', 'cal', t('Evento', 'Event'))}${typeof abrirViaje === 'function' ? agMi('data-agviaje', 'maleta', t('Viaje', 'Trip')) : ''}</div>` : ''}
       ${f ? formEvento() : (filas + festFilas) || (d >= hoy ? '' : `<p class="cal-vacio">${t('Sin eventos.', 'No events.')}</p>`)}
       ${pts.length ? `<div class="cal-look"><p class="mini-et">${t('Te pusiste', 'You wore')}</p><div class="cal-puestos">${pts.map(([o, x]) => `<div class="cal-p"><div class="lk-fig">${figLook({ ids: x.ids.filter(P) }, true)}</div><p class="mini-et">${ocNombre(o)}</p></div>`).join('')}</div></div>` : puesto.length ? `<div class="cal-look"><p class="mini-et">${t('Te pusiste', 'You wore')}</p><div class="lk-fig">${maniqui(puesto, true)}</div></div>` : ''}</section></div>`;
   // 15/11: el plan concreto se deduce del nombre mientras escribe («cóctel», «gala», «gimnasio»), dentro de su ocasión, hasta que ella lo elige a mano
@@ -2961,6 +2976,7 @@ const reglasFoto = () => `<details class="s-reglas"><summary>${t('Cómo hacer un
 // 16/11 (Gabriela: «deben saberlo, aunque puedes ponerlo en la app cuando vayan a subir su primera foto»; «de forma profesional, nada de textos enormes»): la primera vez el móvil baja el reconocedor (unos 50 MB)
 const avisoWifi = () => { let ya = false; try { ya = localStorage.tc_modelos === '1'; } catch (e) { } return ya ? '' : `<p class="s-fondo">${t('La primera subida descarga unos 50 MB: mejor con wifi.', 'First upload downloads about 50 MB: best on wifi.')}</p>`; };
 function avisoSinNube() {
+  if (window.Pagos) { const a = Pagos.avisoSubir(); if (a) return a; } // 15/12 (pagos.js): clóset lleno o sin prendas nuevas este mes
   if (enGratis() && E.prendas.length >= TOPE_GRATIS) return `<div class="s-aviso s-nube"><b>${t(`En la versión gratis caben ${TOPE_GRATIS} prendas`, `The free version holds ${TOPE_GRATIS} garments`)}</b><span>${t('Tu ropa sigue guardada en tu cuenta. Con Básico o Pro no hay tope.', 'Your clothes stay saved in your account. Basic and Pro have no limit.')}</span><div><button class="boton" data-ir="yo">${t('Ver las versiones', 'See the versions')}</button></div></div>`;
   if (!NUBE) return '';
   if (CLOSET_ACT) return `<div class="s-aviso s-nube"><b>${t('Estás en el clóset de pruebas', 'You are in the test closet')}</b><span>${t('Lo que subas aquí no se guarda en tu cuenta.', 'What you upload here is not saved to your account.')}</span><div><button class="boton" data-cambio="">${t('Pasar a mi ropa', 'Switch to my clothes')}</button></div></div>`;
@@ -3008,7 +3024,9 @@ function pintarSubida() {
         if (!det.detalles?.length && !det.detaAbierto) return `<div class="gr"><p class="mini-et">${t('Detalles', 'Details')}</p>${bts}</div>`;
         return `<details class="gr s-deta" data-sdetabre${det.detaAbierto ? ' open' : ''}><summary><span class="mini-et">${t('Detalles', 'Details')}</span><span class="s-deta-l">${(det.detalles || []).map(k => t(k, DETALLES[k])).join(', ') || t('Ninguno', 'None')}</span></summary>${bts}</details>`; })()}
       <div class="gr"><p class="mini-et">${t('Estación', 'Season')}</p>${ops(ESTACIONES, det.estacion, 'est', estNombre)}</div>
-      <div class="fila2 s-cat s-compra"><label class="campo"><span>${t('Precio (opcional)', 'Price (optional)')}</span><input data-sprecio inputmode="decimal" placeholder="29,95 €" value="${escH(det.precioTxt || '')}"></label><label class="campo"><span>${t('La compraste', 'Bought')}</span><select data-scompra>${opsCompra(det.compra || '')}</select></label></div>
+      ${(() => { // 15/12 (cambio 3, A9 de depurar; sí de Gabriela): precio y mes de compra, plegados en «Más datos (opcional)», con lo puesto a la vista
+        const l = [det.precioTxt?.trim(), det.compra && det.precioTxt?.trim() ? nomMes(det.compra) : ''].filter(Boolean).join(' · ');
+        return `<details class="gr s-deta s-masdatos" data-smasabre${det.masAbierto ? ' open' : ''}><summary><span class="mini-et">${t('Más datos (opcional)', 'More details (optional)')}</span>${l ? `<span class="s-deta-l">${escH(l)}</span>` : ''}</summary><div class="fila2 s-cat s-compra"><label class="campo"><span>${t('Precio', 'Price')}</span><input data-sprecio inputmode="decimal" placeholder="29,95 €" value="${escH(det.precioTxt || '')}"></label><label class="campo"><span>${t('La compraste', 'Bought')}</span><select data-scompra>${opsCompra(det.compra || '')}</select></label></div></details>`; })()}
       ${det.recortada ? agAc('data-sorig', det.usaOriginal ? 'fondo' : 'foto', det.usaOriginal ? t('Usar el fondo blanco', 'Use white background') : t('Usar la foto original', 'Use the original photo')) : ''}` : ''}
       <div class="bts">${n === 1 ? `<button class="boton" data-sguardar ${listo && !(det.noPrenda && !det.siPrenda) ? '' : 'disabled'}>${t('Guardar en mi clóset', 'Save to my closet')}</button>${mas(`${agIc('mas')}<span class="vh">${t('Añadir más prendas', 'Add more garments')}</span>`, 'ag-ac s-mas')}` : `<button class="boton" data-svolver>${t('Listo', 'Done')}</button>${agAc('data-squita', 'papelera', t('Quitar esta prenda', 'Remove this garment'))}`}</div></div>`;
   } else {
@@ -3051,6 +3069,7 @@ function pintarSubida() {
   if (spr) spr.oninput = e => { det.precioTxt = e.target.value; if (e.target.value.trim() && !det.compraTocada && !det.compra) { det.compra = mesISO(); if (sco) sco.value = det.compra; } };
   if (sco) sco.onchange = e => { det.compra = e.target.value; det.compraTocada = 1; };
   const dta = raiz.querySelector('[data-sdetabre]'); if (dta && det) dta.ontoggle = () => { det.detaAbierto = dta.open; };
+  const dma = raiz.querySelector('[data-smasabre]'); if (dma && det) dma.ontoggle = () => { det.masAbierto = dma.open; };
   const sc = raiz.querySelector('[data-scat]'), ss = raiz.querySelector('[data-ssub]');
   // 06/11 (Gabriela: «una camisa rosa que no me deja cambiarle la clasificación y lo pone como tops rosa»): al elegir «Camisas y blusas» el nombre pasaba
   // a «Top rosa» y la categoría, que sale del nombre, volvía a Tops. Ahora la elegida se guarda (catM) y manda; el nombre automático toma el primer tipo de esa categoría
@@ -3356,6 +3375,7 @@ async function guardarSubida() {
   if (pend.length) { if (E.guardandoSub) return; E.guardandoSub = 1; toast(t('Un momento: termino de revisar tus prendas', 'One moment: finishing checking your garments')); try { await Promise.race([Promise.all(pend), new Promise(r => setTimeout(r, 25000))]); } finally { E.guardandoSub = 0; } }
   const listos = E.subida.filter(i => i.estado === 'listo' && !(i.noPrenda && !i.siPrenda)); if (!listos.length) return;
   if (enGratis() && E.prendas.length + listos.length > TOPE_GRATIS) return toast(t(`En la versión gratis caben ${TOPE_GRATIS} prendas: te quedan ${Math.max(0, TOPE_GRATIS - E.prendas.length)}.`, `The free version holds ${TOPE_GRATIS} garments: ${Math.max(0, TOPE_GRATIS - E.prendas.length)} left.`));
+  if (window.Pagos && !Pagos.cabe(listos.length)) return; // 15/12 (pagos.js)
   listos.forEach(it => { if (it.detalles?.length) it.notas = it.detalles.join(', ').toLowerCase().replace(/^./, c => c.toUpperCase()); });
   listos.forEach(it => E.prendas.unshift({ id: uid(), creadaT: Date.now(), rec: it.rec ? 3 : 0, nombre: it.nombre.trim() || tipoNombre(it.tipo), color: it.color, tipo: it.tipo, estacion: it.estacion || 'Todo el año', estAuto: 1, catAuto: 1, notas: it.notas || '', foto: it.usaOriginal ? it.original : it.blob, creada: hoyISO(), usos: [], estado: '', x: it.x || null, original: it.original || undefined, rev: 1, cv: it.usaOriginal ? 5 : it.cv || 1, recMano: it.recMano || undefined, precio: precioDe(it.precioTxt), compra: (precioDe(it.precioTxt) && it.compra) || undefined, detalles: it.detalles?.length ? it.detalles : undefined, catM: it.catM || undefined, estampado: it.estampado || undefined, color2: it.color2 || undefined, dudoso: it.dudoso && !it.usaOriginal ? 1 : undefined, clas: it.clas || undefined, est: it.est && Object.keys(it.est).length ? { ...it.est } : undefined })); // est: tiro o largo marcados en «¿Me lo compro?»
   listos.forEach((it, i) => { const np = E.prendas[listos.length - 1 - i]; if (it.usaOriginal || np.foto !== it.blob) return; // 12/11
@@ -3371,9 +3391,18 @@ let fotoNueva = null, fotoOriginal = null;
 // la foto sin tocar se guarda aparte para poder volver a ella
 async function fotoActual() { const p = E.editando; if (fotoNueva) return fotoNueva; if (p?.foto) return p.foto; if (p?.src) return (await fetch(p.src)).blob(); return null; }
 function pintarHerr() {
-  const h = $('an-herr'); if (!h) return; const hay = !!(fotoNueva || E.editando?.foto || E.editando?.src), orig = fotoOriginal || E.editando?.original;
-  h.innerHTML = hay ? agAc('type="button" id="an-recortar"', 'recorte', t('Recortar', 'Crop')) + agAc('type="button" id="an-enderezar"', 'nivel', t('Enderezar', 'Straighten')) + agAc('type="button" id="an-fondo"', 'fondo', t('Quitar el fondo', 'Remove background')) + (orig ? agAc('type="button" id="an-orig"', 'deshacer', t('Volver a la original', 'Back to original')) : '') : '';
+  const h = $('an-herr'); if (!h) return; const hay = !!(fotoNueva || E.editando?.foto || E.editando?.src), orig = fotoOriginal || E.editando?.original, pe = E.editando?.id && P(E.editando.id) === E.editando ? E.editando : null;
+  h.innerHTML = hay ? agAc('type="button" id="an-recortar"', 'recorte', t('Recortar', 'Crop')) + agAc('type="button" id="an-enderezar"', 'nivel', t('Enderezar', 'Straighten')) + agAc('type="button" id="an-fondo"', 'fondo', t('Quitar el fondo', 'Remove background')) + (orig ? agAc('type="button" id="an-orig"', 'deshacer', t('Volver a la original', 'Back to original')) : '')
+    // 15/12 (cambio 9, B6 de depurar; sí de Gabriela): «Arreglar foto» y «Estilizar de nuevo» salen de la ficha y vienen aquí, con las otras herramientas de la foto
+    + (pe?.foto instanceof Blob && !pe.cat ? agAc('type="button" id="an-arreglar"', 'foto', t('Arreglar foto', 'Fix photo'), t('Arreglar la foto: marca la prenda y se quita el fondo de nuevo', 'Fix the photo: frame the garment and the background is removed again')) : '')
+    + (pe?.fCat && pe.cat instanceof Blob ? agAc('type="button" id="an-estilizar"', 'girar', t('Estilizar de nuevo', 'Restyle'), t('Estilizar de nuevo: la foto de catálogo no ha quedado bien', 'Restyle: the catalogue photo is not right')) : '') : '';
   if (!hay) return;
+  if ($('an-arreglar')) $('an-arreglar').onclick = () => { if (fotoNueva) return toast(t('Guarda antes los cambios de la foto', 'Save your photo changes first'));
+    arreglarFoto(pe.originalRota ? null : pe.original, pe.foto).then(async q => { if (!q) return;
+      if ((q.cv || 1) < 5 && (pe.cv || 1) >= 5) return toast(t('Para quitar el fondo hace falta conexión y tu cuenta. Inténtalo de nuevo', 'Removing the background well needs a connection and your account. Try again in a moment'));
+      pe.foto = q.blob; pe.cv = q.cv; pe.recMano = 1; delete pe.caja; if (q.dudoso) pe.dudoso = 1; else delete pe.dudoso; urls.delete(pe.id); alfa.delete(pe.id); E.propuestas = []; E.generados = [];
+      await guardar(); programarNube(); medirTodas(); pintarPrevia(URL.createObjectURL(q.blob)); pintarHerr(); toast(t('Foto arreglada', 'Photo fixed')); }).catch(() => toast(t('No se ha podido arreglar. Inténtalo de nuevo', 'Could not fix it. Try again'))); };
+  if ($('an-estilizar')) $('an-estilizar').onclick = () => noSeParece(pe);
   $('an-recortar').onclick = async () => { const b = await fotoActual(); if (!b) return; const r = await recortarAMano(b); if (!r) return; E.recManoEdit = 1; if (!fotoOriginal && !E.editando?.original) fotoOriginal = b; fotoNueva = r; pintarPrevia(URL.createObjectURL(r)); };
   $('an-enderezar').onclick = async () => { const b = await fotoActual(); if (!b) return; const r = await enderezar(b); if (!r) return; if (!fotoOriginal && !E.editando?.original) fotoOriginal = b; fotoNueva = r; pintarPrevia(URL.createObjectURL(r)); };
   $('an-fondo').onclick = async () => {
@@ -3529,6 +3558,7 @@ async function guardarPrenda(otra) {
   if (!nombre) return toast(t('Ponle un nombre', 'Give it a name'));
   const tipo = TIPO_DE_CAT[$('an-tipo').value], x = $('an-sub').value || null;
   if (!p && enGratis() && E.prendas.length >= TOPE_GRATIS) return toast(t(`En la versión gratis caben ${TOPE_GRATIS} prendas.`, `The free version holds ${TOPE_GRATIS} garments.`));
+  if (!p && window.Pagos && !Pagos.cabe(1)) return; // 15/12 (pagos.js)
   if (p && JSON.stringify(p.detalles || []) !== JSON.stringify(detaEd() || [])) p.detaMano = 1; // 18/11: los detalles que ella cambia a mano no los vuelve a poner el repaso (cierresViejos)
   if (p) { if (fotoOriginal && !p.original) p.original = fotoOriginal; Object.assign(p, { rec: 3, estAuto: 1, nombre, color, tipo, x, catM: $('an-tipo').value, estacion: $('an-estacion').value, notas: $('an-notas').value.trim(), precio: precioDe($('an-precio').value), compra: (precioDe($('an-precio').value) && $('an-compra').value) || undefined, detalles: detaEd() }); if (fotoNueva) { quitarCat(p); p.foto = fotoNueva; delete p.src; delete p.fotoRota; delete p.caja; urls.delete(p.id), alfa.delete(p.id); for (const k of ['catProp', 'catPropAR', 'catNo', 'catOtra', 'catFallos']) delete p[k]; p.catAuto = 1; p.catPregunta = 1; } }
   else E.prendas.unshift({ id: uid(), creadaT: Date.now(), rec: 3, estAuto: 1, catAuto: 1, original: fotoOriginal || undefined, nombre, color, tipo, x, catM: $('an-tipo').value, estacion: $('an-estacion').value, notas: $('an-notas').value.trim(), precio: precioDe($('an-precio').value), compra: (precioDe($('an-precio').value) && $('an-compra').value) || undefined, detalles: detaEd(), foto: fotoNueva, creada: hoyISO(), usos: [], estado: '' });
@@ -3866,7 +3896,7 @@ async function guardarLook() {
   // 12/12 (A2 de Producto): el aviso lleva «Deshacer», que quita el look recién creado y lo que el motor aprendió de él. Hasta el sí de las tres, solo las socias
   const deshacer = async () => { E.conjuntos = E.conjuntos.filter(x => x.id !== c.id); if (E.perfil) { if (g0) E.perfil.gustos = g0; if (pr0) E.perfil.propios = pr0; }
     await guardar(); programarNube(); E.propuestas = []; if (E.pantalla === 'looks') pintarLooks(); toast(t('Look quitado', 'Look removed')); };
-  await guardar(); programarNube(); E.propuestas = []; E.generados = []; toast(t('Look guardado en Mis looks', 'Look saved in My looks'), socia() ? [t('Deshacer', 'Undo'), deshacer] : undefined); ir('looks');
+  await guardar(); programarNube(); E.propuestas = []; E.generados = []; toast(t('Look guardado en Mis looks', 'Look saved in My looks'), [t('Deshacer', 'Undo'), deshacer]); ir('looks'); // 15/12 (cambio 14): con «Deshacer» para todas
 }
 function abrirLook(id) {
   const c = E.conjuntos.find(x => x.id === id); if (!c) return;
@@ -3886,36 +3916,38 @@ function abrirLook(id) {
 const AYUDA = [ // 06/11 (revisión de toda la app pedida por Gabriela: «que no hay funciones obsoletas»): al día con la web 0.185; 08/11: Con una prenda, ¿Me lo compro?, avatar y Ajustes
   ['Subir y fotos', 'Cómo subo mi ropa', 'Toca Subir, en el centro de la barra. Haz una foto o elige varias de la galería. La app quita el fondo y te propone nombre, categoría, color, estampado y estación; revísalo y guarda.'],
   ['Subir y fotos', 'Cómo hago una buena foto', 'Una prenda por foto y entera, sobre un fondo que contraste (una cama o el suelo valen), con luz de día y sin flash. Las mangas, mejor hacia abajo.'],
-  ['Subir y fotos', 'El recorte ha dejado restos o ha cortado la prenda', 'Abre la prenda y toca «Arreglar foto»: marca la prenda sobre tu foto y la app vuelve a quitar el fondo. Tu foto original no se toca.'],
+  ['Subir y fotos', 'El recorte ha dejado restos o ha cortado la prenda', 'Abre la prenda, toca el lápiz y después «Arreglar foto»: marca la prenda sobre tu foto y la app vuelve a quitar el fondo. Tu foto original no se toca.'],
   ['Subir y fotos', 'La app se ha equivocado de tipo, color o estación', 'Abre la prenda y toca el lápiz. Cambia la categoría, el tipo, el color, el estampado, los detalles (encaje, vaquero, deporte…) o la estación. Lo que corrijas a mano la app ya no lo cambia.'],
   ['Subir y fotos', 'Me pregunta si una prenda está repetida', 'Si subes dos fotos que se parecen mucho, la app te las enseña juntas. «Sí, es la misma» borra la nueva y pasa sus looks a la otra; «No, son distintas» guarda las dos.'],
   ['Subir y fotos', 'Cómo borro una prenda', 'Abre la prenda y toca la papelera, arriba.'],
   ['Hoy y looks', 'Cómo elige la app el look de hoy', 'Mira el tiempo de tu ciudad, tu plan del día, tus estilos y lo que menos te has puesto, y combina tus prendas con reglas de estilistas: ocasión, temperatura, colores y proporciones.'],
   ['Hoy y looks', 'Quiero otro look', 'Usa las flechas a los lados del look para ver más propuestas. Con el corazón lo guardas en tus favoritos.'],
   ['Hoy y looks', 'Para qué sirve «Me lo pongo»', 'Apunta que hoy llevas ese look: cuenta un uso de cada prenda y lo guarda en el calendario.'],
-  ['Hoy y looks', 'Cómo indico adónde voy', 'En Hoy, toca la ocasión bajo la fecha y elige otra. Para otro día, en Looks → Calendario, elige el día, toca + y «Añadir evento»: pon el plan, la hora y, si quieres, el enlace del sitio y una descripción. La app te propone looks con el tiempo de ese día.'],
-  ['Hoy y looks', 'Cómo planeo los looks de varios días', 'En Looks → Calendario, toca + y «Planear varios días»: pon el plan (trabajo, un congreso, un viaje corto…), la ocasión y hasta qué día dura. Se propone un look para cada día con su tiempo; cambia el que quieras con «Otro» y toca «Guardar los looks». Cada día, su look sale el primero en Hoy.'],
+  ['Hoy y looks', 'Cómo indico adónde voy', 'En Hoy, toca la ocasión bajo la fecha y elige otra. Para otro día, en Looks → Calendario, elige el día, toca + y «Evento»: pon el plan, la hora y, si quieres, el enlace del sitio y una descripción. La app te propone looks con el tiempo de ese día.'],
+  ['Hoy y looks', 'Cómo planeo los looks de varios días', 'En Looks → Calendario, toca +, «Evento» y, en «Repetir», «Varios días seguidos»: pon el plan (trabajo, un congreso, un viaje corto…), la ocasión y hasta qué día dura. Se propone un look para cada día con su tiempo; cambia el que quieras con «Otro» y toca «Guardar los looks». Cada día, su look sale el primero en Hoy.'],
   ['Hoy y looks', 'Me dice que me falta ropa para una ocasión', 'Si tu clóset no da para un plan (noche, evento, oficina, deporte), la app te lo dice y te propone qué tipo de prenda te vendría bien.'],
   ['Hoy y looks', 'Cómo creo y guardo un look', 'En Looks → Mis looks, toca «Crear un look» y elige las prendas. Los looks que te gustan de Hoy e Ideas se guardan con el corazón y salen en Mis looks → Favoritos.'],
-  ['Hoy y looks', 'Quiero un look con una prenda concreta', 'En Looks → Ideas, toca «Con una prenda»: elige la prenda y, si quieres, un estilo. Todos los looks propuestos la llevan.'],
-  ['Hoy y looks', 'Quiero copiar un look que he visto', 'En Looks, toca «Recrear un look» y sube la foto: la app lo recrea con tu ropa e indica qué se parece y qué te faltaría. La foto no se guarda.'],
+  ['Hoy y looks', 'Quiero un look con una prenda concreta', 'En Looks → Ideas, toca «Con una prenda», o abre la prenda y toca «Ideas»: elige la ocasión. Todos los looks propuestos la llevan.'],
+  ['Hoy y looks', 'Cómo quito o añado prendas a un look', 'Abre el look y toca «Prendas»: arriba, las que puedes quitar; abajo, las que puedes añadir. Para cambiar una, tócala en el look.'],
+  ['Hoy y looks', 'Quiero copiar un look que he visto', 'En Looks → Ideas, toca «Inspírate» y «Con una foto mía», y sube la foto: la app lo recrea con tu ropa e indica qué se parece y qué te faltaría. La foto no se guarda.'],
   ['Hoy y looks', 'Para qué sirve «Antes de comprar»', 'En Looks → Ideas: hazle una foto a una prenda en la tienda y la app te dice qué parte de tu clóset combina con ella, qué looks saldrían y si ya tienes algo parecido. No entra en tu clóset hasta que tocas «La he comprado».'],
   ['Hoy y looks', 'Qué es «Mi cápsula»', 'En Looks → Mis looks: elige el plan y cuántas prendas quieres llevar, y la app busca las que más looks dan entre sí.'],
-  ['Mi prenda', 'Qué significan los iconos de la ficha', 'Hoy: llevarla hoy. Look: crear un look con ella. Ideas: looks con esa prenda. Cuidar: cómo lavarla. Sucia: que no salga en los looks hasta que la marques limpia. Guardar: fuera de temporada. Donar y Cerca: puntos para donarla o venderla cerca de ti. Arreglar foto: marcar la prenda y quitar el fondo otra vez. Estilizar de nuevo: rehacer su foto de catálogo.'],
+  ['Mi prenda', 'Qué significan los iconos de la ficha', 'Hoy: llevarla hoy. Look: crear un look con ella. Ideas: looks con esa prenda. Cuidar: consejos orientativos para lavarla (sigue siempre su etiqueta). Estado: limpia, sucia (no sale en los looks), guardada (fuera de temporada) o para donar; marcada para donar, «Dónde donarla cerca». En el lápiz, además de editarla: Arreglar foto y Estilizar de nuevo.'],
   ['Mi estilo', 'Cómo cambio mi estilo', 'En Yo → Mi estilo, elige hasta cinco estilos y toca «Guardar». Los looks que te propone la app se ordenan según ellos.'],
-  ['Mi estilo', 'Cómo aprende la app lo que me gusta', 'Con lo que eliges en Yo → Mi estilo, con los looks que recreas en Looks → Ideas → «Recrear un look» y con lo que te pones y guardas. La foto no se guarda.'],
-  ['Mi estilo', 'Cómo copio el estilo de alguien', 'En el Pro, Looks → Ideas → «Inspírate en…»: elige una referencia y la app arma looks con tu ropa en ese estilo.'],
+  ['Mi estilo', 'Cómo aprende la app lo que me gusta', 'Con lo que eliges en Yo → Mi estilo, con los looks que recreas en Looks → Ideas → «Inspírate» → «Con una foto mía» y con lo que te pones y guardas. La foto no se guarda.'],
+  ['Mi estilo', 'Cómo copio el estilo de alguien', 'En el Pro, Looks → Ideas → «Inspírate» → «Con un estilo»: elige una referencia y la app arma looks con tu ropa en ese estilo.'],
   ['Mi estilo', 'Cómo funciona mi diagnóstico', 'En Yo → Mi silueta: apunta tus medidas con la cinta (el contorno de pecho, cintura y cadera) y sube una foto de cara y una de cuerpo entero. La app calcula tu silueta y tus colores. En el Pro, los looks los tienen en cuenta.'],
   ['Mi estilo', 'Cómo me veo los looks puestos', 'En el Pro, Yo → Tu avatar: con tu foto de cara y la de cuerpo entero la app crea tu avatar. Después, en Hoy, toca la figura junto a «Me lo pongo». Lo último que te pruebas se queda en Yo, en todos los sitios donde entres con tu cuenta.'],
   ['Mi cuenta y datos', 'Dónde se guarda mi ropa', 'Con cuenta, tu ropa y tus looks se guardan en tu cuenta y los ves en cualquier móvil en el que entres. Tus fotos de cara y de cuerpo se quedan en tu móvil, salvo que elijas guardarlas en tu cuenta (privadas).'],
   ['Mi cuenta y datos', 'Qué se hace con mis fotos', 'Con tu permiso, TuCloset usa tus fotos y medidas para sacar tus colores y tu silueta y, en el Pro, para crear tu avatar con Google, que puede tratarlas fuera de la UE. Solo tú las ves. Puedes retirar el permiso cuando quieras en Ajustes → Tus datos y permisos, y se borra todo lo que salió de ellas.'],
   ['Mi cuenta y datos', 'Dónde están los ajustes', 'En Yo, en el engranaje de arriba a la derecha: tu cuenta, tu plan, la ciudad del tiempo, el modo oscuro, el idioma, tus datos y la ayuda.'],
   ['Mi cuenta y datos', 'Cómo paso mi clóset a otro móvil', 'Entra con tu correo y tu contraseña en el otro móvil: tu clóset aparece solo. Sin cuenta, en Ajustes → Tus datos y permisos, «Descargar una copia» y, en el otro móvil, «Recuperar una copia».'],
-  ['Mi cuenta y datos', 'Qué incluye cada plan', 'Gratis: 7 días con hasta 10 prendas. Básico (1,99 €/mes o 14,99 €/año): tu clóset sin tope, el look de cada día, los looks de la estilista, Mi cápsula, el calendario y los cuidados. Pro (4,99 €/mes o 39,99 €/año): todo lo del Básico y además tu diagnóstico de colores y silueta aplicado a tus looks, «Inspírate en…», Planear un viaje e ideas con cada prenda.'],
+  ['Mi cuenta y datos', 'Qué incluye cada plan', 'Gratis: 7 días con hasta 10 prendas. Básico (1,99 €/mes o 14,99 €/año): tu clóset sin tope, el look de cada día, los looks de la estilista, Mi cápsula, el calendario y los cuidados. Pro (4,99 €/mes o 39,99 €/año): todo lo del Básico y además tu diagnóstico de colores y silueta aplicado a tus looks, «Inspírate» con un estilo, Planear un viaje e ideas con cada prenda.'],
   ['Mi cuenta y datos', 'Cómo pongo la app en la pantalla de inicio', 'En iPhone, desde Safari: Compartir → «Añadir a pantalla de inicio». En Android, desde Chrome: menú ⋮ → «Añadir a pantalla de inicio».']
 ];
 function abrirAyuda() { // 0.114: con el panel de Yo; cada grupo en su bloque y, al final, «Escríbenos»
   abrirPanel(t('Ayuda', 'Help'), `<label class="pn-busca">${icY('ayuda')}<input type="search" placeholder="${t('Busca tu duda', 'Search your question')}"></label><div class="ay-lista"></div>`
+    + (GUIA ? grupoP('', filaP({ attr: 'data-guiaver', ic: 'ayuda', tit: t('Ver la guía de primeros pasos', 'See the getting-started guide') })) : '') // 16/12: la guía, otra vez (at.js, bloque «GUÍA»)
     + grupoP('', filaP({ tag: 'a', attr: 'href="mailto:app@tucloset.app"', ic: 'correo', tit: t('Escríbenos', 'Write to us'), val: 'app@tucloset.app', flecha: false }) + filaP({ tag: 'a', attr: `href="${WA_LINK}" target="_blank" rel="noopener"`, ic: 'whatsapp', tit: 'WhatsApp', val: WA_TXT, flecha: false })), cap => {
     const n = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const pinta = q => { const b = n(q || ''), hay = AYUDA.filter(([, p, r]) => !b || n(p + ' ' + r).includes(b)), grupos = [...new Set(hay.map(h => h[0]))];
@@ -3994,7 +4026,7 @@ function pintarPanelYo() {
   $('yo-panel').innerHTML =
     grupoP(t('Tu cuenta', 'Your account'),
       (NUBE ? filaP({ attr: 'data-ir="cuenta"', ic: 'cuenta', tit: t('Cuenta', 'Account'), val: c ? (c.correo || '') : t('Entrar o crear', 'Sign in or create') }) : '')
-      + filaP({ id: 'yo-plan-info', ic: 'plan', tit: t('Plan', 'Plan'), val: socia() ? nomPlan(planDemo()) : 'Pro', oro: true }) // 16/11 (Gabriela: «queremos que sea plan Pro, no gratis»)
+      + filaP({ id: 'yo-plan-info', ic: 'plan', tit: window.Pagos ? t('Tu plan', 'Your plan') : t('Plan', 'Plan'), val: window.Pagos ? Pagos.nombre() : socia() ? nomPlan(planDemo()) : 'Pro', oro: true }) // 16/11 (Gabriela: «queremos que sea plan Pro, no gratis»)
       // 16/11 (Gabriela: «lo de pareja ya sale en Looks, ¿por qué ponerlo de nuevo en Ajustes?»): fuera de Ajustes; se enlaza y se gestiona en Looks → En pareja
       + '',
       enGratis() && E.prendas.length > TOPE_GRATIS ? t(`En la gratis se ven ${TOPE_GRATIS} prendas. Las otras ${E.prendas.length - TOPE_GRATIS} siguen guardadas en tu cuenta.`, `The free version shows ${TOPE_GRATIS} garments. The other ${E.prendas.length - TOPE_GRATIS} stay saved in your account.`) : '')
@@ -4021,8 +4053,9 @@ function pintarPanelYo() {
       + filaP({ id: 'yo-intercambio', ic: 'probar', tit: t('Intercambiar Mi ropa y Pruebas', 'Swap My clothes and Test'), flecha: false })
       + (PUBLICA ? '' : filaP({ id: 'yo-ejemplo', ic: 'probar', tit: E.prendas.some(p => p.ejemplo) ? t('Quitar el clóset de ejemplo', 'Remove the sample closet') : t('Cargar un clóset de ejemplo', 'Load a sample closet'), flecha: false }))) : '');
   if ($('yo-pareja')) $('yo-pareja').onclick = panelPareja;
+  if (window.Pagos && $('yo-plan-info')) $('yo-plan-info').onclick = () => Pagos.panel(); // 15/12 (pagos.js)
   if ($('yo-avisos')) $('yo-avisos').onclick = panelAvisos;
-  if ($('yo-vercomo')) $('yo-vercomo').onclick = panelVerComo; $('yo-modo').onclick = cambiarModo; if ($('yo-letra')) $('yo-letra').onclick = cambiarLetra; if ($('yo-hoyuno')) $('yo-hoyuno').onclick = async () => { E.perfil = E.perfil || {}; E.perfil.hoyUno = E.perfil.hoyUno !== true; await guardar(); programarNube(); E.hoyIdx = 0; pintarPanelYo(); }; $('yo-ciudad').onclick = panelCiudad; $('yo-idioma').onclick = panelIdioma; $('yo-privacidad').onclick = panelPrivacidad; $('yo-ayuda').onclick = abrirAyuda; $('yo-plan-info').onclick = panelPlan;
+  if ($('yo-vercomo')) $('yo-vercomo').onclick = panelVerComo; $('yo-modo').onclick = cambiarModo; if ($('yo-letra')) $('yo-letra').onclick = cambiarLetra; if ($('yo-hoyuno')) $('yo-hoyuno').onclick = async () => { E.perfil = E.perfil || {}; E.perfil.hoyUno = E.perfil.hoyUno !== true; await guardar(); programarNube(); E.hoyIdx = 0; E.propuestas = []; /* 15/12 (cambio 12: que se pueda cambiar después): Hoy se rehace con uno o con varios */ pintarPanelYo(); }; $('yo-ciudad').onclick = panelCiudad; $('yo-idioma').onclick = panelIdioma; $('yo-privacidad').onclick = panelPrivacidad; $('yo-ayuda').onclick = abrirAyuda; $('yo-plan-info').onclick = panelPlan;
   if ($('yo-closet')) $('yo-closet').onclick = () => { const otro = CLOSET_ACT ? '' : 'pruebas'; try { localStorage.setItem('tc_closet', otro); } catch (e) { } location.href = location.pathname + '?repaso=0&pantalla=closet'; };
   if ($('yo-ejemplo')) $('yo-ejemplo').onclick = () => E.prendas.some(p => p.ejemplo) ? quitarEjemplo() : cargarEjemplo();
   if ($('yo-intercambio')) $('yo-intercambio').onclick = () => intercambiarClosets().catch(e => { avisarFallo('intercambio', e); toast(t('No se ha podido. No se ha cambiado nada.', 'It did not work. Nothing was changed.')); });
@@ -4094,13 +4127,19 @@ function panelVerComo() {
    «Tu look de hoy» (el servidor mira cada 15 minutos) y «Mandarme un aviso de prueba» manda uno al momento. En iPhone solo funciona con TuCloset en la pantalla de inicio. */
 const AV = { ok: () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
   ios: () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
-  instalada: () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true };
+  instalada: () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+  dentroDeApp: () => /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Pinterest/i.test(navigator.userAgent) }; // 16/12: el navegador de dentro de una red, sin avisos
 const deB64u = s => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(s + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0)); };
 function panelAvisos() { abrirPanel(t('Avisos', 'Notifications'), '<div id="pn-avisos"></div>', cap => pintarAvisos(cap)); }
 async function guardarAviso(sub, hora) {
   const j = sub.toJSON(), r = await api('/api/push', { method: 'POST', json: { endpoint: j.endpoint, keys: j.keys, hora, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, tiempo: 15000 });
   if (!r.ok) throw new Error('push ' + r.status); LS.set('tc_avisos', '1'); LS.set('tc_aviso_hora', hora);
 }
+// 16/12 (Sheila, 4376: «Activar avisos» fallaba sin decir nada): por qué no llegan los avisos y qué hacer, en una línea
+const AVISO_BLOQ = () => t('Los avisos están bloqueados: toca el candado junto a la dirección › Notificaciones › Permitir, y vuelve aquí.', 'Notifications are blocked: tap the padlock next to the address › Notifications › Allow, then come back.');
+const AVISO_NO = () => t('Este navegador no puede recibir avisos. Abre tucloset.app en Chrome o instálala en la pantalla de inicio.', 'This browser can’t receive notifications. Open tucloset.app in Chrome or add it to your home screen.');
+function avisoNoPuede(z) { let p = z.querySelector('.pn-av-no'); if (!p) { p = document.createElement('p'); p.className = 'pn-error pn-av-no'; p.setAttribute('role', 'alert'); (z.querySelector('#pn-av-on') || z.lastElementChild).after(p); }
+  p.textContent = Notification.permission === 'denied' ? AVISO_BLOQ() : AVISO_NO(); }
 async function pintarAvisos(cap) {
   const z = cap.querySelector('#pn-avisos'); if (!z) return;
   const intro = `<p class="pn-par-intro">${t('Cada mañana, un aviso con «Tu look de hoy». De momento es una prueba, solo para vosotras.', 'Every morning, a notification with «Your look for today». For now it is a test, only for the two of you.')}</p>`;
@@ -4112,7 +4151,7 @@ async function pintarAvisos(cap) {
   const bloq = Notification.permission === 'denied', on = !!sub && LS.get('tc_avisos') === '1'; // 22/11: con la campana de En pareja hay suscripción sin «Tu look de hoy»
   z.innerHTML = intro + (on ? grupoP('', filaP({ tag: 'div', ic: 'aviso', tit: t('Avisos', 'Notifications'), val: t('Activados', 'On'), flecha: false })) : '')
     + `<label class="pn-campo"><span>${t('Hora del aviso', 'Notification time')}</span><input id="pn-av-hora" type="time" min="06:00" max="22:00" step="900" value="${hora}"></label>`
-    + (bloq ? `<p class="pn-error" role="alert">${t('Los avisos de TuCloset están bloqueados en este navegador. Permítelos en los ajustes del navegador y vuelve aquí.', 'TuCloset notifications are blocked in this browser. Allow them in the browser settings and come back here.')}</p>`
+    + (bloq ? `<p class="pn-error" role="alert">${AVISO_BLOQ()}</p>`
       : on ? `<button class="boton" id="pn-av-prueba">${t('Mandarme un aviso de prueba', 'Send me a test notification')}</button><button class="boton linea" id="pn-av-quitar">${t('Desactivar avisos', 'Turn off notifications')}</button>`
       : `<button class="boton" id="pn-av-on">${t('Activar avisos', 'Turn on notifications')}</button>`)
     + `<p class="pn-nota">${t('La hora es aproximada: el aviso llega en los 15 minutos siguientes.', 'The time is approximate: the notification arrives within the next 15 minutes.')}</p>`;
@@ -4123,9 +4162,13 @@ async function pintarAvisos(cap) {
   };
   if (z.querySelector('#pn-av-on')) z.querySelector('#pn-av-on').onclick = async () => {
     try {
-      if (await Notification.requestPermission() !== 'granted') { toast(t('Sin permiso no te pueden llegar avisos', 'Without permission, notifications cannot arrive')); return pintarAvisos(cap); }
+      if (AV.dentroDeApp()) return avisoNoPuede(z); // en el navegador de Instagram o Facebook no llegan nunca: se dice antes de pedir nada
+      const perm = await Notification.requestPermission(); if (perm !== 'granted') { if (perm !== 'denied') toast(t('Sin permiso no te pueden llegar avisos', 'Without permission, notifications cannot arrive')); return pintarAvisos(cap); }
       const r = await api('/api/push/clave', { tiempo: 15000 }); if (!r.ok) throw new Error('clave ' + r.status);
-      const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deB64u((await r.json()).clave) });
+      // 16/12 (Sheila, grupo, 4376; en D1, «Registration failed - push service error»): si el móvil no llega al servicio de avisos (navegador dentro de Instagram
+      // o Facebook, móvil sin servicios de Google, ahorro de datos o VPN), la app ya no se queda callada: lo dice en una línea y cómo arreglarlo
+      let s; try { s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deB64u((await r.json()).clave) }); }
+      catch (x) { avisarFallo('avisos', x); return avisoNoPuede(z); }
       await guardarAviso(s, z.querySelector('#pn-av-hora').value || hora); toast(t('Avisos activados', 'Notifications on')); pintarAvisos(cap); pintarPanelYo();
     } catch (x) { fallo(x, t('No se han podido activar. Inténtalo de nuevo.', 'Could not turn them on. Try again in a moment.')); }
   };
@@ -4397,6 +4440,7 @@ function siluetaTxt() {
 const errorAvatar = (st, e, puesto) => e === 'filtro' ? t('Google no permite crear esta foto. Prueba con otro look', 'Google won’t make this photo. Try another look') : e === 'permiso' ? t('Falta tu permiso: márcalo en Yo → Tu avatar', 'Your permission is needed: tick it in Me → Your avatar') : st === 403 ? t('El avatar aún está en pruebas', 'The avatar is still being tested')
   : e === 'tope' ? (puesto ? t('Has llegado al límite de hoy. Vuelve mañana', 'No more for today. Come back tomorrow') : t('Por hoy ya no puedes crear más avatares. Vuelve mañana', 'No more avatars for today. Come back tomorrow'))
   : e === 'tope-mes' ? t('Has llegado al límite de este mes. Vuelve el mes que viene', 'None left this month. Come back next month')
+  : e === 'tope-plan' ? (window.Pagos ? Pagos.textoTope() : t('Has llegado al límite de este mes. Vuelve el mes que viene', 'None left this month. Come back next month')) // 15/12 (pagos.js)
   : e === 'pausa' ? t('Ahora mismo no es posible. Inténtalo más tarde', 'Not available right now. Try again later')
   : st === 401 ? t('Entra en tu cuenta', 'Sign in') : t('No ha salido bien. Inténtalo de nuevo', 'It didn’t work. Try again');
 // 10/11: si el servidor aún no tiene apuntado el permiso del avatar (se dio sin conexión), se le manda y se prueba una vez más

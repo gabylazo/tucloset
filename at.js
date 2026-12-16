@@ -5,7 +5,7 @@
    está el conjunto completo… queda muy ajustado, tiene que quedar más holgado»: todo look en baldosa lleva 24 px de aire arriba y abajo.
    Solo actúa con ?propuesta=atelier (o ?ver=atelier una vez): sin ella, la app no cambia. */
 if (AT) (() => {
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.379'; document.head.append(l);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.380'; document.head.append(l);
   document.documentElement.classList.add('at');
   // 20/11 (Gabriela, panel: «sigue saliendo el cuadro que encierra el botón del avatar»): en el iPhone, tocar un botón no lo enfoca y, cuando la pantalla se vuelve a
   // pintar y la app le devuelve el foco (En pareja, E.parFoco), Safari le pone el marco del teclado. Con el dedo o el ratón, sin marco (at.css); con el teclado, vuelve
@@ -57,6 +57,7 @@ if (AT) (() => {
     // 10/11 (Sheila): en la barra, al entrar en el Clóset las puertas se abren y se ve la barra con una percha (at.css, .at-puerta)
     armario: svg('<path d="M8 6.5a4 4 0 0 1 8 0M5.5 6.5h13M6.5 6.5v14h11v-14M7 20.5v1.5M17 20.5v1.5"/><path class="at-dentro" d="M8.4 9.6h7.2M12 9.6v.8M12 10.4l2.6 2.8H9.4z"/><g class="at-puerta at-pi"><path d="M6.5 6.5H12v14H6.5z"/><circle cx="11" cy="13.5" r=".5"/></g><g class="at-puerta at-pd"><path d="M12 6.5h5.5v14H12z"/><circle cx="13" cy="13.5" r=".5"/></g>'),
     mas: svg('<path d="M12 5v14M5 12h14"/>'),
+    estado: svg('<path d="M3.8 12.4 11.6 4.6h7.8v7.8l-7.8 7.8z"/><circle cx="15.4" cy="8.6" r="1.3"/>'), // 15/12 (cambio 9): la etiqueta de «Estado» de la ficha
     menos: svg('<path d="M5 12h14"/>'),
     percha: svg('<path d="M12 7.5a2 2 0 1 1 2-2c0 1-2 1.3-2 2.6V9M12 9l8.5 6.5c.6.5.3 1.5-.5 1.5H4c-.8 0-1.1-1-.5-1.5Z"/>'),
     yo: svg('<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/>'),
@@ -289,6 +290,11 @@ if (AT) (() => {
   const IC_CAL = svg('<rect x="4" y="5.5" width="16" height="14.5" rx="1.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>'), IC_INFO = svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>');
   const icoAcc = (attr, ic, nombre, cls = '') => `<button class="at-ic-acc${cls}" ${attr} aria-label="${nombre}" title="${nombre}">${ic}</button>`;
   const icoPuesto = ps => { const pr = yaProbado(ps); return icoAcc('data-atl="puesto" data-puesto aria-pressed="false"', IC_PUESTO, pr ? t('Verlo puesto: ya te lo has probado', 'See it on me: already tried on') : t('Verlo puesto', 'See it on me'), ' at-puestob' + (pr ? ' probado' : '')); };
+  // 15/12 (cambio 8, B5 de depurar; sí de Gabriela): en un look, cada icono lleva su palabra debajo, como en la ficha (.at-ib); el nombre entero, para el lector de
+  // pantalla, contiene la palabra que se ve. Cinco a la vista como mucho y «Borrar» aparte, al final (.at-acc-borrar)
+  const icoPal = (attr, ic, w, nombre, cls = '') => `<button class="at-ib${cls}" ${attr} aria-label="${nombre}"><span class="at-ib-c">${ic}</span><span class="at-ib-t" aria-hidden="true">${w}</span></button>`;
+  const icoPuestoPal = ps => { const pr = yaProbado(ps); return icoPal('data-atl="puesto" data-puesto aria-pressed="false"', IC_PUESTO, t('Puesto', 'On me'), pr ? t('Verlo puesto: ya te lo has probado', 'See it on me: already tried on') : t('Verlo puesto', 'See it on me'), ' at-ib-puesto' + (pr ? ' probado' : '')); };
+  const IC_SWAP = svg('<path d="M8 20V4L5 7M8 4l3 3M16 4v16l-3-3M16 20l3-3"/>'), IC_OTRA = svg('<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/>');
   // 19/11 (Sheila, 2983): para el «Verlo puesto» del look de un plan del calendario (app.js, panelEvento); la imagen sale en el sitio del look
   // (el look del calendario es un lienzo de app.js: se envuelve en .at-look, que es lo que verPuesto esconde y sustituye)
   window.atPuesto = { probado: ids => yaProbado(ids.map(P).filter(Boolean)), ver: (b, ids) => { const z = b.closest('.ag-panel')?.querySelector('.lk-fig'); if (!z) return;
@@ -514,13 +520,50 @@ if (AT) (() => {
       const antes = pr.ids.slice(), ent = anotarCambio(q.id, null, pr.ids, pr.ocasion, pr); guardar(); alHecho(pr.ids.filter(x => x !== q.id)); toast(t(`Sin ${q.nombre.toLowerCase()}`, `Without ${q.nombre.toLowerCase()}`), [t('Deshacer', 'Undo'), () => { quitarCambio(ent); alHecho(antes); guardar(); }]); })); // 10/12 (A3): «Deshacer» saca la quita apuntada // 04/12: lo quitado con «−», apuntado (Moda C1)
   }
   window.atPrueba && (window.atPrueba.quitarPrenda = (pr, ps, alHecho) => quitarPrenda(pr, ps, alHecho)); // herramientas/pruebas/probar-confirmar.mjs
+  // 15/12 (cambio 7, B4 de depurar; sí de Gabriela, con la maqueta equipo/producto/cambio7-prendas/antes-despues.jpg): un solo botón «Prendas», con la percha, en lugar
+  // del «+» y el «−» de noviembre (Sheila, 19/11; Gabriela, 26/11), que ahora ella aprueba cambiar. Abre un panel con «Quitar» (las mismas que el «−», con su
+  // confirmación y «Deshacer») y «Añadir» (las mismas que el «+», por categorías y primero las que mejor van). Si el look ya no es el original, arriba
+  // «Volver al look original» (antes, otro icono en la fila). Al tocar una prenda del look sigue saliendo «Cambiar esta prenda»
+  function abrirPrendas(pr, ps, oc, alHecho, alOriginal) {
+    const qs = quitables(pr, ps), base = ps.filter(x => !x.muestra), tiene = k => base.some(p => p.tipo === k), abajo = tiene('Abajo') || tiene('Vestidos');
+    const fuera = { Calzado: tiene('Calzado'), Abajo: abajo, Vestidos: abajo, Bolsos: tiene('Bolsos') }, ya = new Set(juezDe(base, oc).duros.map(v => v.id));
+    const cands = activas().filter(q => !pr.ids.includes(q.id) && !fuera[q.tipo] && urlCat(q) && !sinFoto(q) && !esBano(q))
+      .map(q => { const j = juezDe([...base, q], oc), nuevos = j.duros.filter(v => !ya.has(v.id)); return { q, nota: j.nota, duro: nuevos.length > 0, por: nuevos[0]?.mensaje || '' }; });
+    const celdaQ = q => `<button class="at-cel at-pr-q${conCat(q) ? '' : ' sin-cat'}" data-qtpz="${esc(q.id)}" aria-label="${t('Quitar', 'Remove')} ${esc(q.nombre.toLowerCase())}"><img src="${urlCat(q) || ''}" alt=""><span class="at-pr-menos" aria-hidden="true">${I.menos}</span></button>`;
+    const celdaA = x => `<button class="at-cel${conCat(x.q) ? '' : ' sin-cat'}${x.duro ? ' no' : ''}" data-anpz="${esc(x.q.id)}" aria-label="${t('Añadir', 'Add')} ${esc(x.q.nombre.toLowerCase())}${x.duro ? ', ' + (idioma() === 'en' || !x.por ? t('combina menos con este look', 'goes less well with this look') : esc(x.por.replace(/\.$/, '').toLowerCase())) : ''}"><img src="${urlCat(x.q)}" alt=""></button>`;
+    const orden = ['Abrigos', ...CATS_ORDEN.filter(c => c !== 'Abrigos')], grupos = orden.map(c => [c, cands.filter(x => catDe(x.q) === c).sort((a, b) => (a.duro - b.duro) || (b.nota - a.nota))]).filter(([, l]) => l.length);
+    const html = (alOriginal ? `<p class="at-pr-orig"><button class="at-enlace" data-prorig>${I.deshacer}<span>${t('Volver al look original', 'Back to the original look')}</span></button></p>` : '')
+      + (qs.length ? `<h2 class="at-pr-h">${t('Quitar', 'Remove')}</h2><p class="at-con-txt">${t('Toca la que quieres quitar.', 'Tap the one you want to remove.')}</p><div class="at-con-rej">${qs.map(celdaQ).join('')}</div>` : '')
+      + `<h2 class="at-pr-h">${t('Añadir', 'Add')}</h2>` + (cands.length ? `<p class="at-con-txt">${t('Primero las que mejor van con el resto del look.', 'The ones that go best with the rest of the look come first.')}</p>`
+        + grupos.map(([c, l]) => `<h3 class="at-cam-sub">${esc(catTxt(c))}</h3><div class="at-con-rej">${l.map(celdaA).join('')}</div>`).join('')
+        : `<p class="at-con-txt">${t('No te quedan prendas que añadir a este look.', 'You have no garments left to add to this look.')}</p>`);
+    abrirPanel(t('Prendas', 'Garments'), html, cap => { cap.classList.add('at-pr-capa'); cap.addEventListener('click', async e => {
+      if (e.target.closest('[data-prorig]')) { cap.remove(); return alOriginal(); }
+      const bq = e.target.closest('[data-qtpz]');
+      if (bq) { const q = P(bq.dataset.qtpz); if (!await confirmar(t(`¿Quitar ${q.nombre.toLowerCase()} del look?`, `Remove ${q.nombre.toLowerCase()} from the look?`), t('Se quita solo de este look.', 'It leaves this look only.'), t('Quitar', 'Remove'))) return; cap.remove();
+        const antes = pr.ids.slice(), ent = anotarCambio(q.id, null, pr.ids, pr.ocasion, pr); guardar(); alHecho(pr.ids.filter(x => x !== q.id));
+        return toast(t(`Sin ${q.nombre.toLowerCase()}`, `Without ${q.nombre.toLowerCase()}`), [t('Deshacer', 'Undo'), () => { quitarCambio(ent); alHecho(antes); guardar(); }]); }
+      const ba = e.target.closest('[data-anpz]'); if (!ba) return; cap.remove();
+      const q = P(ba.dataset.anpz), x = cands.find(c => c.q.id === q.id); anotarCambio(null, q.id, pr.ids, pr.ocasion, pr); guardar(); alHecho([...pr.ids, q.id]); toast(avisoCon(q, x)); }); });
+  }
+  window.atPrueba && (window.atPrueba.abrirPrendas = (pr, ps, oc, alHecho, alOriginal) => abrirPrendas(pr, ps, oc, alHecho, alOriginal));
+
+  // 16/12 (Gabriela: «si en invierno propone vestidos, que recomiende térmicas»): con vestido o falda y frío, una línea debajo del look en Hoy y en las ideas
+  // (Motor.medias: térmicas por debajo de 11 °C, tupidas por debajo de 14 °C; ni con ropa de hombre, ni en la playa, ni bajo techo). En un plan del calendario
+  // ya lo dice notaFrio de app.js
+  const NOCHE_SUB = ['N1', 'N2', 'N3', 'N4', 'N5', 'E3', 'E4', 'D2', 'E7'];
+  const mediasNota = (ps, oc, sub, w, hora) => { if (typeof Motor === 'undefined' || !Motor.medias || !w) return '';
+    const h = hora != null ? hora : oc === 'Noche' || NOCHE_SUB.includes(sub) ? 21 : new Date().getHours(); let m = null;
+    try { m = Motor.medias({ prendas: ps.filter(p => p && !p.muestra), plan: oc, sub: sub || undefined, tiempo: w, hora: h, perfil: E.perfil }); } catch (e) { m = null; }
+    return m ? `<p class="at-nota at-medias">${m === 'termicas' ? t('Con medias térmicas', 'With thermal tights') : t('Con medias tupidas', 'With opaque tights')}</p>` : ''; };
 
   /* ---------- HOY: el nombre, la fecha con el tiempo, el look grande y quieto; debajo, la ocasión y «Me lo pongo» ---------- */
   pintarHoy = function () {
-    if (E.perfil?.alta) setTimeout(() => E.perfil?.ropa ? preguntarHoyUno() : preguntarRopa(), 400);
-    setTimeout(preguntarGusto, 1500); // 11/11: «Afina tus looks», una vez
+    if (E.perfil?.alta) setTimeout(preguntarPrimerDia, 400); // 15/12 (cambio 12): las preguntas del primer día, en una sola ventana; «Afina tus looks», solo en Yo › Mi estilo
     const pant = $('p-hoy'), w = E.tiempo, planHoy = eventoAhora()?.oc;
-    if (!E.propuestas.length) { E.hoyFalta = null; E.plan = planHoy && hayOcasion(planHoy) ? planHoy : E.hoyDiario && hayOcasion('Diario') ? 'Diario' : 'Todos'; proponer(); if (!E.propuestas.length && E.plan !== 'Todos') { E.hoyFalta = E.plan; E.plan = 'Todos'; proponer(); E.propuestas = masCercanos(E.hoyFalta, E.propuestas); } }
+    // 15/12, noche (entrada nueva, EV2): sin plan de hoy, Hoy empieza por la primera ocasión que eligió en «¿Para qué te vistes más?» (la primera que su ropa permite)
+    const ocFav = EV2 && !planHoy && !E.propuestas.length ? (E.perfil?.ocasionesFav || []).find(o => OCASIONES.includes(o) && hayOcasion(o)) : null;
+    if (!E.propuestas.length) { E.hoyFalta = null; E.plan = planHoy && hayOcasion(planHoy) ? planHoy : E.hoyDiario && hayOcasion('Diario') ? 'Diario' : ocFav || 'Todos'; proponer(); if (!E.propuestas.length && E.plan !== 'Todos') { E.hoyFalta = E.plan; E.plan = 'Todos'; proponer(); E.propuestas = masCercanos(E.hoyFalta, E.propuestas); } }
     // 17/11 (Sheila, 2584: al cambiar de ocasión «no le genera look»): el look que te has puesto hoy sale el primero al abrir, pero si eliges otra ocasión o un plan
     // concreto, Hoy salta al primer look de lo elegido (el puesto sigue con la flecha). Antes salía otra vez «Lo llevas hoy» y parecía que no cambiaba nada
     // 20/11 (Gabriela, panel: «que salga en Hoy directamente cuando yo dé en Noche»): con la ocasión, primero el look apuntado para un plan de hoy de esa ocasión (el de pareja o del calendario)
@@ -568,7 +611,12 @@ if (AT) (() => {
     // 13/11 (Gabriela: «el look con una prenda, esa función, debería estar en Looks → Ideas por lógica»): en Hoy queda solo la ocasión
     const ocB = `<div class="at-cab-fila">${ocBoton(oc)}</div>`;
     const av = avisoNueva(), avH = !av ? '' : `<div class="at-nueva" role="group" aria-label="${av.viaje ? esc(av.viaje.destino) : esc(av.ev.nombre || ocNombre(av.ev.oc))}"><button class="at-nueva-t" data-nuevaver>${av.viaje ? t('Ropa nueva: ¿rehago la maleta?', 'New clothes: repack?') : av.d === hoyISO() ? t('Ropa nueva: ¿cambias el look de hoy?', 'New clothes: change today’s look?') : t('Ropa nueva: ¿cambias el look de mañana?', 'New clothes: change tomorrow’s look?')}</button><button class="at-nueva-x" data-nuevano aria-label="${t('No, gracias', 'No, thanks')}" title="${t('No, gracias', 'No, thanks')}">${I.cerrar}</button></div>`;
-    pant.innerHTML = `<div class="at-pant">${cab.replace('</header>', ocB + '</header>')}${ocs}${avH}<div class="at-hoy" id="at-hoy">${flechas}${figura(ps, W, H, true)}${nota}<button class="at-desc" id="at-desc" aria-label="${t('Descartar este look: no volverá a salir', 'Discard this look: it won’t come back')}">${I.papelera}</button>${conElevar(pr.ids, oc) ? `<button class="at-elevab" id="at-elevab" aria-label="${t('Eleva tu look', 'Elevate your look')}">${IC_ELEVAR}</button>` : ''}</div>
+    // 15/12, noche (entrada nueva, EV2; «B sí a lo de las fotos»: el alta ya no las pide): con 10 prendas, sin fotos ni avatar, un aviso de una vez (solo ese día;
+    // «Subir mis fotos» abre Tus medidas y tus fotos y «Ahora no» no vuelve). perfil.avisoFotos: el día en que salió, o 'no' cuando ya se contestó
+    const pfF = E.perfil || {}, avF = EV2 && pfF.alta && E.prendas.length >= 10 && planDemo() === 'pro' && !(pfF.avatar instanceof Blob) && !(pfF.selfie instanceof Blob && pfF.cuerpo instanceof Blob) && (!pfF.avisoFotos || pfF.avisoFotos === hoyISO());
+    if (avF && !pfF.avisoFotos) { pfF.avisoFotos = hoyISO(); guardar(); }
+    const avFH = avF ? `<div class="ev2-avf" role="group" aria-label="${t('Tu avatar', 'Your avatar')}"><p>${t('Ya tienes 10 prendas. Sube tus fotos y verás los looks puestos en tu avatar.', 'You have 10 garments. Add your photos to see your looks on your avatar.')}</p><button class="at-nueva-t" data-avfotos>${t('Subir mis fotos', 'Add my photos')}</button><button class="at-nueva-t ev2-avf-no" data-avfotosno>${t('Ahora no', 'Not now')}</button></div>` : '';
+    pant.innerHTML = `<div class="at-pant">${cab.replace('</header>', ocB + '</header>')}${ocs}${avH}${avFH}<div class="at-hoy" id="at-hoy">${flechas}${figura(ps, W, H, true)}${nota}${mediasNota(ps, oc, pr.ev?.sub || subHoy(oc), w, pr.ev?.hora ? parseInt(pr.ev.hora) : null)}<button class="at-desc" id="at-desc" aria-label="${t('Descartar este look: no volverá a salir', 'Discard this look: it won’t come back')}">${I.cerrar}</button>${conElevar(pr.ids, oc) ? `<button class="at-elevab" id="at-elevab" aria-label="${t('Eleva tu look', 'Elevate your look')}">${IC_ELEVAR}</button>` : ''}</div>
       <div class="at-pie"><button class="at-fav${fav ? ' on' : ''}" id="at-fav" aria-pressed="${fav}" aria-label="${t('Favorito', 'Favourite')}">${I.corazon}</button><button class="at-btn${puesto ? ' hecho' : ''}" id="at-pongo" aria-pressed="${puesto}">${puesto ? t('Puesto hoy', 'Worn today') : t('Me lo pongo', 'I’ll wear it')}</button>${botonPuesto(ps)}${pr.orig ? `<button class="at-volver" id="at-orig" aria-label="${t('Volver al look que te propuse', 'Back to the suggested look')}" title="${t('Volver al look original', 'Back to the original look')}">${I.deshacer}</button>` : ''}</div></div>`;
     // el look ocupa el hueco que de verdad queda entre la cabecera y el botón (en cada móvil es distinto)
     const z = $('at-hoy'), ajustar = () => { const fig = z.querySelector('.at-look'); if (!fig || !z.clientHeight) return;
@@ -580,6 +628,8 @@ if (AT) (() => {
     if (av) { pant.querySelector('[data-nuevano]').onclick = async () => { if (av.viaje) av.viaje.nuevaNo = 1; else { const a = E.agenda[av.d]; a.nuevaNo = { ...(a.nuevaNo || {}), [av.ev.id]: 1 }; } await guardar(); programarNube(); pintarHoy(); };
       pant.querySelector('[data-nuevaver]').onclick = async e => { if (!av.viaje) { Object.assign(E.cal, { dia: av.d, ev: av.ev.id, cambia: true, idea: av.idea, mios: false, form: null }); E.lkTab = 'cal'; E.lkTocado = true; return ir('looks'); }
         const b = e.currentTarget; b.disabled = true; b.textContent = t('Rehaciendo la maleta…', 'Repacking…'); const cambia = await rehacerUno(av.viaje); toast(cambia ? t('Maleta rehecha con tu ropa nueva', 'Suitcase repacked with your new clothes') : t('Tu maleta sigue igual: la ropa nueva no la mejora', 'Your suitcase stays the same')); pintarHoy(); }; }
+    if (avF) { const fin = async () => { E.perfil.avisoFotos = 'no'; await guardar(); programarNube(); pintarHoy(); };
+      pant.querySelector('[data-avfotosno]').onclick = fin; pant.querySelector('[data-avfotos]').onclick = async () => { await fin(); panelDiagFotos(); }; }
     const be = $('at-elevab'); if (be) be.onclick = () => abrirElevar(pr.ids, oc, nuevos => { const antes = [...pr.ids]; pr.ids = [...pr.ids, ...nuevos]; alPlanDeHoy(pr, pr.ids); trasElevar(antes, pr.ids, oc); pintarHoy(); $('at-elevab')?.focus({ preventScroll: true }); }); // 16/11, «Eleva tu look»: lo que añade se queda en el look de hoy
     const bp = pant.querySelector('[data-puesto]'); if (bp) { bp.onclick = () => verPuesto(bp, z, ps, pr.como); if (LS.get('tc_ver_avatar')) requestAnimationFrame(() => requestAnimationFrame(() => verPuesto(bp, z, ps, pr.como, false, true))); }
     // 12/11 (Sheila, mensajes 2072, 2111 y 2119: «dónde está la opción para rechazar look»): una ✕ en la esquina del look, sin el texto «No me gusta»
@@ -684,7 +734,7 @@ if (AT) (() => {
     if ((s === 'top_deportivo' || /\btop\b|sujetador/.test(n)) && E.perfil?.ropa !== 'hombre') return ['1top', t('Tops', 'Tops')];
     return f.manga === 'larga' ? ['2caml', t('Camisetas de manga larga', 'Long-sleeve tops')] : f.manga === 'corta' ? ['2camc', t('Camisetas de manga corta', 'Short-sleeve tops')] : ['2cams', t('Camisetas sin mangas', 'Sleeveless tops')]; };
   pintarCloset = function () {
-    if (E.perfil?.alta) setTimeout(() => E.perfil?.ropa ? preguntarHoyUno() : preguntarRopa(), 400); // 04/11: se entra por el clóset
+    if (E.perfil?.alta) setTimeout(preguntarPrimerDia, 400); // 04/11: se entra por el clóset
     const todas = verPrendas(), cats = catsVer(todas);
     if (!cats.includes(E.filtro)) E.filtro = 'Todo';
     rejCats().innerHTML = cats.map(c => `<button class="${c === E.filtro ? 'activo' : ''}" data-filtro="${c}"${c === E.filtro ? ' aria-current="true"' : ''}>${catTxt(c)}${DOS}</button>`).join('');
@@ -748,7 +798,7 @@ if (AT) (() => {
     else if (p.tipo === 'Abajo' && /pinzas|vestir|traje|raya/.test(n)) T('Programa delicado a 30 °C o tintorería; cuélgalo por el bajo para que no se marque la raya.', 'Delicate cycle at 30 °C or dry-clean; hang it by the hem so the crease stays.');
     else T('A 30 °C, del revés si tiene estampado; tiéndela a la sombra para que no pierda el color.', 'At 30 °C, inside out if printed; dry in the shade so it keeps its colour.');
     if (!['Calzado', 'Bolsos', 'Accesorios'].includes(p.tipo)) { if (/negr|marino|oscur/.test(n) || ['Negro', 'Azul marino'].includes(p.color)) T('Con la ropa oscura y del revés, para que no se apague el negro.', 'With darks and inside out, so the black stays deep.'); else if (/blanc/.test(n) || p.color === 'Blanco') T('Aparte de los colores, con la ropa blanca.', 'Separately from colours, with whites.'); }
-    T('Si la etiqueta dice otra cosa, manda la etiqueta.', 'If the label says otherwise, follow the label.');
+    // 16/12 (Sheila, 4377 y 16:35): «Si la etiqueta dice otra cosa, manda la etiqueta» se leía como «envía la etiqueta»; ahora va arriba, como aviso: «Consejos orientativos…»
     return out;
   }
 
@@ -756,6 +806,7 @@ if (AT) (() => {
   const abrirFichaViejo = abrirFicha;
   const sinFoto = p => !p.ejemplo && !conCat(p) && (p.fotoRota || (!p.foto && !p.src)); // 04/11: foto perdida en el móvil y sin copia en la nube
   let cuidarAbierta = null; // id de la prenda con los cuidados abiertos
+  let estadoAbierta = null; // 15/12 (cambio 9): id de la prenda con «Estado» abierto
   // 18/11 (Sheila, 2908: «editar el número de veces que te has puesto una prenda por si lo has hecho por error»): al tocar «N veces» salen los días, cada uno con «Quitar»
   let usosAbierta = null;
   const diaUso = d => new Date(d + 'T12:00:00Z').toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); // los usos van por día UTC
@@ -765,7 +816,7 @@ if (AT) (() => {
     abrirFichaViejo(id); const p = P(id); if (!p) return; // deja hechos los datos, las acciones de siempre y la pantalla
     E.vistaAct = () => abrirFicha(id); // 11/12 (A1): para volver a esta ficha desde un look que se abra desde aquí
     let r = $('at-ficha'); if (!r) { r = document.createElement('div'); r.id = 'at-ficha'; r.className = 'at-ficha'; $('p-ficha').append(r); }
-    r.dataset.id = id; if (cuidarAbierta !== id) cuidarAbierta = null; if (usosAbierta !== id) usosAbierta = null;
+    r.dataset.id = id; if (cuidarAbierta !== id) cuidarAbierta = null; if (usosAbierta !== id) usosAbierta = null; if (estadoAbierta !== id) estadoAbierta = null;
     const usos = p.usos || [], conj = E.conjuntos.filter(c => c.ids.includes(id));
     const sub = (NOM_X[p.x] || [])[en() ? 1 : 0] || catTxt(catDe(p));
     const fz = Motor.ficha(p), TIRO = { alto: t('Tiro alto', 'High rise'), medio: t('Tiro medio', 'Mid rise'), bajo: t('Tiro bajo', 'Low rise') }, LARGO = { crop: t('Corto, sobre el ombligo', 'Cropped, above the navel'), cintura: t('A la cintura', 'Waist length'), cadera: t('A la cadera', 'Hip length'), largo: t('Largo', 'Long') };
@@ -802,21 +853,22 @@ if (AT) (() => {
     // 06/11 (Gabriela: «la posibilidad visible de eliminar cualquier prenda»; «la ficha un poco más interactiva… con iconos»; «que no haya tantas letras»):
     // arriba, lápiz y papelera; las acciones, en iconos con una palabra debajo (la frase entera, para el lector de pantalla). Lo marcado se ve con el icono relleno.
     const hay = new Set([...$('f-acciones').querySelectorAll('[data-accion]')].map(b => b.dataset.accion)), largo = k => $('f-acciones').querySelector(`[data-accion="${k}"]`)?.textContent.trim() || '';
-    const ACC = [['hoy', I.percha, t('Hoy', 'Today'), t('Me la pongo hoy', 'Wearing it today')], ['conjunto', I.mas, 'Look', t('Crear un look', 'Create a look')], ['partido', I.chispa, t('Ideas', 'Ideas')],
-      ['cuidar', I.tina, t('Cuidar', 'Care'), t('Cómo cuidarla', 'How to care for it')], ['lavar', I.cesto, t('Sucia', 'Dirty'), t('Está sucia: que no salga en los looks', 'In the wash: keep it out of looks')], ['guardada', I.caja, t('Guardar', 'Store'), t('Guardar hasta la próxima estación', 'Store until next season')],
-      ['donar', I.bolsa, t('Donar', 'Donate'), t('Donar o vender', 'Donate or sell')], ['donde', I.pin, t('Cerca', 'Nearby')], ['arreglar', I.recorte, t('Arreglar foto', 'Fix photo'), t('Arreglar la foto: marca la prenda y se quita el fondo de nuevo', 'Fix the photo: frame the garment and I remove the background again')],
-      ['parecido', I.girar, t('Estilizar de nuevo', 'Restyle'), t('Estilizar de nuevo: la foto de catálogo no ha quedado bien', 'Restyle: the catalogue photo is not right')]] // 07/11: la foto de catálogo se pone sola. 19/11, noche (Gabriela: «no es repetir foto, es repetir el proceso de estilizar, como volver a intentar, cuando no queda bien»): «Estilizar de nuevo», con el icono de volver a intentar
-      // 06/11 (Gabriela: «el icono de girar… ¿para qué es? Es mejor rehacer»): «Girar» sale de la ficha (las fotos ya se enderezan solas al subir) y en su sitio, «Rehacer»: vuelve a quitar el fondo desde la foto original
-      .filter(([k]) => ['hoy', 'cuidar'].includes(k) || (hay.has(k) && k !== 'girar') || (k === 'arreglar' && p.foto instanceof Blob && !conCat(p)) || (k === 'parecido' && !!p.fCat && p.cat instanceof Blob));
-    const on = k => k === p.estado || (k === 'cuidar' && cuidarAbierta === id), MARCA = ['cuidar', 'lavar', 'guardada', 'donar'];
+    const ACC = [['hoy', I.percha, t('Hoy', 'Today'), t('Me la pongo hoy', 'Wearing it today')], ['conjunto', I.mas, 'Look', t('Crear un look', 'Create a look')], ['partido', I.chispa, t('Ideas', 'Ideas'), t('Looks con esta prenda', 'Looks with this garment')],
+      ['cuidar', I.tina, t('Cuidar', 'Care'), t('Cómo cuidarla', 'How to care for it')], ['estado', I.estado, t('Estado', 'Status'), t('Limpia, sucia, guardada o para donar', 'Clean, in the wash, stored or to donate')]]
+      // 15/12 (cambio 9, B6 de depurar; sí de Gabriela): de 10 iconos a 5. Sucia, Guardar, Donar y Cerca van dentro de «Estado» (Limpia · Sucia · Guardada · Para donar
+      // y «Dónde donar cerca»); «Arreglar foto» y «Estilizar de nuevo», dentro del lápiz (Editar, pintarHerr de app.js), con Recortar, Enderezar y Quitar el fondo
+      .filter(([k]) => ['hoy', 'cuidar', 'estado'].includes(k) || (hay.has(k) && k !== 'girar'));
+    const on = k => (k === 'cuidar' && cuidarAbierta === id) || (k === 'estado' && estadoAbierta === id), MARCA = ['cuidar'];
+    const EST = [['', t('Limpia', 'Clean')], ['lavar', t('Sucia', 'In the wash')], ['guardada', t('Guardada', 'Stored')], ['donar', t('Para donar', 'To donate')]];
+    const estadoH = `<div class="at-estado-l" id="at-estado-l"${estadoAbierta === id ? '' : ' hidden'}><div class="at-uso" role="group" aria-label="${t('Estado de la prenda', 'Garment status')}">${EST.map(([v, n]) => `<button type="button" class="at-uso-b" data-atfacc="est" data-v="${v}" aria-pressed="${(p.estado || '') === v}">${n}</button>`).join('')}</div>${hay.has('donde') && p.estado === 'donar' ? `<button class="at-enlace" data-atfacc="donde">${t('Dónde donarla cerca', 'Where to donate it nearby')}</button>` : ''}</div>`; // 16/12 (Sheila, notas de voz de las 16:41: «Cerca» dentro de «Donar»): solo con «Para donar» marcado, justo debajo
     const nombre = (w, l) => l.toLowerCase().includes(w.toLowerCase()) ? l : `${w}. ${l}`; // el nombre que se lee contiene la palabra que se ve
     r.innerHTML = `<div class="at-barra-sup"><button class="at-volver" data-ir="closet" aria-label="${t('Volver', 'Back')}">${I.iz}</button><span class="at-der2"><button class="at-ico" data-atfacc="editar" aria-label="${t('Editar', 'Edit')}">${I.lapiz}</button><button class="at-ico" data-atfacc="borrar" aria-label="${t('Borrar la prenda', 'Delete the garment')}">${I.papelera}</button></span></div>
       <div class="at-foto${conCat(p) ? '' : ' sin-cat'}"><img src="${urlCat(p)}" alt="${esc(p.nombre)}">${cargaIco('tc-carga-c')}<button type="button" class="at-ampliar" data-ampliar="${esc(p.id)}" aria-label="${t('Ampliar la foto', 'Enlarge the photo')}"></button></div><p class="est-av est-ficha" id="est-ficha" role="status"${E.estil?.id === p.id ? '' : ' hidden'}><span>${t('Estilizando esta foto: unos 15 segundos', 'Styling this photo: about 15 seconds')}</span></p>${p.catProp && !p.cat ? `<button class="at-rep-av" data-catver>${t('Foto de catálogo lista · Ver', 'Catalogue photo ready · View')}</button>` : ''}${sinFoto(p) ? `<p class="at-sin-foto">${t('La foto de esta prenda se ha perdido en este móvil. Toca el lápiz y vuelve a hacerla.', 'This garment’s photo was lost on this phone. Tap the pencil and take it again.')}</p>` : ''}
       ${p.estado ? `<p class="at-estado">${estadoTxt(p.estado)}</p>` : ''}<h1 class="at-h1">${esc(p.nombre)}</h1>${datos ? `<p class="at-datos">${datos}</p>` : ''}<ul class="at-chips">${chips}</ul>${llevaH}${panH}${usoH}
       ${usos.length ? `<ul class="at-usos-l" id="at-usos-l"${usosAbierta === id ? '' : ' hidden'}>${[...usos].sort().reverse().map(d => `<li><span>${esc(diaUso(d))}</span><button class="at-ic-acc" data-atfacc="quitauso" data-d="${esc(d)}" aria-label="${t('Quitar la puesta del', 'Remove the wear on')} ${esc(diaUso(d))}" title="${t('Quitar', 'Remove')}">${I.cerrar}</button></li>`).join('')}</ul>` : ''}
       ${looks.length ? `<div class="at-minis${looks.length > 2 ? ' muchos' : ''}">${looks.map(x => baldosa(x.ps, MW, MH, x.attr)).join('')}</div>` : ''}
-      <div class="at-iconos" role="group" aria-label="${t('Acciones de la prenda', 'Garment actions')}">${ACC.map(([k, ic, w, l]) => `<button class="at-ib${on(k) ? ' on' : ''}" data-atfacc="${k}" aria-label="${esc(nombre(w, l || largo(k)))}"${MARCA.includes(k) ? ` aria-pressed="${on(k)}"` : ''}><span class="at-ib-c">${ic}</span><span class="at-ib-t" aria-hidden="true">${esc(w)}</span></button>`).join('')}</div>
-      <ul class="at-cuidar-l"${cuidarAbierta === id ? '' : ' hidden'}>${cuidados(p).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="at-iconos" role="group" aria-label="${t('Acciones de la prenda', 'Garment actions')}">${ACC.map(([k, ic, w, l]) => `<button class="at-ib${on(k) ? ' on' : ''}" data-atfacc="${k}" aria-label="${esc(nombre(w, l || largo(k)))}"${MARCA.includes(k) ? ` aria-pressed="${on(k)}"` : k === 'estado' ? ` aria-expanded="${on(k)}" aria-controls="at-estado-l"` : ''}><span class="at-ib-c">${ic}</span><span class="at-ib-t" aria-hidden="true">${esc(w)}</span></button>`).join('')}</div>
+      ${estadoH}<ul class="at-cuidar-l"${cuidarAbierta === id ? '' : ' hidden'}><li class="at-cuidar-aviso">${t('Consejos orientativos: sigue siempre la etiqueta de tu prenda.', 'General tips: always follow your garment’s care label.')}</li>${cuidados(p).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <p class="at-nota-fin">${esc($('f-nota').textContent)}</p>`;
     if (y) pf.scrollTop = y;
     r.onclick = e => {
@@ -851,6 +903,11 @@ if (AT) (() => {
       else if (k === 'usos') { usosAbierta = usosAbierta === id ? null : id; const l = r.querySelector('.at-usos-l'), a = usosAbierta === id; l.hidden = !a; b.setAttribute('aria-expanded', a); }
       else if (k === 'quitauso') { const d = b.dataset.d; confirmar(t(`¿Quitar la puesta del ${diaUso(d)}?`, `Remove the wear on ${diaUso(d)}?`), t('Deja de contar ese día.', 'That day no longer counts.'), t('Quitar', 'Remove')).then(ok => { if (!ok) return; const antes = (p.usos || []).slice(); p.usos = antes.filter(u => u !== d); E.propuestas = []; usosAbierta = p.usos.length ? id : null;
         guardar().then(() => { abrirFicha(id); toast(t(`Quitada la puesta del ${diaUso(d)}`, `Removed the wear on ${diaUso(d)}`), [t('Deshacer', 'Undo'), () => { p.usos = antes; E.propuestas = []; usosAbierta = id; guardar().then(() => abrirFicha(id)); }]); r.querySelector(p.usos.length ? '.at-usos-b' : '.at-chips')?.focus?.({ preventScroll: true }); }); }); }
+      // 15/12 (cambio 6, B3 de depurar; sí de Gabriela): «Ideas» abre «Con una prenda» con esta prenda ya elegida (antes, «Sácale partido»); al cerrarla se vuelve a la ficha
+      else if (k === 'partido') { E.conP = { id: p.id, oc: '' }; abrirConPrenda(); $('at-conprenda')?.querySelector('.x')?.focus({ preventScroll: true }); }
+      else if (k === 'estado') { estadoAbierta = estadoAbierta === id ? null : id; const l = $('at-estado-l'), a = estadoAbierta === id; l.hidden = !a; b.classList.toggle('on', a); b.setAttribute('aria-expanded', a); if (a) l.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      else if (k === 'est') { const v = b.dataset.v; if ((p.estado || '') === v) return; p.estado = v; E.propuestas = []; estadoAbierta = id;
+        guardar().then(() => { programarNube(); abrirFicha(id); toast(v ? estadoTxt(v) : t('De vuelta al clóset', 'Back in the closet')); $('at-ficha')?.querySelector(`[data-atfacc="est"][data-v="${v}"]`)?.focus({ preventScroll: true }); }); }
       else if (k === 'cuidar') { cuidarAbierta = cuidarAbierta === id ? null : id; const l = r.querySelector('.at-cuidar-l'), a = cuidarAbierta === id; l.hidden = !a; b.classList.toggle('on', a); b.setAttribute('aria-pressed', a); if (a) l.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
       else $('f-acciones').querySelector(`[data-accion="${k}"]`)?.click();
     };
@@ -989,12 +1046,13 @@ if (AT) (() => {
       <h1 class="at-h1">${esc(nomLook(c) || ocNombre(c.ocasion || 'Diario'))}</h1>
       <div class="at-centro">${figura(psDe(c), W, H, true)}</div>
       <div class="at-acciones"><button class="at-btn" data-atl="pongo">${t('Me lo pongo', 'I’ll wear it')}</button>
-        <div class="at-acc-ic" role="group" aria-label="${t('Opciones del look', 'Look options')}">${botonPuesto() ? icoPuesto(psDe(c)) : ''}${conElevar(c.ids, c.ocasion) ? icoAcc('data-atl="elevar"', IC_ELEVAR, t('Eleva tu look', 'Elevate your look')) : ''}${icoAcc('data-atl="anadir"', I.mas, t('Añadir una prenda', 'Add a garment'))}${icoQuitar(c, psDe(c))}${c.orig && claveLook(c.orig) !== claveLook(c.ids) ? icoAcc('data-atl="orig"', I.deshacer, t('Volver al look original', 'Back to the original look')) : ''}${NUBE && cuenta() ? icoAcc('data-atl="pareja"', I.pareja, t('Mandar a mi pareja', 'Send to my partner')) : ''}${icoAcc(`data-atl="cal" aria-expanded="${!!E.atCal}"`, IC_CAL, t('Añadir al calendario', 'Add to the calendar'))}${icoAcc('data-atl="borrar"', I.papelera, t('Borrar el look', 'Delete the look'))}</div>
+        <div class="at-acc-ic at-acc-pal" role="group" aria-label="${t('Opciones del look', 'Look options')}">${botonPuesto() ? icoPuestoPal(psDe(c)) : ''}${conElevar(c.ids, c.ocasion) ? icoPal('data-atl="elevar"', IC_ELEVAR, t('Eleva', 'Elevate'), t('Eleva tu look', 'Elevate your look')) : ''}${icoPal('data-atl="prendas"', I.percha, t('Prendas', 'Garments'), t('Prendas: quitar o añadir', 'Garments: remove or add'))}${NUBE && cuenta() ? icoPal('data-atl="pareja"', I.pareja, t('Pareja', 'Partner'), t('Mandar a mi pareja', 'Send to my partner')) : ''}${icoPal(`data-atl="cal" aria-expanded="${!!E.atCal}"`, IC_CAL, t('Calendario', 'Calendar'), t('Añadir al calendario', 'Add to the calendar'))}${icoPal('data-atl="borrar"', I.papelera, t('Borrar', 'Delete'), t('Borrar el look', 'Delete the look'), ' at-acc-borrar')}</div>
         ${E.atCal ? `<div class="at-fila at-dias">${dias.map(([d, n]) => `<button data-atdia="${d}">${n}</button>`).join('')}</div>` : ''}</div>`;
     // 12/11 (Gabriela: «en Looks aparece en pequeño el avatar coloreado, indicando que ya tiene una prueba, pero cuando lo abres no sale el avatar, salen las prendas sueltas; no tiene sentido»):
     // el look que ya te has probado se abre puesto en tu avatar (la prueba guardada, sin gastar); el botón lo quita y vuelve a las prendas
     const bpu = r.querySelector('[data-puesto]'); if (bpu && yaProbado(psDe(c))) requestAnimationFrame(() => requestAnimationFrame(() => verPuesto(bpu, r.querySelector('.at-centro'), psDe(c), c.como, false, true)));
-    const alLook = async ids => { if (!c.orig) c.orig = [...c.ids]; c.ids = ids; await guardar(); abrirLook(id); }; // 19/11 (Sheila, 2632 y 3060): cambiar o añadir una prenda también en un look guardado
+    const alLook = async ids => { if (!c.orig) c.orig = [...c.ids]; c.ids = ids; await guardar(); abrirLook(id); };
+    const alOriginalLook = async () => { cambiosAlOriginal(c.orig); /* 10/12 (A4) */ if (c.orig?.every(P)) c.ids = c.orig; delete c.orig; await guardar(); toast(t('El look original', 'The original look')); return abrirLook(id); }; // 19/11 (Sheila, 2632 y 3060): cambiar o añadir una prenda también en un look guardado
     r.onclick = async e => {
       const f = e.target.closest('.at-centro [data-ficha]'); if (f) { e.stopPropagation(); return cambiarPieza(c, psDe(c), f.dataset.ficha, c.ocasion || 'Diario', alLook); }
       const b = e.target.closest('[data-atl],[data-atfav],[data-atdia]'); if (!b) return;
@@ -1009,9 +1067,10 @@ if (AT) (() => {
       if (k === 'puesto') return verPuesto(b, r.querySelector('.at-centro'), psDe(c), c.como);
       if (k === 'anadir') return anadirPrenda(c, psDe(c), c.ocasion || 'Diario', alLook);
       if (k === 'quitar') return quitarPrenda(c, psDe(c), alLook);
+      if (k === 'prendas') return abrirPrendas(c, psDe(c), c.ocasion || 'Diario', alLook, c.orig && claveLook(c.orig) !== claveLook(c.ids) ? alOriginalLook : null);
       if (k === 'pareja') return mandarPareja(c.ids, c.ocasion, c.como);
       if (k === 'elevar') return abrirElevar(c.ids, c.ocasion || 'Diario', async nuevos => { const antes = [...c.ids]; if (!c.orig) c.orig = [...c.ids]; c.ids = [...c.ids, ...nuevos]; await guardar(); trasElevar(antes, c.ids, c.ocasion || 'Diario'); abrirLook(id); });
-      if (k === 'orig') { cambiosAlOriginal(c.orig); /* 10/12 (A4) */ if (c.orig?.every(P)) c.ids = c.orig; delete c.orig; await guardar(); toast(t('El look original', 'The original look')); return abrirLook(id); }
+      if (k === 'orig') return alOriginalLook();
       if (k === 'pongo') $('lk-pongo').click(); else if (k === 'borrar') $('lk-borrar').click(); else { E.atCal = !E.atCal; abrirLook(id); }
     };
   };
@@ -1029,7 +1088,9 @@ if (AT) (() => {
     if (!E.lkTocado || !['ideas', 'mios', 'cal'].includes(E.lkTab)) E.lkTab = 'ideas'; // se abre en Ideas hasta que ella elija otra
     if (E.lkTab === 'cal') return pintarCalendario(raiz);
     if (E.lkTab === 'ideas') return pintarIdeas(raiz);
-    const fav = !!E.lkFav, lista = E.conjuntos.filter(c => !fav || c.fav || esFav(c.ids));
+    // 15/12 (cambio 2, A5 de depurar; sí de Gabriela): los looks que apunta solo «Me lo pongo» («Hoy 9 dic», auto) no salen en Mis looks salvo que sean favoritos
+    // o hechos por ella (mano); siguen en el Calendario y en los usos de cada prenda, y no se borra nada
+    const fav = !!E.lkFav, lista = E.conjuntos.filter(c => (fav ? c.fav || esFav(c.ids) : !c.auto || c.mano || c.fav || esFav(c.ids)));
     const [ancho] = caja(), TW = Math.floor((ancho - 40 - 12) / 2), TH = Math.round(TW * 1.25);
     // 09/11 (decisión 36, pedida por Gabriela): «Crear un look» y «Mi cápsula» en una fila corta. 13/11 (Gabriela: «salen cosas repetidas en ideas y en mis looks… quita lo que sobre»):
     // «Crear un look» y «Recrear un look» van solo en Ideas, que es donde se abre Looks; aquí queda «Mi cápsula» y los looks guardados justo debajo; «Mi semana» pasó al Calendario como «Planear varios días» (Gabriela, 13/11)
@@ -1298,7 +1359,7 @@ if (AT) (() => {
       else { E.ideaMas = null; toast(t('No hay más ideas con tu ropa para esto: vuelven las primeras', 'No more ideas with your clothes for this: back to the first ones')); } }
     const [ancho] = caja(), TW = Math.floor((ancho - 40 - 12) / 2), TH = Math.round(TW * 1.25);
     const fila = ['Todos', 'Diario', 'Oficina', 'Noche', 'Evento', 'Viaje', 'Deporte'].map(o => `<button class="${o === oc ? 'on' : ''}" data-ideaoc="${o}"${o === oc ? ' aria-current="true"' : ''}>${o === 'Todos' ? t('Todas', 'All') : ocNombre(o)}${DOS}</button>`).join('');
-    const t1 = (x, i) => { const fav = esFav(x.ids); return `<figure class="at-t at-idea">${baldosa(psDe(x), TW, TH, ` data-idea="${i}" aria-label="${esc(ocNombre(x.ocasion))}"`)}<button class="at-fav at-fav-t${fav ? ' on' : ''}" data-ideafav="${i}" aria-pressed="${fav}" aria-label="${t('Favorito', 'Favourite')}">${I.corazon}</button><button class="at-desc at-desc-t" data-ideadesc="${i}" aria-label="${t('Descartar esta idea: no volverá a salir', 'Discard this idea: it won’t come back')}">${I.papelera}</button></figure>`; };
+    const t1 = (x, i) => { const fav = esFav(x.ids); return `<figure class="at-t at-idea">${baldosa(psDe(x), TW, TH, ` data-idea="${i}" aria-label="${esc(ocNombre(x.ocasion))}"`)}<button class="at-fav at-fav-t${fav ? ' on' : ''}" data-ideafav="${i}" aria-pressed="${fav}" aria-label="${t('Favorito', 'Favourite')}">${I.corazon}</button><button class="at-desc at-desc-t" data-ideadesc="${i}" aria-label="${t('Descartar esta idea: no volverá a salir', 'Discard this idea: it won’t come back')}">${I.cerrar}</button></figure>`; };
     // 14/11 (Gabriela: «la función sigue apareciendo donde mismo, debe sugerirte lo que le falta o lo que le vendría bien a tu clóset»): sale de aquí; ahora es
     // «Qué le falta a tu clóset» en Yo, debajo de los colores de su clóset (faltasCloset en app.js)
     const vendria = false && r.falta?.length && !en() && activas().length ? `<button class="at-enlace at-vendria" data-ideavendria aria-expanded="${!!E.ideaVendria}">${t('Qué te vendría bien', 'What would help')}</button>${E.ideaVendria ? `<ul class="at-faltas">${r.falta.map(f => `<li>${esc(f.frase)}</li>`).join('')}</ul>` : ''}` : '';
@@ -1308,14 +1369,17 @@ if (AT) (() => {
     const ibI = (attr, ic, w, pro) => `<button class="at-ib" ${attr}><span class="at-ib-c">${ic}</span><span class="at-ib-t">${w}${pro ? '<span class="dg-pro">Pro</span>' : ''}</span></button>`;
     // 11/12 (depurar, A3; Gabriela, 13/11: «a mí no me sale crear un look ni recrear»): la fila ya no desaparece al elegir una ocasión (entonces va estrecha, en una
     // línea, para que las ideas sigan a la vista); «Crear un look» está en Mis looks y aquí va «Mi cápsula»
-    const insp = `<div class="at-iconos at-ideas-acc${oc === 'Todos' ? '' : ' at-ideas-corta'}" role="group" aria-label="${t('Más formas de buscar looks', 'More ways to find looks')}">${ibI('data-capsula', I.armario, t('Mi cápsula', 'My capsule'))}${ibI('data-recrear', I.recrear, t('Recrear un look', 'Recreate a look'))}${ibI('data-conprenda', I.percha, t('Con una prenda', 'With one garment'))}${ibI('data-compra', I.bolsa, t('Antes de comprar', 'Before you buy'))}${ibI('data-inspira', I.chispa, t('Inspírate en…', 'Get inspired by…'), planDemo() !== 'pro')}${NUBE ? ibI('data-pareja', I.pareja, t('En pareja', 'As a couple')) : ''}</div>`;
+    const insp = `<div class="at-iconos at-ideas-acc${oc === 'Todos' ? '' : ' at-ideas-corta'}" role="group" aria-label="${t('Más formas de buscar looks', 'More ways to find looks')}">${ibI('data-capsula', I.armario, t('Mi cápsula', 'My capsule'))}${ibI('data-inspelige', I.chispa, t('Inspírate', 'Get inspired'))}${ibI('data-conprenda', I.percha, t('Con una prenda', 'With one garment'))}${ibI('data-compra', I.bolsa, t('Antes de comprar', 'Before you buy'))}${NUBE ? ibI('data-pareja', I.pareja, t('En pareja', 'As a couple')) : ''}</div>`;
+    // 15/12 (cambio 5, B2 de depurar; sí de Gabriela): «Inspírate en…» y «Recrear un look», juntos en «Inspírate», con dos botones: «Con una foto mía» (Recrear) y
+    // «Con un estilo» (Inspírate en…, Pro). De 6 herramientas a 5
     const vj = oc === 'Viaje' ? `<div class="at-vj-entrada"><button class="at-enlace" data-viaje>${t('Planear un viaje', 'Plan a trip')}${planDemo() === 'pro' ? '' : '<span class="dg-pro">Pro</span>'}</button>${viajes().map(v => `<button class="at-vj-franja" data-viaje="${esc(v.id)}" style="display:block;width:100%;text-align:left;border:1px solid var(--linea2, rgba(74,53,38,.28));background:none;color:inherit;padding:12px;margin:10px 0 0;font:inherit"><span style="display:block;font-size:17px">${esc(v.destino)} · ${rango(v)}</span><span style="display:flex;gap:8px;overflow:hidden;margin-top:10px" aria-hidden="true">${(v.plan || []).map(d => `<span style="flex:0 0 auto;width:64px;height:80px;display:inline-block;overflow:hidden">${figura(psDe(d), 60, 76)}</span>`).join('')}</span></button>`).join('')}</div>` : ''; // 05/12 (Gabriela, panel: «que me salga como una franja de dónde tengo el viaje… pueda ver los cinco outfits»)
     const filaSub = subs.length ? `<div class="at-fila at-subs at-subs-ideas" role="group" aria-label="${t('Qué plan es', 'What kind of plan')} (${t('opcional', 'optional')})">${subs.map(x => `<button class="${x.id === sub ? 'on' : ''}" data-ideasub="${esc(x.id)}" aria-pressed="${x.id === sub}">${t(x.nombre, x.en)}</button>`).join('')}</div>` : '';
     raiz.innerHTML = filaLooks('ideas') + `<nav class="at-fila at-ocs-ideas" aria-label="${t('Ocasión', 'Occasion')}">${fila}</nav>${filaSub}${insp}${vj}${(w && !vj) || lista.length > 1 ? `<div class="at-ideas-cab"><span></span>${w && !vj ? `<p class="at-para">${t('Con el tiempo de hoy', 'For today’s weather')}, ${Math.round(w.t)}°</p>` : '<span></span>'}${lista.length > 1 ? agAc('data-ideamas', 'girar', t('Más ideas', 'More ideas')) : '<span></span>'}</div>` : ''}`
       + (lista.length ? `<div class="at-rej2 at-rej-ideas">${lista.map(t1).join('')}</div>` : `<div class="at-vacio">${activas().length ? `<p>${oc === 'Deporte' ? (activas().some(esDeporte) ? t('Con tu ropa de deporte y el tiempo de hoy aún no sale un look completo.', 'Your sportswear doesn’t make a complete look for today’s weather yet.') : t('Aún no tienes ropa de deporte. Cuando la subas, tus looks saldrán aquí.', 'No sportswear yet. Once you add some, your looks will appear here.')) : t('Con lo que tienes aún no sale un look completo para esta ocasión. Cuando subas más, saldrá aquí.', 'What you have doesn’t make a complete look for this occasion yet.')}</p>` : `<p>${t('Sube tu ropa y aquí saldrán tus ideas.', 'Add your clothes and your ideas will appear here.')}</p><button class="at-btn" data-ir="subir">${t('Subir prendas', 'Add garments')}</button>`}</div>`) + `<div class="at-ideas-pie">${vendria}</div>`;
     deslizable(raiz.querySelector('.at-ocs-ideas')); if (filaSub) deslizable(raiz.querySelector('.at-subs-ideas')); setTimeout(() => precalcularIdeas(oc));
     raiz.onclick = async e => {
-      const b = e.target.closest('[data-descartados],[data-ideamas],[data-lktab],[data-ideaoc],[data-ideasub],[data-idea],[data-ideafav],[data-ideadesc],[data-ideavendria],[data-viaje],[data-inspira],[data-recrear],[data-conprenda],[data-compra],[data-pareja],[data-capsula]'); if (!b) return;
+      const b = e.target.closest('[data-descartados],[data-ideamas],[data-lktab],[data-ideaoc],[data-ideasub],[data-idea],[data-ideafav],[data-ideadesc],[data-ideavendria],[data-viaje],[data-inspira],[data-recrear],[data-inspelige],[data-conprenda],[data-compra],[data-pareja],[data-capsula]'); if (!b) return;
+      if (b.dataset.inspelige != null) return abrirInspElige();
       if (b.dataset.descartados != null) return abrirDescartados();
       if (b.dataset.capsula != null) return abrirCapsula();
       if (b.dataset.ideamas != null) { const k = (E.ideaOc || 'Todos') + '|' + (sub || '') + '|' + hoyISO(), M0 = E.ideaMas?.k === k ? E.ideaMas : { k, pag: 0, vistas: new Set() };
@@ -1336,6 +1400,7 @@ if (AT) (() => {
       abrirIdea(lista[+b.dataset.idea]);
     };
   }
+  // 15/12 (cambio 11, B8 de depurar; sí de Gabriela): descartar, en Hoy y en Ideas, con la ✕ (I.cerrar); la papelera queda para borrar y para la lista de descartados
   // 17/11 (probadora, por Sheila, 2643: «en las ideas no me deja eliminar uno; mi idea era eliminarlo a ver si me generaba otra combinación nueva»): la ✕ de Hoy (12/11)
   // también en cada idea. La idea descartada no vuelve (gustos.fuera, que pedirMotor ya excluye), cuenta como «no me gusta» y la rejilla se rellena con la siguiente. Con «Deshacer».
   // los looks descartados (en Hoy o en Ideas), del último al primero, solo si sus prendas siguen en el clóset
@@ -1469,32 +1534,18 @@ if (AT) (() => {
     const cosas = [...maleta.map(p => [p.id, p.nombre]), ...(v.lugar === 'playa' && !maleta.some(esBano) ? [['bano', t('Bikini o bañador', 'Swimwear')]] : []), ...(v.lluvia ? [['paraguas', t('Paraguas', 'Umbrella')]] : [])];
     const tmin = v.tmin ?? Math.min(...v.plan.map(d => d.w.min)), tmax = v.tmax ?? Math.max(...v.plan.map(d => d.w.max));
     cap.innerHTML = `${X}<h1>${esc(v.destino)}</h1><p class="at-vj-datos">${rango(v)} · ${tmin}°–${tmax}°${v.lugar && v.lugar !== 'ciudad' ? ' · ' + nomLugar(v.lugar) : ''}</p>${v.previsto ? '' : `<p class="at-vj-nota">${t('Aún no hay previsión: es el tiempo de esos días el año pasado.', 'No forecast yet: this is last year’s weather for those days.')}</p>`}
-      ${v.plan.length ? `<div class="at-rej2 at-vj-dias at-vj-plan">${v.plan.map((d, i) => `<figure class="at-t" data-vjt="${i}"><div class="at-bal" style="width:${TW}px;height:${TH}px;position:relative">${figura(psDe(d), TW - 2 * m, TH - 2 * mh)}<span style="position:absolute;right:4px;bottom:4px;display:flex;gap:2px"><button type="button" data-vjotro="${i}" aria-label="${t('Otra opción para este look', 'Another option for this look')}" title="${t('Otra opción', 'Another option')}" style="width:32px;height:32px;display:grid;place-items:center;background:none;border:0;color:var(--sec);padding:0"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.6"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg></button><button type="button" data-vjmover="${i}" aria-label="${t('Intercambiar con otro look del viaje', 'Swap with another look of the trip')}" title="${t('Intercambiar con otro día', 'Swap with another day')}" style="width:32px;height:32px;display:grid;place-items:center;background:none;border:0;color:var(--sec);padding:0"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.6"><path d="M8 20V4l-3 3M8 4l3 3M16 4v16l-3-3M16 20l3-3"/></svg></button><button type="button" data-vjed="${i}" aria-label="${t('Cambiar este look', 'Change this look')}" title="${t('Cambiar este look', 'Change this look')}" style="width:32px;height:32px;display:grid;place-items:center;background:none;border:0;color:var(--sec);padding:0"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.6"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg></button></span></div><figcaption><span class="at-vj-fd">${fDia(d.fecha, { weekday: 'short', day: 'numeric' })}</span>${ICO_T[d.w.clave === 'solnube' ? 'sol' : ['lluvia', 'tormenta'].includes(d.w.clave) ? 'nube' : d.w.clave] || ''}${d.w.max}°${d.w.lluvia >= 50 ? ICO_T.lluvia : ''}${(q => q ? `<span class="at-vj-que">${esc(q)}</span>` : '')(d.txt || (d.nombre ? t(d.nombre, d.en) : d.oc !== v.motivo ? ocNombre(d.oc) : ''))}</figcaption></figure>`).join('')}</div>`
+      ${v.plan.length ? `<div class="at-rej2 at-vj-dias at-vj-plan">${v.plan.map((d, i) => `<figure class="at-t" data-vjt="${i}"><div class="at-bal at-vj-bal" role="button" tabindex="0" data-vjlook="${i}" aria-label="${esc(t('Opciones del look', 'Look options') + ': ' + fDia(d.fecha, { weekday: 'long', day: 'numeric' }) + (d.hora >= 19 ? ' · ' + t('noche', 'night') : ''))}" style="width:${TW}px;height:${TH}px;position:relative">${figura(psDe(d), TW - 2 * m, TH - 2 * mh)}</div><figcaption><span class="at-vj-fd">${fDia(d.fecha, { weekday: 'short', day: 'numeric' })}</span>${ICO_T[d.w.clave === 'solnube' ? 'sol' : ['lluvia', 'tormenta'].includes(d.w.clave) ? 'nube' : d.w.clave] || ''}${d.w.max}°${d.w.lluvia >= 50 ? ICO_T.lluvia : ''}${(q => q ? `<span class="at-vj-que">${esc(q)}</span>` : '')(d.txt || (d.nombre ? t(d.nombre, d.en) : d.oc !== v.motivo ? ocNombre(d.oc) : ''))}</figcaption></figure>`).join('')}</div>`
         : `<p class="at-vj-sub">${t('Con tu ropa aún no sale un look para este viaje. Sube más prendas e inténtalo de nuevo.', 'Your clothes don’t make a look for this trip yet.')}</p>`}
       ${cosas.length ? `<h2 class="at-vj-h2">${t('En la maleta', 'In the suitcase')} · ${cosas.length}</h2><ul class="at-vj-maleta">${cosas.map(([k, n]) => { const on = v.listo.includes(k); return `<li><button data-vjk="${k}" aria-pressed="${on}" class="${on ? 'on' : ''}"><span class="at-vj-caja" aria-hidden="true"></span>${esc(n)}</button></li>`; }).join('')}</ul>` : ''}
-      <div class="at-acc-ic at-vj-pie" role="group" aria-label="${t('Opciones del viaje', 'Trip options')}">${v.hist?.length ? icoAcc('data-vjdesh', I.deshacer, t('Deshacer el último cambio', 'Undo the last change')) : ''}${v.desde >= diaISO(new Date()) ? icoAcc('data-vjcambia', I.lapiz, t('Cambiar el viaje', 'Change the trip')) : ''}${icoAcc('data-vjotra', I.mas, t('Otro viaje', 'Another trip'))}${icoAcc('data-vjborrar', I.papelera, t('Borrar el viaje', 'Delete the trip'))}</div>`;
+      <div class="at-acc-ic at-acc-pal at-vj-pie" role="group" aria-label="${t('Opciones del viaje', 'Trip options')}">${v.hist?.length ? icoPal('data-vjdesh', I.deshacer, t('Deshacer', 'Undo'), t('Deshacer el último cambio', 'Undo the last change')) : ''}${v.desde >= diaISO(new Date()) ? icoPal('data-vjcambia', I.lapiz, t('Cambiar', 'Change'), t('Cambiar el viaje', 'Change the trip')) : ''}${icoPal('data-vjotra', I.mas, t('Otro viaje', 'Another trip'), t('Otro viaje', 'Another trip'))}${icoPal('data-vjborrar', I.papelera, t('Borrar', 'Delete'), t('Borrar el viaje', 'Delete the trip'), ' at-acc-borrar')}</div>`;
     cap.scrollTop = 0;
-    cap.onclick = async e => {
-      // 05/12 (Gabriela, panel: «cambiar de sábado noche para sábado normal… cambiar entre todos los días»): «Intercambiar» marca un look y el siguiente que se toca
-      // se cambia por él (solo la ropa: cada rato se queda con su día, su hora y su tiempo); tocar el mismo otra vez lo deja
-      const mv = cap.dataset.mover, otroT = mv != null && mv !== '' && e.target.closest('[data-vjt]');
-      // 05/12 (Gabriela, panel: «no sé dónde se pueden editar los looks… ni añadir ni eliminar piezas»): tocar el look abre sus opciones, con palabras
-      const tt = !otroT && !e.target.closest('button') && e.target.closest('[data-vjt] .at-bal');
-      if (tt) { const i = tt.closest('[data-vjt]').dataset.vjt, d = v.plan[+i], bot = (k, txt) => `<button class="at-btn" data-vjmenu="${k}" style="display:block;width:100%;margin:10px 0 0">${txt}</button>`;
-        // 06/12 (Gabriela: «que puedas editar más de una prenda… añadir o quitar más de una prenda a la vez»): una sola opción para quitar, cambiar y añadir varias
-        return abrirPanel(`${fDia(d.fecha, { weekday: 'long', day: 'numeric' })}${d.hora >= 19 ? ' · ' + t('noche', 'night') : ''}`, bot('vjed', t('Quitar, cambiar o añadir prendas', 'Remove, swap or add garments')) + bot('vjotro', t('Otra opción para este look', 'Another option for this look')) + bot('vjmover', t('Intercambiar con otro día', 'Swap with another day')) + (v.hist?.length ? bot('vjdesh', t('Deshacer el último cambio', 'Undo the last change')) : ''),
-          pan => pan.addEventListener('click', ev => { const c = ev.target.closest('[data-vjmenu]'); if (!c) return; pan.remove(); const k = c.dataset.vjmenu;
-            if (k === 'vjdesh') return deshacerViaje(v);
-            cap.querySelector(`[data-${k}="${i}"]`)?.click(); })); }
-      if (otroT && !e.target.closest('[data-vjotro],[data-vjed]')) { const a = v.plan[+mv], z = v.plan[+otroT.dataset.vjt]; cap.dataset.mover = ''; if (!a || !z || a === z) { cap.querySelectorAll('.at-vj-mv').forEach(x => x.classList.remove('at-vj-mv')); cap.querySelectorAll('[data-vjt]').forEach(x => x.style.outline = ''); return; }
-        apuntarViaje(v); for (const k of ['ids', 'zspec', 'como', 'otros']) { const x = a[k]; a[k] = z[k]; z[k] = x; } v.editado = 1;
-        viajeFueraDelCalendario(v); viajeAlCalendario(v); E.propuestas = []; await guardar(); abrirViaje(v.id); return toast(t('Looks intercambiados', 'Looks swapped'), [t('Deshacer', 'Undo'), () => deshacerViaje(v)]); }
-      const b = e.target.closest('.x,[data-vjk],[data-vjotra],[data-vjborrar],[data-vjcambia],[data-vjed],[data-vjotro],[data-vjmover],[data-vjdesh]'); if (!b) return;
-      if (b.dataset.vjdesh != null) return deshacerViaje(v);
-      if (b.dataset.vjmover != null) { const fig = b.closest('[data-vjt]'); cap.querySelectorAll('[data-vjt]').forEach(x => x.style.outline = ''); cap.dataset.mover = b.dataset.vjmover; if (fig) { fig.style.outline = '3px solid var(--oro, #C9A24B)'; fig.style.outlineOffset = '2px'; }
-        return toast(t('Toca el look con el que lo quieres cambiar', 'Tap the look you want to swap it with')); }
-      // 05/12 (Gabriela, panel: «reintentar, recrear el outfit para ver si me gusta más otra opción»): otro look para ese rato, con el resto de la maleta y sin repetir los descartados
-      if (b.dataset.vjotro != null) { const d = v.plan[+b.dataset.vjotro]; if (!d) return; const k0 = d.ids.slice().sort().join(), excl = [...new Set([...(d.otros || []), k0])];
+    // 15/12 (cambio 7 y B7 en el viaje; Gabriela: «revisa en el viaje, cuando se quita y se cambian piezas en un outfit, que hay mucho reguero de signos y botones,
+    // optimízalo»): fuera los tres iconos de 18 px de cada look (Otra opción, Intercambiar, Cambiar este look). Se toca el look (también con el teclado) y sale su
+    // panel: el look y cuatro iconos con su palabra, «Prendas» (Quitar y Añadir) y como mucho tres más: «Otra opción», «Intercambiar» y «Deshacer»
+    const marcarMover = i => { cap.querySelectorAll('[data-vjt]').forEach(x => { x.style.outline = ''; x.classList.remove('at-vj-mv'); }); cap.dataset.mover = String(i); const fig = cap.querySelector(`[data-vjt="${i}"]`);
+      if (fig) { fig.classList.add('at-vj-mv'); fig.style.outline = '3px solid var(--oro, #C9A24B)'; fig.style.outlineOffset = '2px'; }
+      return toast(t('Toca el look con el que lo quieres cambiar', 'Tap the look you want to swap it with')); };
+    const otraOpcion = async i => { const d = v.plan[i]; if (!d) return; const k0 = d.ids.slice().sort().join(), excl = [...new Set([...(d.otros || []), k0])];
         const dias = Array.from({ length: v.dias }, (_, x) => { const f = masDias(v.desde, x), w = (v.plan.find(y => y.fecha === f) || d).w; return { ...w, t: Math.round((2 * w.max + w.min) / 3), viento: 8, uv: 3 }; });
         const maleta = Object.fromEntries([['Calzado', v.zap], ['Abajo', v.abajo], ['Abrigo', v.abr]].filter(([, n]) => n > 0)), conTxt = (v.planes || []).some(x => x.f);
         const extras = conTxt ? (v.extras || []).filter(x => x !== 'Noche') : v.salidas != null ? [...(v.extras || []).filter(x => x !== 'Noche'), 'Noche'] : v.extras;
@@ -1502,23 +1553,25 @@ if (AT) (() => {
           solo: { i: dias.findIndex((_, x) => masDias(v.desde, x) === d.fecha), hora: d.hora, sub: d.sub, oc: d.oc, senal: ['Nochebuena', 'Nochevieja'].includes(d.nombre) }, previos: v.plan, excluir: excl }); } catch (x) { r = null; }
         const n = r?.plan?.[0]; if (!n?.ids?.length) return toast(t('Con tu ropa no sale otra opción para este momento.', 'Your clothes don’t make another option for this moment.'));
         apuntarViaje(v); Object.assign(d, { ids: n.ids, zspec: n.zspec, como: n.como, otros: excl.slice(-20) }); v.editado = 1; anotarCambio(null, null, n.ids, d.oc);
-        viajeFueraDelCalendario(v); viajeAlCalendario(v); E.propuestas = []; await guardar(); abrirViaje(v.id); return toast(t('Otra opción', 'Another option'), [t('Deshacer', 'Undo'), () => deshacerViaje(v)]); }
+        viajeFueraDelCalendario(v); viajeAlCalendario(v); E.propuestas = []; await guardar(); abrirViaje(v.id); return toast(t('Otra opción', 'Another option'), [t('Deshacer', 'Undo'), () => deshacerViaje(v)]); };
       // 05/12 (Gabriela, panel: «que te deje editar si quieres llevarte una cosa u otra»): en cada look del viaje, cambiar una prenda (como en Hoy); la maleta y el
       // calendario se ponen al día solos
       // 06/12 (Gabriela, panel: «cambié una chaqueta verde de un día y de pronto se me quitó de la maleta y de todo… que cuando la vayas a cambiar te diga si estás
       // seguro porque afecta a X looks del viaje… añadir o quitar más de una prenda a la vez»): un solo editor por look. Se marcan las prendas que se quitan y las que
       // se añaden (varias), y «Guardar» lo hace de una vez. Si lo quitado está en otros looks, pregunta: solo en este look (lo normal) o también en los otros. Con «Deshacer»
-      if (b.dataset.vjed != null) { const i = +b.dataset.vjed, d = v.plan[i]; if (!d) return; const ps = d.ids.map(P).filter(Boolean), quitar = new Set(), poner = new Set();
+    const editarLook = i => { const d = v.plan[i]; if (!d) return; const ps = d.ids.map(P).filter(Boolean), quitar = new Set(), poner = new Set();
         const NOM_T = { Abrigo: t('Abrigos y chaquetas', 'Coats and jackets'), Arriba: t('Parte de arriba', 'Tops'), Vestidos: t('Vestidos', 'Dresses'), Abajo: t('Pantalones y faldas', 'Trousers and skirts'), Calzado: t('Calzado', 'Shoes'), Bolsos: t('Bolsos', 'Bags'), Accesorios: t('Accesorios', 'Accessories') };
-        const celda = (q, k) => `<button class="at-cel${conCat(q) ? '' : ' sin-cat'}" ${k}="${q.id}" aria-pressed="false" aria-label="${esc(q.nombre)}"><img src="${urlCat(q) || ''}" alt=""></button>`;
+        const celda = (q, k) => `<button class="at-cel${conCat(q) ? '' : ' sin-cat'}${k === 'data-vjqu' ? ' at-pr-q' : ''}" ${k}="${q.id}" aria-pressed="false" aria-label="${k === 'data-vjqu' ? t('Quitar', 'Remove') : t('Añadir', 'Add')} ${esc(q.nombre.toLowerCase())}"><img src="${urlCat(q) || ''}" alt="">${k === 'data-vjqu' ? `<span class="at-pr-menos" aria-hidden="true">${I.menos}</span>` : ''}</button>`;
         const libres = activas().filter(q => !d.ids.includes(q.id) && !esBano(q));
-        const secc = Object.keys(NOM_T).map(tp => { const qs = libres.filter(q => q.tipo === tp).sort((a, b) => a.nombre.localeCompare(b.nombre)); return qs.length ? `<p class="at-con-txt" style="margin-top:18px;font-weight:500">${NOM_T[tp]}</p><div class="at-con-rej">${qs.map(q => celda(q, 'data-vjpon')).join('')}</div>` : ''; }).join('');
+        const secc = Object.keys(NOM_T).map(tp => { const qs = libres.filter(q => q.tipo === tp).sort((a, b) => a.nombre.localeCompare(b.nombre)); return qs.length ? `<h3 class="at-cam-sub">${NOM_T[tp]}</h3><div class="at-con-rej">${qs.map(q => celda(q, 'data-vjpon')).join('')}</div>` : ''; }).join('');
         const alcance = n => new Promise(res => { const pan = abrirPanel(t('¿Solo en este look?', 'Only in this look?'), `<p class="at-con-txt">${n === 1 ? t('Está también en otro look del viaje.', 'It’s also in another look of the trip.') : t(`Está también en otros ${n} looks del viaje.`, `It’s also in ${n} other looks of the trip.`)}</p><button class="at-btn" data-al="0" style="display:block;width:100%;margin:14px 0 0">${t('Solo en este look', 'Only in this look')}</button><button class="at-btn at-btn-2" data-al="1" style="display:block;width:100%;margin:10px 0 0">${n === 1 ? t('También en el otro look', 'Also in the other look') : t(`También en los otros ${n}`, `Also in the other ${n}`)}</button>`,
           p => p.addEventListener('click', ev => { const c = ev.target.closest('[data-al]'); if (!c) return; p.remove(); res(c.dataset.al === '1'); })); pan.querySelector('.pn-volver').onclick = () => { pan.remove(); res(null); }; });
-        const pan = abrirPanel(t('Cambiar el look', 'Change the look'), `<p class="at-con-txt">${t('Marca varias prendas y pulsa «Guardar».', 'Mark several garments and tap «Save».')}</p><p class="at-con-txt" style="margin-top:14px;font-weight:500">${t('En este look: toca para quitar', 'In this look: tap to remove')}</p><div class="at-con-rej">${ps.map(q => celda(q, 'data-vjqu')).join('')}</div><p class="at-con-txt" style="margin-top:22px;font-weight:500">${t('Añadir: toca para elegir', 'Add: tap to choose')}</p>${secc}<div style="position:sticky;bottom:0;background:var(--fondo, #fff);padding:12px 0 16px"><button class="at-btn" data-vjguarda disabled style="display:block;width:100%">${t('Guardar', 'Save')}</button></div>`,
-          p => p.addEventListener('click', async ev => { const c = ev.target.closest('[data-vjqu],[data-vjpon],[data-vjguarda]'); if (!c) return;
+        // 15/12 (cambio 7 en el viaje; Gabriela: «hay mucho reguero de signos y botones, optimízalo»): el mismo panel «Prendas» que en un look, con «Quitar» y
+        // «Añadir», varias a la vez y «Guardar» abajo; lo de solo este look o todos y «Deshacer» siguen igual
+        const pan = abrirPanel(t('Prendas', 'Garments'), `<h2 class="at-pr-h">${t('Quitar', 'Remove')}</h2><p class="at-con-txt">${t('Toca las que quieres quitar.', 'Tap the ones you want to remove.')}</p><div class="at-con-rej">${ps.map(q => celda(q, 'data-vjqu')).join('')}</div><h2 class="at-pr-h">${t('Añadir', 'Add')}</h2><p class="at-con-txt">${t('Toca las que quieres añadir.', 'Tap the ones you want to add.')}</p>${secc}<div class="at-pr-pie"><button class="at-btn" data-vjguarda disabled>${t('Guardar', 'Save')}</button></div>`,
+          p => { p.classList.add('at-pr-capa'); p.addEventListener('click', async ev => { const c = ev.target.closest('[data-vjqu],[data-vjpon],[data-vjguarda]'); if (!c) return;
             if (c.dataset.vjguarda == null) { const quita = c.dataset.vjqu != null, id = quita ? c.dataset.vjqu : c.dataset.vjpon, S = quita ? quitar : poner, on = !S.has(id); on ? S.add(id) : S.delete(id);
-              c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); if (quita) c.style.opacity = on ? '.3' : '';
+              c.classList.toggle('on', on); c.setAttribute('aria-pressed', on);
               const g = p.querySelector('[data-vjguarda]'), nq = quitar.size, np = poner.size; g.disabled = !nq && !np;
               g.textContent = !nq && !np ? t('Guardar', 'Save') : t(`Guardar${nq ? ` · quitas ${nq}` : ''}${np ? ` · añades ${np}` : ''}`, `Save${nq ? ` · remove ${nq}` : ''}${np ? ` · add ${np}` : ''}`); return; }
             const ids = [...d.ids.filter(x => !quitar.has(x)), ...poner]; if (!ids.length) return toast(t('El look no puede quedarse vacío', 'The look can’t be empty'));
@@ -1533,8 +1586,26 @@ if (AT) (() => {
             if (todo) for (const [k, x] of v.plan.entries()) { if (k === i || ![...quitar].some(q => x.ids.includes(q))) continue;
               const nx = par && x.ids.includes(par[0]) ? [...new Set(x.ids.map(y => y === par[0] ? par[1] : y))] : x.ids.filter(y => !quitar.has(y)); if (nx.length) { x.ids = nx; n++; } }
             v.editado = 1; viajeFueraDelCalendario(v); viajeAlCalendario(v); E.propuestas = []; await guardar(); abrirViaje(v.id);
-            toast(n ? t(`Guardado en este look y en ${n} más`, `Saved in this look and ${n} more`) : t('Guardado en este look', 'Saved in this look'), [t('Deshacer', 'Undo'), () => deshacerViaje(v)]); }));
-        return; }
+            toast(n ? t(`Guardado en este look y en ${n} más`, `Saved in this look and ${n} more`) : t('Guardado en este look', 'Saved in this look'), [t('Deshacer', 'Undo'), () => deshacerViaje(v)]); }); });
+    };
+    const menuLook = i => { const d = v.plan[i]; if (!d) return; const [an] = caja(), BW = Math.min(170, an - 160), BH = Math.round(BW * 1.25);
+      const pan = abrirPanel(`${fDia(d.fecha, { weekday: 'long', day: 'numeric' })}${d.hora >= 19 ? ' · ' + t('noche', 'night') : ''}`, `<div class="at-bal at-vj-menu-fig" style="width:${BW}px;height:${BH}px">${figura(psDe(d), BW - 2 * Math.round(BW * .17), BH - 2 * Math.round(BH * .12))}</div>`
+        + `<div class="at-acc-ic at-acc-pal at-vj-menu" role="group" aria-label="${t('Opciones del look', 'Look options')}">${icoPal(`data-vjed="${i}"`, I.percha, t('Prendas', 'Garments'), t('Prendas: quitar o añadir', 'Garments: remove or add'))}${icoPal(`data-vjotro="${i}"`, IC_OTRA, t('Otra opción', 'Another option'), t('Otra opción para este look', 'Another option for this look'))}${icoPal(`data-vjmover="${i}"`, IC_SWAP, t('Intercambiar', 'Swap'), t('Intercambiar con otro día', 'Swap with another day'))}${v.hist?.length ? icoPal('data-vjdesh', I.deshacer, t('Deshacer', 'Undo'), t('Deshacer el último cambio', 'Undo the last change')) : ''}</div>`,
+        p => p.addEventListener('click', ev => { const c = ev.target.closest('[data-vjed],[data-vjotro],[data-vjmover],[data-vjdesh]'); if (!c) return; p.remove();
+          if (c.dataset.vjdesh != null) return deshacerViaje(v); if (c.dataset.vjed != null) return editarLook(i); if (c.dataset.vjotro != null) return otraOpcion(i); return marcarMover(i); }));
+      pan.querySelector('[data-vjed]')?.focus({ preventScroll: true }); };
+    cap.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-vjlook]')) { e.preventDefault(); e.target.click(); } };
+    cap.onclick = async e => {
+      // 05/12 (Gabriela, panel: «cambiar de sábado noche para sábado normal… cambiar entre todos los días»): «Intercambiar» marca un look y el siguiente que se toca
+      // se cambia por él (solo la ropa: cada rato se queda con su día, su hora y su tiempo); tocar el mismo otra vez lo deja
+      const mv = cap.dataset.mover, otroT = mv != null && mv !== '' && e.target.closest('[data-vjt]');
+      if (otroT) { const a = v.plan[+mv], z = v.plan[+otroT.dataset.vjt]; cap.dataset.mover = ''; if (!a || !z || a === z) { cap.querySelectorAll('.at-vj-mv').forEach(x => x.classList.remove('at-vj-mv')); cap.querySelectorAll('[data-vjt]').forEach(x => x.style.outline = ''); return; }
+        apuntarViaje(v); for (const k of ['ids', 'zspec', 'como', 'otros']) { const x = a[k]; a[k] = z[k]; z[k] = x; } v.editado = 1;
+        viajeFueraDelCalendario(v); viajeAlCalendario(v); E.propuestas = []; await guardar(); abrirViaje(v.id); return toast(t('Looks intercambiados', 'Looks swapped'), [t('Deshacer', 'Undo'), () => deshacerViaje(v)]); }
+      // 05/12 (Gabriela, panel: «no sé dónde se pueden editar los looks… ni añadir ni eliminar piezas»): tocar el look abre sus opciones, con palabras
+      const tt = e.target.closest('[data-vjlook]'); if (tt) return menuLook(+tt.dataset.vjlook);
+      const b = e.target.closest('.x,[data-vjk],[data-vjotra],[data-vjborrar],[data-vjcambia],[data-vjdesh]'); if (!b) return;
+      if (b.dataset.vjdesh != null) return deshacerViaje(v);
       // 18/11 (Gabriela: los planes con su día también en un viaje ya hecho): el formulario con sus datos; al guardarlo se rehace la maleta y se queda lo marcado
       if (b.dataset.vjcambia != null) { E.vjForm = { destino: v.destino, destino0: v.destino, lat: v.lat, lon: v.lon, pais: v.pais, desde: v.desde, dias: v.dias, motivo: v.motivo, extras: [...(v.extras || [])], nocheMano: v.nocheMano, salidas: v.salidas ?? null, zap: v.zap ?? null, abajo: v.abajo ?? null, abr: v.abr ?? null, arriba: v.arriba ? [...v.arriba] : null, lugar: v.lugar || 'ciudad', planes: (v.planes || []).map(x => ({ ...x })), textos: v.textos ? v.textos.map(x => ({ ...x })) : null, itin: v.itin || '', modo: v.modo || 'dias', edita: v.id }; return formViaje(cap, X, cerrar); }
       if (b.classList.contains('x')) return cerrar();
@@ -1569,6 +1640,12 @@ if (AT) (() => {
     for (const p of partes) if (!p.sub) p.sub = p.f === 'n' ? 'V4' : F.motivo === 'Oficina' ? 'O2' : 'V2';
     return partes.map((p, k) => ({ i: p.i, f: p.f, sub: p.sub, txt: p.txt, k }));
   }
+  // 15/12 (cambio 10): la maleta de la carga, con la marca (nogal y dorado), en la línea del armario dorado de la carga (cargaIco): el asa y la prenda en dorado,
+  // el cuerpo en nogal; la tapa se abre, entra una prenda en su percha y se cierra (2,8 s). Con «reducir movimiento», quieta y cerrada
+  const MALETA_CARGA = '<svg class="at-maleta" viewBox="0 0 48 48" aria-hidden="true"><defs><clipPath id="at-maleta-clip"><rect x="-8" y="-24" width="64" height="41"/></clipPath></defs>'
+    + '<g clip-path="url(#at-maleta-clip)"><g class="at-maleta-ropa"><path class="at-maleta-oro" d="M24 3.4a1.6 1.6 0 1 1 1.6-1.6c0 .9-1.6 1.1-1.6 2.2v1.1M24 5.1l7 5c.5.4.2 1.2-.4 1.2H17.4c-.6 0-.9-.8-.4-1.2Z"/></g></g>'
+    + '<rect class="at-maleta-cuerpo" x="8" y="17" width="32" height="23" rx="2"/><path class="at-maleta-cuerpo" d="M16 17v23M32 17v23"/><circle class="at-maleta-cuerpo" cx="13" cy="42.6" r="1.6"/><circle class="at-maleta-cuerpo" cx="35" cy="42.6" r="1.6"/>'
+    + '<g class="at-maleta-tapa"><path class="at-maleta-cuerpo" d="M8 17v-1.5a2 2 0 0 1 2-2h28a2 2 0 0 1 2 2V17"/><path class="at-maleta-oro" d="M19.5 13.5v-3.2a1.8 1.8 0 0 1 1.8-1.8h5.4a1.8 1.8 0 0 1 1.8 1.8v3.2"/></g></svg>';
   function formViaje(cap, X, cerrar) {
     const F = E.vjForm = E.vjForm || { destino: '', desde: masDias(diaISO(new Date()), 1), dias: 3, motivo: 'Diario', extras: ['Noche'], lugar: 'ciudad' }; F.lugar = F.lugar || 'ciudad'; // 17/11 (Moda): la noche de salir, marcada de entrada
     F.planes = (F.planes || []).filter(x => x.i < F.dias); const edita = F.edita && viajes().find(x => x.id === F.edita);
@@ -1600,6 +1677,9 @@ if (AT) (() => {
       if (k === 'abajo') return n == null ? t('Pantalones y faldas: los que hagan falta', 'Trousers and skirts: as needed') : n === 1 ? t('1 pantalón o falda', '1 pair of trousers or a skirt') : t(`${n} pantalones o faldas`, `${n} trousers or skirts`);
       return n == null ? t('Abrigos: los que hagan falta', 'Coats: as needed') : t(`${n} ${n === 1 ? 'abrigo' : 'abrigos'}`, `${n} coat${n === 1 ? '' : 's'}`);
     }
+    // 15/12 (cambio 10, B7 de depurar; sí de Gabriela): a la vista, destino, ida, días y plan; el motivo, las salidas, los zapatos, los pantalones, los abrigos y lo
+    // de arriba, plegados en «Ajustar la maleta (opcional)», que sale abierto si ya hay algo ajustado. Sin tocarlo, la maleta económica de siempre
+    const ajAbierto = F.ajAbierto ?? (F.motivo !== 'Diario' || ['salidas', 'zap', 'abajo', 'abr'].some(k => F[k] != null) || F.arriba.length > 0);
     cap.innerHTML = `${X}<h1>${edita ? t('Cambiar el viaje', 'Change the trip') : t('Tu viaje', 'Your trip')}</h1>
       <form class="ag-form at-vj-f2" novalidate>
         <input id="vj-destino" class="ag-tit" type="text" autocomplete="off" enterkeyhint="done" maxlength="60" aria-label="${t('Destino', 'Destination')}" placeholder="${t('¿Adónde vas?', 'Where are you going?')}" value="${esc(F.destino)}" required>
@@ -1607,12 +1687,13 @@ if (AT) (() => {
         ${fila('cal', 'vj-desde', idaTxt(), `<input id="vj-desde" class="ag-nat" type="date" aria-label="${t('Día de ida', 'Leaving on')}" min="${diaISO(new Date())}" value="${F.desde}">`)}
         ${fila('dias', 'vj-dias', nDias(F.dias), `<select id="vj-dias" class="ag-nat" aria-label="${t('Cuántos días', 'How many days')}">${Array.from({ length: 14 }, (_, i) => `<option value="${i + 1}"${i + 1 === F.dias ? ' selected' : ''}>${nDias(i + 1)}</option>`).join('')}</select>`)}
         ${fila('pin', 'vj-lugar', nomLugar(F.lugar), `<select id="vj-lugar" class="ag-nat" aria-label="${t('Plan del viaje', 'Kind of trip')}">${LUGARES.map(([k]) => `<option value="${k}"${k === F.lugar ? ' selected' : ''}>${nomLugar(k)}</option>`).join('')}</select>`)}
+        <details class="at-vj-aj" data-vjaj${ajAbierto ? ' open' : ''}><summary><span>${t('Ajustar la maleta (opcional)', 'Adjust the suitcase (optional)')}</span></summary>
         ${fila('percha', 'vj-motivo', nomMotivo(F.motivo), `<select id="vj-motivo" class="ag-nat" aria-label="${t('Motivo del viaje', 'Purpose of the trip')}">${['Diario', 'Oficina'].map(m => `<option value="${m}"${m === F.motivo ? ' selected' : ''}>${nomMotivo(m)}</option>`).join('')}</select>`)}
         ${PREG_VJ.map(([k, ic, et, , max]) => fila(ic, 'vj-' + k, nomPreg(k, F[k]), `<select id="vj-${k}" class="ag-nat" aria-label="${et}"><option value=""${F[k] == null ? ' selected' : ''}>${nomPreg(k, null)}</option>${Array.from({ length: (typeof max === 'function' ? max() : max) + 1 }, (_, n) => n).filter(n => k === 'salidas' || n > 0).map(n => `<option value="${n}"${F[k] === n ? ' selected' : ''}>${nomPreg(k, n)}</option>`).join('')}</select>`)).join('')}
-        <div class="at-uso at-vj-arr" role="group" aria-labelledby="vj-arr-t" style="gap: 6px"><span class="at-uso-t" id="vj-arr-t">${t('¿Qué llevas para arriba?', 'Which tops are you packing?')}</span>${ARR_VJ.map(([k, txt]) => `<button type="button" class="at-uso-b" data-vjarr="${k}" aria-pressed="${F.arriba.includes(k)}" style="border-left-width: 1px">${txt}</button>`).join('')}</div>
+        <div class="at-uso at-vj-arr" role="group" aria-labelledby="vj-arr-t" style="gap: 6px"><span class="at-uso-t" id="vj-arr-t">${t('¿Qué llevas para arriba?', 'Which tops are you packing?')}</span>${ARR_VJ.map(([k, txt]) => `<button type="button" class="at-uso-b" data-vjarr="${k}" aria-pressed="${F.arriba.includes(k)}" style="border-left-width: 1px">${txt}</button>`).join('')}</div></details>
         <p class="at-vj-error" role="alert"></p>
         <button class="at-btn" type="submit">${edita ? t('Rehacer la maleta', 'Repack my suitcase') : t('Preparar la maleta', 'Pack my suitcase')}</button>
-      </form>${viajes().length && !edita ? `<h2 class="at-vj-h2">${t('Tus viajes', 'Your trips')}</h2><div class="at-enlaces at-vj-lista">${viajes().map(v => `<button class="at-enlace" data-vjver="${esc(v.id)}">${esc(v.destino)} · ${rango(v)}</button>`).join('')}</div>` : ''}`;
+      </form><div class="at-vj-prep" role="status" hidden>${MALETA_CARGA}<p>${edita ? t('Rehaciendo tu maleta…', 'Repacking your suitcase…') : t('Preparando tu maleta…', 'Packing your suitcase…')}</p></div>${viajes().length && !edita ? `<h2 class="at-vj-h2">${t('Tus viajes', 'Your trips')}</h2><div class="at-enlaces at-vj-lista">${viajes().map(v => `<button class="at-enlace" data-vjver="${esc(v.id)}">${esc(v.destino)} · ${rango(v)}</button>`).join('')}</div>` : ''}`;
     // 05/12 (Gabriela, panel: «tiene que estar en función del clima y el lugar al que vayas… si te vas a Argentina no te va a dar un abrigo»): con el destino y las
     // fechas, la app mira el tiempo de allí (como al preparar la maleta), lo enseña en una línea y solo pregunta por abrigos si alguna noche baja de 18°
     let climaT = 0; const nk = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -1624,6 +1705,7 @@ if (AT) (() => {
         if (!g) return; const tv = await tiempoViaje(g.latitude, g.longitude, F.desde, F.dias); if (`${nk(F.destino?.trim() || '')}|${F.desde}|${F.dias}` !== k) return;
         F.clima = { k, tmin: Math.min(...tv.dias.map(w => w.min)), tmax: Math.max(...tv.dias.map(w => w.max)) }; aplicaClima(); } catch (e) { } }, 700); };
     aplicaClima(); pideClima();
+    const aj = cap.querySelector('[data-vjaj]'); if (aj) aj.ontoggle = () => { F.ajAbierto = aj.open; };
     cap.addEventListener('input', e => { if (e.target.id === 'vj-destino') { F.destino = e.target.value.trim(); pideClima(); } });
     const lee = () => { if (!$('vj-destino')) return; cap.querySelectorAll('[data-vjtd],[data-vjtn]').forEach(e => { const i = +(e.dataset.vjtd ?? e.dataset.vjtn); F.textos[i] = { ...(F.textos[i] || {}), [e.dataset.vjtd != null ? 'd' : 'n']: e.value }; });
       if ($('vj-itin')) F.itin = $('vj-itin').value; F.destino = $('vj-destino').value.trim(); if (F.destino0 && F.destino !== F.destino0) { delete F.lat; delete F.lon; delete F.destino0; } F.desde = $('vj-desde').value || F.desde; F.dias = +$('vj-dias').value || F.dias; F.lugar = $('vj-lugar').value || F.lugar; F.motivo = $('vj-motivo').value || F.motivo;
@@ -1645,12 +1727,15 @@ if (AT) (() => {
       if (!F.destino) { err.textContent = t('Escribe adónde vas.', 'Write where you’re going.'); return $('vj-destino').focus(); }
       if (F.desde < diaISO(new Date())) { err.textContent = t('La ida no puede ser antes de hoy.', 'The trip can’t start before today.'); return; }
       bt.disabled = true; bt.textContent = t('Preparando…', 'Packing…'); err.textContent = '';
+      // 15/12 (cambio 10; Gabriela: «una animación mientras se prepara la maleta, un icono de maleta con la marca de TuCloset»): el formulario se esconde y sale la
+      // maleta en nogal y dorado (MALETA_CARGA), que se abre y recibe una prenda; con «reducir movimiento», quieta. Si falla, vuelve el formulario con el aviso
+      const fm = cap.querySelector('form'), prep = cap.querySelector('.at-vj-prep'), t0 = Date.now(); if (fm && prep) { fm.hidden = true; prep.hidden = false; }
       try { F.planes = []; F.textos = []; F.itin = ''; // 04/12: la maleta sale del cuestionario
         const v = await hacerViaje(F), v0 = F.edita && viajes().find(x => x.id === F.edita);
         if (v0) { const ids = new Set([...v.plan.flatMap(d => d.ids), ...v.bano]); Object.assign(v, { id: v0.id, creado: v0.creado, listo: (v0.listo || []).filter(k => ids.has(k) || ['bano', 'paraguas'].includes(k)) });
           const vs = viajes(); viajeFueraDelCalendario(v0); vs[vs.indexOf(v0)] = v; } else { viajes().unshift(v); E.perfil.viajes = viajes().slice(0, 12); }
-        viajeAlCalendario(v); E.propuestas = []; await guardar(); E.vjForm = null; abrirViaje(v.id); }
-      catch (x) { bt.disabled = false; bt.textContent = F.edita ? t('Rehacer la maleta', 'Repack my suitcase') : t('Preparar la maleta', 'Pack my suitcase'); err.textContent = x.message === 'sinlooks' ? t(`Con tu ropa no sale un look para el tiempo de allí (${x.temp}).`, `Your clothes don’t make a look for the weather there (${x.temp}).`) + (x.falta ? ` ${x.falta.charAt(0).toUpperCase() + x.falta.slice(1)}.` : '') : x.message === 'destino' ? t('No se encuentra ese destino. Prueba con el nombre de la ciudad.', 'I can’t find that place. Try the city name.') : t('No se ha podido obtener el tiempo de allí. Inténtalo de nuevo.', 'I can’t get the weather there right now. Try again shortly.'); }
+        viajeAlCalendario(v); E.propuestas = []; await guardar(); E.vjForm = null; const resta = 1200 - (Date.now() - t0); if (resta > 0) await new Promise(r => setTimeout(r, resta)); abrirViaje(v.id); }
+      catch (x) { if (fm && prep) { fm.hidden = false; prep.hidden = true; } bt.disabled = false; bt.textContent = F.edita ? t('Rehacer la maleta', 'Repack my suitcase') : t('Preparar la maleta', 'Pack my suitcase'); err.textContent = x.message === 'sinlooks' ? t(`Con tu ropa no sale un look para el tiempo de allí (${x.temp}).`, `Your clothes don’t make a look for the weather there (${x.temp}).`) + (x.falta ? ` ${x.falta.charAt(0).toUpperCase() + x.falta.slice(1)}.` : '') : x.message === 'destino' ? t('No se encuentra ese destino. Prueba con el nombre de la ciudad.', 'I can’t find that place. Try the city name.') : t('No se ha podido obtener el tiempo de allí. Inténtalo de nuevo.', 'I can’t get the weather there right now. Try again shortly.'); }
     };
   }
 
@@ -1714,7 +1799,7 @@ if (AT) (() => {
   const ESTACIONES = [['primavera', 'Primavera', 'Spring'], ['verano', 'Verano', 'Summer'], ['otono', 'Otoño', 'Autumn'], ['invierno', 'Invierno', 'Winter']];
   // [de día, por la tarde; por la noche, de 21:00 a medianoche], en grados: zona templada del hemisferio norte o del sur (la estación se da la vuelta)
   const EST_TIPICA = { primavera: [19, 13], verano: [30, 22], otono: [21, 15], invierno: [12, 6] };
-  const simEstaciones = () => socia();
+  const simEstaciones = () => true; // 15/12 (cambio 1, sí de Gabriela): para todas
   const latSim = () => E.tiempo?.lat ?? E.perfil?.lat ?? null;
   const estacionDe = (d = new Date(), lat = latSim()) => { const m = (d.getMonth() + (lat != null && lat < 0 ? 6 : 0)) % 12; return m === 11 || m <= 1 ? 'invierno' : m <= 4 ? 'primavera' : m <= 7 ? 'verano' : 'otono'; };
   const estNom = k => { const x = ESTACIONES.find(e => e[0] === k); return x ? x[en() ? 2 : 1] : k; };
@@ -1738,6 +1823,7 @@ if (AT) (() => {
       <p class="at-vj-nota">${c.fuente === 'ciudad' ? t(`Media de los últimos 30 años en ${esc(c.ciudad)}.`, `30-year average in ${esc(c.ciudad)}.`) : t('Temperaturas típicas de la estación.', 'Typical temperatures for the season.')}${guardada ? ' ' + t('Cuenta también tu ropa guardada.', 'Your stored clothes count too.') : ''}</p>
       <div class="at-fila at-vj-ops" role="group" aria-label="${t('Estación', 'Season')}">${ESTACIONES.map(([v]) => opc('k', v, estNom(v))).join('')}</div>
       <div class="at-fila at-vj-ops" role="group" aria-label="${t('Ocasión', 'Occasion')}">${['Diario', 'Oficina', 'Noche'].map(o => opc('oc', o, ocNombre(o))).join('')}</div>
+      <div class="at-est-crear"><button type="button" data-estcrear>${I.mas}<span>${t('Crear un look', 'Create a look')}</span></button></div>
       <div class="at-est-looks tc-velo" aria-busy="true">${cargaIco('tc-carga-c')}</div>`;
     cap.scrollTop = y;
     const zona = cap.querySelector('.at-est-looks'), turno = E.estTurno = (E.estTurno || 0) + 1;
@@ -1747,8 +1833,10 @@ if (AT) (() => {
       zona.innerHTML = L.length ? `<div class="at-rej2 at-vj-dias">${L.map((x, i) => `<figure class="at-t">${baldosa(psDe(x), TW, TH, ` data-estlook="${i}" aria-label="${esc(ocNombre(x.ocasion || S.oc))}"`)}</figure>`).join('')}</div>`
         : `<p class="at-vj-sub">${t('Con tu ropa aún no sale un look para este tiempo.', 'Your clothes don’t make a look for this weather yet.')}</p>`; }, 30);
     cap.onclick = e => {
-      const b = e.target.closest('.x,[data-estk],[data-estoc],[data-estlook]'); if (!b) return;
+      const b = e.target.closest('.x,[data-estk],[data-estoc],[data-estlook],[data-estcrear]'); if (!b) return;
       if (b.classList.contains('x')) return cap.remove();
+      // 16/12 (Gabriela: «que en las estaciones esté la opción de crear look»): «Crear un look» para esta estación y esta ocasión (prepararNuevoLook, abajo)
+      if (b.dataset.estcrear != null) { E.nlEstacion = { k: S.k, oc: S.oc }; atDejarCapa(cap); return ir('nuevo-look'); }
       if (b.dataset.estk || b.dataset.estoc) { if (b.dataset.estk) S.k = b.dataset.estk; else S.oc = b.dataset.estoc; abrirEstacion(S.k); return cap.querySelector(`[data-est${b.dataset.estk ? 'k' : 'oc'}="${b.dataset.estk || b.dataset.estoc}"]`)?.focus({ preventScroll: true }); }
       const x = E.estLooks?.[+b.dataset.estlook]; if (!x) return; atDejarCapa(cap); abrirIdea({ ...x, sim: S.k });
     };
@@ -1919,17 +2007,24 @@ if (AT) (() => {
   // 20/11 (Sheila, 3172: «me falta algo para abajo»): el servidor solo guarda en la propuesta la ropa en uso y quitaba sin avisar la falda guardada de un look guardado;
   // ahora los looks con ropa guardada, para donar, para lavar o sucia no se ofrecen ni se mandan
   const enUsoPar = id => { const p = P(id); return !!p && !['guardada', 'donar', 'lavar', 'sucia'].includes(p.estado); };
+  // 16/12 (Sheila, grupo, 4375: en «¿Qué te vas a poner?» salían looks a medias —una sobrecamisa con botines; falda, cazadora y botines sin nada arriba— y un
+  // bikini con zapatillas en «Cena con amigos»): en En pareja, solo looks completos, como en Hoy: algo de arriba y algo de abajo, o un vestido o un mono, y calzado
+  // (el suyo o el de muestra del motor, zspec); la ropa de baño, solo en la playa
+  const completoPar = (x, oc) => { const fs = (x.ids || []).map(P).filter(Boolean).map(p => ({ p, f: Motor.ficha(p) })), hay = c => fs.some(y => y.f.cat === c);
+    if (fs.some(y => y.f.cat === 'bano') && oc !== 'Playa') return false;
+    return (hay('calzado') || !!x.zspec) && (hay('vestido') || (hay('arriba') && hay('abajo')) || (oc === 'Playa' && hay('bano'))); };
+  window.atPrueba && (window.atPrueba.completoPar = completoPar); // herramientas/pruebas/probar-pareja-completos.mjs
   function misDecididos(oc) { // lo que ya sabes que te pones en esta ocasión: lo de hoy y lo de los planes del calendario de los próximos 7 días
-    const L = [], ya = new Set(), pon = x => { if (!x.ids?.length || !x.ids.every(enUsoPar)) return; const k = claveLook(x.ids); if (ya.has(k)) return; ya.add(k); L.push({ ...x, ids: [...x.ids] }); };
+    const L = [], ya = new Set(), pon = x => { if (!x.ids?.length || !x.ids.every(enUsoPar) || !completoPar(x, oc)) return; const k = claveLook(x.ids); if (ya.has(k)) return; ya.add(k); L.push({ ...x, ids: [...x.ids] }); };
     const hoy = diaISO(new Date()), pu = E.agenda[hoy]?.puestos?.[oc]; if (pu) pon({ ids: pu.ids, fecha: hoy, nombre: '', cal: 0 });
     for (let i = 0; i < 7; i++) { const d = diaISO(new Date(Date.now() + i * 864e5)); eventosDe(d).filter(ev => ev.oc === oc).forEach(ev => pon({ ids: lookDe(d, ev) || [], fecha: d, nombre: ev.nombre || '', sub: subPlan(ev), cal: 1 })); }
     return L;
   }
   function paraElegir(d, S) { // sin look decidido: lo decidido, tus looks guardados de esta ocasión y las primeras ideas del motor
-    const { miOpc, misLooks } = parOpc(d, S.oc, S.sub), L = [], ya = new Set(), pon = x => { const k = claveL(x); if (ya.has(k) || !x.ids.every(enUsoPar)) return; ya.add(k); L.push({ ...x, ids: [...x.ids] }); };
+    const { miOpc, misLooks } = parOpc(d, S.oc, S.sub), L = [], ya = new Set(), pon = x => { const k = claveL(x); if (ya.has(k) || !x.ids.every(enUsoPar) || !completoPar(x, S.oc)) return; ya.add(k); L.push({ ...x, ids: [...x.ids] }); };
     misDecididos(S.oc).forEach(pon);
     (E.conjuntos || []).filter(c => !c.auto && c.ocasion === S.oc).slice(-6).reverse().forEach(c => pon({ ids: c.ids }));
-    misLooks(Motor.looks(miOpc)).slice(0, 6).forEach(x => pon({ ids: x.ids, como: x.como }));
+    misLooks(Motor.looks(miOpc)).slice(0, 6).forEach(x => pon({ ids: x.ids, como: x.como, ...(x.zspec ? { zspec: x.zspec } : {}) }));
     return L.slice(0, 12);
   }
   function tresPara(d, S, fijo, vistas) { // las tres de tu pareja que mejor van con tu look: primero con los zapatos que casan con los tuyos y, si se puede, sin repetir zapatos
@@ -2060,9 +2155,11 @@ if (AT) (() => {
         if (sub) { const r = await api('/api/push', { method: 'DELETE', json: { endpoint: sub.endpoint, que: 'pareja' }, tiempo: 15000 }); if (!r.ok) throw new Error('push ' + r.status); if (!(await r.json()).queda) await sub.unsubscribe().catch(() => { }); }
         E.parAviso = false; toast(t('Avisos de En pareja desactivados', 'Couple notifications off'));
       } else {
-        if (Notification.permission === 'denied') return nota(t('Los avisos de TuCloset están bloqueados en este navegador: permítelos en sus ajustes.', 'TuCloset notifications are blocked in this browser: allow them in its settings.'));
+        if (Notification.permission === 'denied') return nota(AVISO_BLOQ());
+        if (AV.dentroDeApp()) return nota(AVISO_NO());
         if (await Notification.requestPermission() !== 'granted') return toast(t('Sin permiso no te pueden llegar avisos', 'Without permission, notifications cannot arrive'));
-        if (!sub) { const r = await api('/api/push/clave', { tiempo: 15000 }); if (!r.ok) throw new Error('clave ' + r.status); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deB64u((await r.json()).clave) }); }
+        if (!sub) { const r = await api('/api/push/clave', { tiempo: 15000 }); if (!r.ok) throw new Error('clave ' + r.status);
+          try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deB64u((await r.json()).clave) }); } catch (x) { avisarFallo('avisos-pareja', x); return nota(AVISO_NO()); } } // 16/12 (Sheila, 4376): sin servicio de avisos, lo dice
         const j = sub.toJSON(), r = await api('/api/push', { method: 'POST', json: { endpoint: j.endpoint, keys: j.keys, pareja: 1, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, tiempo: 15000 }); if (!r.ok) throw new Error('push ' + r.status);
         E.parAviso = true; toast(t('Avisos de En pareja activados', 'Couple notifications on'));
       }
@@ -2266,6 +2363,13 @@ if (AT) (() => {
     };
   }
 
+  // 15/12 (cambio 5): «Inspírate» elige entre recrear un look de una foto suya y los looks de un estilo; cada uno abre lo de siempre
+  function abrirInspElige() {
+    const bot = (k, tit, sub, pro) => `<button class="at-insp-op" data-insop="${k}"><span class="at-insp-op-t">${tit}${pro ? '<span class="dg-pro">Pro</span>' : ''}</span><span class="at-insp-op-s">${sub}</span></button>`;
+    const pan = abrirPanel(t('Inspírate', 'Get inspired'), `<div class="at-insp-ops">${bot('foto', t('Con una foto mía', 'With a photo of mine'), t('Sube un look que te guste y se recrea con tu ropa.', 'Upload a look you like and it’s recreated with your clothes.'))}${bot('estilo', t('Con un estilo', 'With a style'), t('Elige una referencia y verás looks con tu ropa.', 'Pick a reference and see looks with your clothes.'), planDemo() !== 'pro')}</div>`,
+      p => p.addEventListener('click', e => { const b = e.target.closest('[data-insop]'); if (!b) return; p.remove(); return b.dataset.insop === 'foto' ? abrirRecrear() : abrirInspira(); }));
+    pan.querySelector('[data-insop]')?.focus({ preventScroll: true });
+  }
   /* ---------- INSPÍRATE EN… (Pro; equipo/moda/2026-10-22-inspirate-en.md, «sí a todos» de Gabriela el 22/10): once arquetipos de estilo, sin nombres de
      famosas ni fotos (recomendación de la nota legal hasta que Legal diga otra cosa). Al elegir uno, el motor busca looks con tu ropa como si tus estilos
      fueran los suyos (solo para esa búsqueda: tu perfil no cambia) y se ordenan por las fórmulas que comparten esos estilos. ---------- */
@@ -2299,6 +2403,37 @@ if (AT) (() => {
     document.body.append(cap); $('at-ropa-t').focus({ preventScroll: true });
     try { localStorage.setItem('tc_hoyuno_visto', '1'); } catch (x) { }
     cap.onclick = async e => { const b = e.target.closest('[data-hoyuno]'); if (!b) return; cap.remove(); if (b.dataset.hoyuno === '') return; /* 15/12, entrada nueva: «Ahora no» deja lo de siempre (varios) y no vuelve a preguntar */ E.perfil.hoyUno = b.dataset.hoyuno === '1'; E.hoyIdx = 0; await guardar(); programarNube(); if (E.pantalla === 'hoy') pintarHoy(); };
+  }
+
+  // 15/12 (cambio 12, B9 de depurar; Gabriela: las preguntas del primer día «en una sola ventana», y «que siempre se puedan cambiar después»): «¿Qué ropa llevas?» y
+  // «¿Cuántos looks quieres en Hoy?» en el mismo diálogo (#at-ropa), cada una con sus opciones; al contestar la última se guarda y se cierra. Si solo queda una, sale
+  // sola, como antes. «Ahora no» cuenta como vista para las dos. Se cambian en Yo › Mi estilo (la ropa) y Yo › Ajustes (los looks de Hoy). «Afina tus looks» ya no
+  // se ofrece solo: está en Yo › Mi estilo. preguntarRopa y preguntarHoyUno quedan para quien las llame
+  function preguntarPrimerDia() {
+    if ($('at-ropa') || $('at-gusto') || $('at-gu-preg') || document.querySelector('dialog[open]') || !E.perfil) return;
+    let visto = true; try { visto = !!localStorage.getItem('tc_hoyuno_visto') || window.top !== window || (cuenta() && !E.nubeBajada); } catch (e) { }
+    const pRopa = !E.perfil.ropa && !ropaLuego(), pHoy = E.perfil.hoyUno == null && !visto && !(EV2 && !(E.pantalla === 'hoy' && E.propuestas.length));
+    if (!pRopa && !pHoy) return;
+    const dos = pRopa && pHoy, S = {}, tRopa = t('¿Qué ropa llevas?', 'What do you wear?'), tHoy = t('¿Cuántos looks quieres en Hoy?', 'How many looks do you want in Today?');
+    const grupo = (tit, k, ops) => `${dos ? `<h2 class="at-pd-t" id="at-pd-${k}">${tit}</h2>` : ''}<div class="at-uso at-pd-ops" role="group" aria-label="${tit}">${ops.map(([v, n]) => `<button type="button" class="at-uso-b" data-${k}="${v}" aria-pressed="false">${n}</button>`).join('')}</div>`; // como «La uso para» de la ficha
+    const cap = document.createElement('div'); cap.id = 'at-ropa'; cap.className = 'ay-capa at-vj at-ropa at-pd'; cap.setAttribute('role', 'dialog'); cap.setAttribute('aria-modal', 'true'); cap.setAttribute('aria-labelledby', 'at-ropa-t');
+    cap.innerHTML = `<h1 id="at-ropa-t" tabindex="-1">${dos ? t('Antes de empezar', 'Before you start') : pRopa ? tRopa : tHoy}</h1><p class="at-vj-sub">${dos ? t('Lo cambias cuando quieras en Yo.', 'You can change it any time in Me.') : pRopa ? t('Lo cambias cuando quieras en Yo → Mi estilo.', 'You can change it any time in Me → My style.') : t('Lo cambias cuando quieras en Yo → Ajustes.', 'You can change it any time in Me → Settings.')}</p>`
+      + (pRopa ? grupo(tRopa, 'ropa', ROPAS.map(([v, n]) => [v, n[en() ? 1 : 0]])) : '') + (pHoy ? grupo(tHoy, 'hoyuno', [['1', t('Uno al día', 'One a day')], ['0', t('Varios para elegir', 'Several to choose from')]]) : '')
+      + `<button class="at-enlace" data-pdno>${t('Ahora no', 'Not now')}</button>`;
+    document.body.append(cap); $('at-ropa-t').focus({ preventScroll: true });
+    const fin = async () => {
+      cap.remove(); E.perfil = Object.assign(E.perfil || {}, pRopa ? { ropaVista: 1 } : {});
+      try { if (pRopa) localStorage.setItem('tc_ropa_vista', '1'); if (pHoy) localStorage.setItem('tc_hoyuno_visto', '1'); } catch (x) { }
+      if (S.ropa) await ponerRopa(S.ropa); if (S.hoyuno != null) { E.perfil.hoyUno = S.hoyuno === '1'; E.hoyIdx = 0; }
+      await guardar(); if (S.ropa || S.hoyuno != null) programarNube(); if (E.pantalla === 'hoy') pintarHoy(); else if (E.pantalla === 'closet' && S.ropa) pintarCloset();
+    };
+    cap.onclick = async e => {
+      if (e.target.closest('[data-pdno]')) return fin();
+      const b = e.target.closest('[data-ropa],[data-hoyuno]'); if (!b) return; const k = b.dataset.ropa != null ? 'ropa' : 'hoyuno';
+      S[k] = b.dataset[k]; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+      if ((!pRopa || S.ropa) && (!pHoy || S.hoyuno != null)) { await new Promise(r => setTimeout(r, dos ? 250 : 0)); return fin(); }
+      cap.querySelector('#at-pd-hoyuno')?.scrollIntoView({ block: 'nearest' });
+    };
   }
 
   /* ---------- TU GUSTO (Sheila, 11/11: «Deberías diseñar un mecanismo con al menos unos 10 primeros outfits sugeridos por ti de me lo pondría o no me lo
@@ -2562,7 +2697,7 @@ if (AT) (() => {
     if (planDemo() !== 'pro') { cap.innerHTML = `${X}<h1>${t('Inspírate en…', 'Get inspired by…')}</h1><p class="at-vj-sub">${t('Elige un estilo y verás looks con tu ropa a su manera.', 'Pick a style and I’ll put together looks from your clothes its way.')}</p><p class="at-vj-sub"><span class="dg-pro">Pro</span></p>`; cap.onclick = e => e.target.closest('.x') && cap.remove(); return; }
     const a = k && ARQ.find(x => x[0] === k), ropa = E.perfil?.ropa;
     if (!E.inspG) E.inspG = ropa === 'hombre' ? 'o' : 'a';
-    const g = ropa === 'mujer' ? 'a' : ropa === 'hombre' ? 'o' : E.inspG, foto = x => FOTO_INSP.has(x[0]) ? `<img class="at-insp-f" src="inspira/${x[0]}.webp?v=1" alt="" loading="eager">` : '';
+    const g = ropa === 'mujer' ? 'a' : ropa === 'hombre' ? 'o' : E.inspG, foto = x => FOTO_INSP.has(x[0]) ? `<img class="at-insp-f" src="inspira/${x[0]}.webp?v=2" alt="" loading="eager">` : '';
     if (!a) {
       cap.innerHTML = `${X}<h1>${t('Inspírate en…', 'Get inspired by…')}</h1><p class="at-vj-sub">${t('Elige a quién: verás looks con tu ropa a su manera.', 'Pick someone: I’ll put together looks from your clothes their way.')}</p>
         ${ropa === 'mujer' || ropa === 'hombre' ? '' : `<div class="at-fila at-vj-ops at-insp-g">${[['a', t('Ellas', 'Women')], ['o', t('Ellos', 'Men')]].map(([v, n]) => `<button class="${g === v ? 'on' : ''}" data-ginsp="${v}" aria-pressed="${g === v}">${n}${DOS}</button>`).join('')}</div>`}
@@ -2680,23 +2815,25 @@ if (AT) (() => {
     // tiempo de hoy; se puede guardar con el corazón y verlo puesto
     r.innerHTML = `<div class="at-barra-sup"><button class="at-volver" data-ir="looks" aria-label="${t('Volver', 'Back')}">${I.iz}</button><button class="at-fav${fav ? ' on' : ''}" data-atfav aria-pressed="${fav}" aria-label="${t('Favorito', 'Favourite')}">${I.corazon}</button></div>
       <h1 class="at-h1">${esc(ocNombre(x.ocasion))}${x.sim ? ` · ${esc(estNom(x.sim))}` : ''}</h1>
-      <div class="at-centro">${figura(psDe(x), W, H, true)}</div>
+      <div class="at-centro">${figura(psDe(x), W, H, true)}</div>${mediasNota(psDe(x), x.ocasion || 'Diario', x.sub || (x.sim ? null : E.ideaSub?.[x.ocasion]), x.sim ? tiempoSim(x.sim, x.ocasion === 'Noche') : E.tiempo, x.sim ? (x.ocasion === 'Noche' ? 21 : 13) : null)}
       <div class="at-acciones">${x.sim ? '' : `<button class="at-btn" data-atl="pongo">${t('Me lo pongo', 'I’ll wear it')}</button>`}
-        ${`<div class="at-acc-ic" role="group" aria-label="${t('Opciones del look', 'Look options')}">${pu ? icoPuesto(psDe(x)) : ''}${el ? icoAcc('data-atl="elevar"', IC_ELEVAR, t('Eleva tu look', 'Elevate your look')) : ''}${icoAcc('data-atl="anadir"', I.mas, t('Añadir una prenda', 'Add a garment'))}${icoQuitar(x, psDe(x))}${NUBE && cuenta() ? icoAcc('data-atl="pareja"', I.pareja, t('Mandar a mi pareja', 'Send to my partner')) : ''}${x.orig && claveLook(x.orig.ids) !== claveLook(x.ids) ? icoAcc('data-atl="orig"', I.deshacer, t('Volver al look original', 'Back to the original look')) : ''}${porque ? icoAcc(`data-atl="porque" aria-expanded="${!!E.ideaPorque}"`, IC_INFO, t('Por qué funciona', 'Why it works')) : ''}</div>${porque && E.ideaPorque ? `<p class="at-porque">${esc(porque)}</p>` : ''}`}</div>`;
+        ${`<div class="at-acc-ic at-acc-pal" role="group" aria-label="${t('Opciones del look', 'Look options')}">${pu ? icoPuestoPal(psDe(x)) : ''}${el ? icoPal('data-atl="elevar"', IC_ELEVAR, t('Eleva', 'Elevate'), t('Eleva tu look', 'Elevate your look')) : ''}${icoPal('data-atl="prendas"', I.percha, t('Prendas', 'Garments'), t('Prendas: quitar o añadir', 'Garments: remove or add'))}${NUBE && cuenta() ? icoPal('data-atl="pareja"', I.pareja, t('Pareja', 'Partner'), t('Mandar a mi pareja', 'Send to my partner')) : ''}${porque ? icoPal(`data-atl="porque" aria-expanded="${!!E.ideaPorque}"`, IC_INFO, t('Por qué', 'Why'), t('Por qué funciona', 'Why it works')) : ''}</div>${porque && E.ideaPorque ? `<p class="at-porque">${esc(porque)}</p>` : ''}`}</div>`;
     // 12/11 (Gabriela: «esto aún no me sale»): las ideas de Looks (y las de viaje, con esta prenda, inspiración y pareja) se abren por aquí, sin avatar ni «Verlo puesto».
     // Ahora llevan el botón como los looks guardados, y la que ya te has probado se abre puesta en tu avatar (la prueba guardada, sin gastar).
     const bpu = r.querySelector('[data-puesto]'); if (bpu && prob) requestAnimationFrame(() => requestAnimationFrame(() => verPuesto(bpu, r.querySelector('.at-centro'), psDe(x), x.como, false, true)));
-    const alIdea = ids => { if (!x.orig) x.orig = { ids: [...x.ids], tipo: x.tipo, c: x.c }; x.ids = ids; if (x.tipo === 'conjunto') { delete x.tipo; delete x.c; } abrirIdea(x); }; // 19/11 (Sheila, 2632 y 3060): cambiar o añadir una prenda en una idea
+    const alIdea = ids => { if (!x.orig) x.orig = { ids: [...x.ids], tipo: x.tipo, c: x.c }; x.ids = ids; if (x.tipo === 'conjunto') { delete x.tipo; delete x.c; } abrirIdea(x); };
+    const alOriginalIdea = () => { const o = x.orig; cambiosAlOriginal(o?.ids); guardar(); /* 10/12 (A4) */ delete x.orig; if (o) { x.ids = o.ids; if (o.tipo) { x.tipo = o.tipo; x.c = o.c; } } toast(t('El look original', 'The original look')); return abrirIdea(x); }; // 19/11 (Sheila, 2632 y 3060): cambiar o añadir una prenda en una idea
     r.onclick = async e => {
       const f = e.target.closest('.at-centro [data-ficha]'); if (f) { e.stopPropagation(); return cambiarPieza(x, psDe(x), f.dataset.ficha, x.ocasion, alIdea); }
       const b = e.target.closest('[data-atl],[data-atfav]'); if (!b) return;
       if (b.dataset.atl === 'anadir') return anadirPrenda(x, psDe(x), x.ocasion, alIdea);
       if (b.dataset.atl === 'quitar') return quitarPrenda(x, psDe(x), alIdea);
+      if (b.dataset.atl === 'prendas') return abrirPrendas(x, psDe(x), x.ocasion, alIdea, x.orig && claveLook(x.orig.ids) !== claveLook(x.ids) ? alOriginalIdea : null);
       if (b.dataset.atl === 'pareja') return mandarPareja(x.ids, x.ocasion, x.como);
       if (b.dataset.atfav != null) { await alternarFav(x.ids, x.ocasion); await datosLook(x); return abrirIdea(x); }
       if (b.dataset.atl === 'porque') { E.ideaPorque = !E.ideaPorque; return abrirIdea(x); }
       if (b.dataset.atl === 'elevar') return abrirElevar(x.ids, x.ocasion, nuevos => { if (!x.orig) x.orig = { ids: [...x.ids], tipo: x.tipo, c: x.c }; x.ids = [...x.ids, ...nuevos]; abrirIdea(x); });
-      if (b.dataset.atl === 'orig') { const o = x.orig; cambiosAlOriginal(o?.ids); guardar(); /* 10/12 (A4) */ delete x.orig; if (o) { x.ids = o.ids; if (o.tipo) { x.tipo = o.tipo; x.c = o.c; } } toast(t('El look original', 'The original look')); return abrirIdea(x); }
+      if (b.dataset.atl === 'orig') return alOriginalIdea();
       if (b.dataset.atl === 'puesto') return verPuesto(b, r.querySelector('.at-centro'), psDe(x), x.como);
       await ponerse(x.ids, null, x.ocasion, !!x.orig && claveLook(x.orig.ids) !== claveLook(x.ids)); await datosLook(x); E.propuestas = []; b.textContent = t('Puesto hoy', 'Worn today'); b.classList.add('hecho');
     };
@@ -2707,7 +2844,7 @@ if (AT) (() => {
   // Arriba, «Nombre y ocasión (opcional)» plegado y las prendas con la fila de tipos (rejillaPrendas, como en Con una prenda); abajo, el look que sale y
   // «Guardar el look», que solo se activa con dos prendas (si no, la línea fija «Elige al menos dos prendas»). La flecha, con dos o más elegidas, pregunta
   // «¿Salir sin guardar?», y el aviso de guardar lleva «Deshacer» (guardarLook de app.js). Hasta el sí de las tres, solo para las socias (socia()).
-  const nlA2 = () => socia();
+  const nlA2 = () => true; // 15/12 (cambio 14, sí de Gabriela): el «Crear un look» nuevo, para todas
   const prepararNuevoLookViejo = prepararNuevoLook;
   prepararNuevoLook = function (pre) {
     prepararNuevoLookViejo(pre);
@@ -2719,17 +2856,97 @@ if (AT) (() => {
     if (!mas) { mas = document.createElement('details'); mas.id = 'nl-mas'; mas.className = 'nl-mas'; mas.innerHTML = '<summary></summary>';
       pg.querySelector('.cab').after(mas); [$('nl-nombre').closest('.campo'), $('nl-ocasiones').closest('.campo')].forEach(c => c && mas.append(c)); }
     mas.open = false; mas.querySelector('summary').innerHTML = `<span>${t('Nombre y ocasión (opcional)', 'Name and occasion (optional)')}</span>${I.abajo}`;
-    const act = activas();
+    let act = activas();
+    // 16/12 (Gabriela: «que en las estaciones esté la opción de crear look»): desde «Otra estación», el look es para esa estación: arriba, la estación y su
+    // temperatura típica; la ocasión, la que estaba elegida; el nombre, «Diario de verano»; y las prendas, toda su ropa menos la de donar (también la guardada,
+    // como en «Otra estación»), primero las que van con ese tiempo (Motor.vaHoy, sin tocar el motor). Al volver con la flecha, vuelve a «Otra estación»
+    const es = E.nlEstacion; E.nlEstacion = null; pg.dataset.nlest = es ? es.k : ''; pg.querySelector('.nl-est')?.remove();
+    if (es) { const c = climaEstacion(es.k), noche = es.oc === 'Noche', oc = OCASIONES.includes(es.oc) ? es.oc : 'Diario'; E.nlEstVolver = es;
+      pg.querySelector('.cab').insertAdjacentHTML('afterend', `<p class="nl-est">${t(`Para ${estNom(es.k).toLowerCase()}: de día, unos ${c.dia}°; por la noche, unos ${c.noche}°.`, `For ${estNom(es.k).toLowerCase()}: about ${c.dia}° by day, ${c.noche}° at night.`)}</p>`);
+      $('nl-ocasiones').dataset.sel = oc; $('nl-ocasiones').querySelectorAll('.chip').forEach(x => x.classList.toggle('sel', x.dataset.oc === oc));
+      $('nl-nombre').value = t(`${ocNombre(oc)} de ${estNom(es.k).toLowerCase()}`, `${estNom(es.k)} ${ocNombre(oc).toLowerCase()}`);
+      let ctx = null; try { ctx = Motor.contexto(tiempoSim(es.k, noche), oc, { hora: noche ? 21 : 13 }); } catch (e) { ctx = null; }
+      const va = p => { try { return !ctx || Motor.vaHoy({ p, _f: Motor.ficha(p) }, ctx); } catch (e) { return true; } };
+      const todas = verPrendas().filter(p => p.estado !== 'donar'); act = [...todas.filter(va), ...todas.filter(p => !va(p))];
+    } else E.nlEstVolver = null;
     $('nl-prendas').classList.remove('elegir'); // 12/12: sin la rejilla vieja (app.css .elegir), que encajonaba la nueva en una columna
     if (act.length) $('nl-prendas').innerHTML = rejillaPrendas(act, 'data-sel');
     pintarElegidas();
   };
+  // al guardar, se va a Mis looks como siempre: la estación que esperaba escondida ya no vuelve
+  document.addEventListener('click', e => { if (!e.target.closest('#nl-guardar') || !E.nlEstVolver || E.preseleccion.filter(P).length < 2) return; E.nlEstVolver = null; const c = $('at-estacion'); if (c && c.style.display === 'none') c.remove(); });
+  // la flecha de «Crear un look» abierto desde «Otra estación» vuelve a la estación (después de «¿Salir sin guardar?», si se ha preguntado)
+  document.addEventListener('click', e => { const b = e.target.closest('#p-nuevo-look .cab [data-ir]'); if (!b || !E.nlEstVolver) return; const es = E.nlEstVolver; E.nlEstVolver = null;
+    setTimeout(() => { if (E.pantalla !== 'looks') return; const c = $('at-estacion'); E.estSim = { k: es.k, oc: es.oc }; if (c) { c.style.display = ''; c.querySelector('[data-estcrear]')?.focus({ preventScroll: true }); } else abrirEstacion(es.k); }, 0); });
+  /* 16/12 (Gabriela, panel: «si ya elegiste unos zapatos que no te deje seleccionar otro, que salga en rojo no sé… ese tipo de cosas. Igual que cosas para
+     incompatibles», «dos pantalones… etc»): en «Crear un look», lo que ya no cabe con lo elegido se ve no disponible (atenuado y con la marca roja de la app) y,
+     al tocarlo, una línea dice por qué. Un calzado, una prenda de abajo, un vestido o un mono (que quitan la de abajo; el mono, también la de arriba), un bolso,
+     un abrigo, una chaqueta y un chaleco, y un complemento de cada tipo. Dos prendas de arriba solo si el motor las pone una encima de otra (rellenar() de
+     motor.js: «encima» y bajoOk; camisa o camiseta bajo un jersey, sí; dos jerséis, no). Lo ya elegido nunca se quita solo. */
+  const NL_NO_DEBAJO = /volant|encaje|transparen|abullon|peplum|campana|acampanad|fruncid|drapead|cruzad|asimetric|lentejuel|brillo|saten|un hombro/; // BLUSA_NO_DEBAJO de motor.js
+  const NL_ACC = { gafas: ['unas gafas', 'las', 'otras', 'sunglasses'], gafas_vista: ['unas gafas', 'las', 'otras', 'glasses'], bufanda: ['una bufanda', 'la', 'otra', 'a scarf'], gorra: ['una gorra', 'la', 'otra', 'a cap'], corbata: ['una corbata', 'la', 'otra', 'a tie'],
+    cinturon: ['un cinturón', 'lo', 'otro', 'a belt'], gorro: ['un gorro', 'lo', 'otro', 'a hat'], sombrero: ['un sombrero', 'lo', 'otro', 'a hat'], guantes: ['unos guantes', 'los', 'otros', 'gloves'], panuelo: ['un pañuelo', 'lo', 'otro', 'a scarf'],
+    panuelo_pelo: ['un pañuelo', 'lo', 'otro', 'a headscarf'], paraguas: ['un paraguas', 'lo', 'otro', 'an umbrella'], tirantes: ['unos tirantes', 'los', 'otros', 'braces'] };
+  const nlNorm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const nlF = p => { try { return Motor.ficha(p); } catch (e) { return {}; } };
+  const nlHueco = p => { const f = nlF(p), c = f.cat;
+    if (c === 'vestido') return f.subtipo === 'mono' ? 'mono' : 'vestido';
+    if (c === 'capa') return f.rol === 'abrigo' ? 'abrigo' : String(f.subtipo).startsWith('chaleco') ? 'chaleco' : 'chaqueta';
+    return ['calzado', 'abajo', 'arriba', 'bolso', 'accesorio', 'bano'].includes(c) ? c : p.tipo === 'Calzado' ? 'calzado' : p.tipo === 'Abajo' ? 'abajo' : p.tipo === 'Bolsos' ? 'bolso' : p.tipo === 'Arriba' ? 'arriba' : 'otro'; };
+  const nlEncima = f => !f.hombros && (String(f.subtipo).startsWith('chaleco') || !['sin_mangas', 'tirantes'].includes(f.manga)) && ['jersey', 'jersey_cuello_alto', 'cardigan', 'sudadera', 'chaleco_punto', 'chaleco_traje', 'americana'].includes(f.subtipo);
+  const nlDebajo = (p, top) => { const f = nlF(p), fA = nlF(top), nom = nlNorm(p.nombre);
+    if (f.largo === 'crop' || f.hombros || (fA.subtipo === 'jersey_cuello_alto' && ['camisa', 'blusa', 'polo'].includes(f.subtipo))) return false;
+    if (f.subtipo === 'camisa') return true;
+    if (f.subtipo === 'blusa') return f.estampado === 'liso' && f.manga === 'larga' && !NL_NO_DEBAJO.test(nom);
+    if (f.subtipo === 'jersey_cuello_alto') return f.grosor !== 'grueso' && !['jersey', 'jersey_cuello_alto', 'sudadera'].includes(fA.subtipo);
+    return ['camiseta', 'camiseta_tirantes', 'henley', 'body', 'polo', 'top'].includes(f.subtipo) && !NL_NO_DEBAJO.test(nom); };
+  const nlCapas = (a, b) => (nlEncima(nlF(a)) && nlDebajo(b, a)) || (nlEncima(nlF(b)) && nlDebajo(a, b));
+  // el motivo, en una línea; '' si se puede elegir
+  function nlMotivo(p, ids) {
+    const h = nlHueco(p), otros = ids.filter(id => id !== p.id).map(P).filter(Boolean), de = k => otros.filter(x => nlHueco(x) === k), una = k => de(k)[0];
+    switch (h) {
+      case 'calzado': return de('calzado').length ? t('Ya tienes unos zapatos. Quítalos para elegir otros.', 'You already have shoes. Remove them to pick others.') : '';
+      case 'abajo':
+        if (de('abajo').length) return t('Ya tienes una prenda de abajo. Quítala para elegir otra.', 'You already have a bottom. Remove it to pick another.');
+        if (de('mono').length) return t('Con un mono no va otra prenda de abajo. Quítalo para elegirla.', 'A jumpsuit needs no bottom. Remove it to pick this.');
+        return de('vestido').length ? t('Con un vestido no va otra prenda de abajo. Quítalo para elegirla.', 'A dress needs no bottom. Remove it to pick this.') : '';
+      case 'vestido': case 'mono': {
+        const v = una('vestido') || una('mono'), mono = h === 'mono';
+        if (v) return nlHueco(v) === 'mono' ? t('Ya tienes un mono. Quítalo para elegir otro.', 'You already have a jumpsuit. Remove it to pick another.') : t('Ya tienes un vestido. Quítalo para elegir otro.', 'You already have a dress. Remove it to pick another.');
+        if (de('abajo').length) return mono ? t('Ya tienes una prenda de abajo. Quítala para elegir un mono.', 'You already have a bottom. Remove it to pick a jumpsuit.') : t('Ya tienes una prenda de abajo. Quítala para elegir un vestido.', 'You already have a bottom. Remove it to pick a dress.');
+        if (mono && de('arriba').length) return t('Ya tienes una prenda de arriba. Quítala para elegir un mono.', 'You already have a top. Remove it to pick a jumpsuit.');
+        if (de('arriba').length > 1) return t('Con un vestido, una sola prenda de arriba. Quita una para elegirlo.', 'With a dress, just one top. Remove one to pick it.');
+        return ''; }
+      case 'arriba': {
+        if (de('mono').length) return t('Con un mono no va otra prenda de arriba. Quítalo para elegirla.', 'A jumpsuit needs no top. Remove it to pick this.');
+        const ar = de('arriba'); if (!ar.length) return '';
+        if (ar.length > 1) return t('Ya tienes dos prendas de arriba. Quita una para elegir otra.', 'You already have two tops. Remove one to pick another.');
+        if (de('vestido').length) return t('Con un vestido, una sola prenda de arriba. Quítala para elegir otra.', 'With a dress, just one top. Remove it to pick another.');
+        return nlCapas(p, ar[0]) ? '' : t('No va con tu prenda de arriba. Quítala para elegir esta.', 'It doesn’t layer with your top. Remove it to pick this one.'); }
+      case 'bolso': { const b = una('bolso'); return !b ? '' : nlF(b).subtipo === 'mochila' ? t('Ya tienes una mochila. Quítala para elegir otra.', 'You already have a backpack. Remove it to pick another.') : t('Ya tienes un bolso. Quítalo para elegir otro.', 'You already have a bag. Remove it to pick another.'); }
+      case 'abrigo': return de('abrigo').length ? t('Ya tienes un abrigo. Quítalo para elegir otro.', 'You already have a coat. Remove it to pick another.') : '';
+      case 'chaqueta': return de('chaqueta').length ? t('Ya tienes una chaqueta. Quítala para elegir otra.', 'You already have a jacket. Remove it to pick another.') : '';
+      case 'chaleco': return de('chaleco').length ? t('Ya tienes un chaleco. Quítalo para elegir otro.', 'You already have a waistcoat. Remove it to pick another.') : '';
+      case 'bano': return de('bano').length ? t('Ya tienes una prenda de baño. Quítala para elegir otra.', 'You already have swimwear. Remove it to pick another.') : '';
+      case 'accesorio': { const s = nlF(p).subtipo; if (['joyas', 'accesorio'].includes(s) || !de('accesorio').some(q => nlF(q).subtipo === s)) return '';
+        const [y, lo, otro, ing] = NL_ACC[s] || ['uno de este tipo', 'lo', 'otro', 'one of these']; return t(`Ya tienes ${y}. Quíta${lo} para elegir ${otro}.`, `You already have ${ing}. Remove it to pick another.`); }
+    }
+    return '';
+  }
+  // al tocar lo que no se puede elegir: la línea, sin elegirla (antes del manejador de app.js, que elige)
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#p-nuevo-look.nl-a2 #nl-prendas [data-sel][aria-disabled="true"]'); if (!b) return;
+    e.preventDefault(); e.stopImmediatePropagation(); toast(b.dataset.nlno || t('No se puede elegir con lo que ya tienes.', 'It can’t go with what you picked.'));
+  }, true);
   // abajo, el look que sale con lo elegido; «Guardar el look», activo solo con dos prendas
   const pintarElegidasViejo = pintarElegidas;
   pintarElegidas = function () {
     if (!nlA2()) return pintarElegidasViejo();
     const z = $('nl-elegidas'); if (!z) return; const ids = E.preseleccion.filter(P), ps = ids.map(P);
-    $('nl-prendas')?.querySelectorAll('[data-sel]').forEach(b => { const on = ids.includes(b.dataset.sel); b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); });
+    $('nl-prendas')?.querySelectorAll('[data-sel]').forEach(b => { const on = ids.includes(b.dataset.sel); b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on));
+      const p = P(b.dataset.sel), m = on || !p ? '' : nlMotivo(p, ids); if (b.dataset.nlnom == null) b.dataset.nlnom = b.getAttribute('aria-label') || '';
+      b.classList.toggle('nl-no', !!m); if (m) { b.setAttribute('aria-disabled', 'true'); b.dataset.nlno = m; b.setAttribute('aria-label', `${b.dataset.nlnom}. ${t('No disponible', 'Not available')}: ${m}`); }
+      else { b.removeAttribute('aria-disabled'); delete b.dataset.nlno; b.setAttribute('aria-label', b.dataset.nlnom); } });
     const g = $('nl-guardar'); if (g) g.disabled = ids.length < 2;
     z.innerHTML = ids.length >= 2 ? `${baldosaFija(psDe({ ids, ocasion: $('nl-ocasiones')?.dataset.sel || 'Diario' }), 72, 90, t('Tu look', 'Your look'))}<p>${ids.length} ${t('prendas', 'garments')}</p>`
       : `${ps.map(p => `<img src="${urlCat(p)}" alt="${esc(p.nombre)}">`).join('')}<p class="nl-falta">${t('Elige al menos dos prendas', 'Pick at least two garments')}</p>`;
@@ -2754,7 +2971,12 @@ if (AT) (() => {
      aparezca algún avatar predeterminado probándose ropa, lo que pones en cómo quieres tus looks»): las muestras de estilo enteras y sobre blanco
      (muestra/ev2-est-*.webp y ev2-esth-*.webp, las de Mi estilo con el fondo pasado a blanco), «Mujer» y «Hombre» con su look entero y «Las dos» en una fila;
      estilos de dos en dos y sin la tira de colores; en «¿Cómo quieres tus looks?», un avatar de muestra (persona inventada, muestra/ev2-av-*.webp) que se
-     prueba varios looks una vez, en menos de 5 s; en «Tu estilo», un look grande y debajo Diario, Oficina y Noche para cambiarlo; textos de una línea. */
+     prueba varios looks una vez, en menos de 5 s; en «Tu estilo», un look grande y debajo Diario, Oficina y Noche para cambiarlo; textos de una línea.
+     15/12, noche (Gabriela: «lo que sigue sin convencerme son las preguntas de cómo quieres tus looks»): fuera «Variar / Estrenar / Repetir / Me da igual» (sigue en
+     Mi estilo; la entrada no escribe usoRopa). En su lugar, «¿Para qué te vistes más?», hasta tres de las seis ocasiones del motor (perfil.ocasionesFav, solo si se
+     toca), con «Seguir» y «Más tarde»; el avatar de muestra se pone el look de cada ocasión que se toca (el que el motor juzga mejor para ella entre los que tiene
+     puestos, ev2AvMapa); «Tu estilo» enseña looks de esas ocasiones y Hoy, sin plan, empieza por la primera (pintarHoy). Además, la línea del avatar en «Guarda tu
+     clóset» y, en Hoy, el aviso de las fotos al llegar a 10 prendas, una vez («B sí a lo de las fotos»). */
   if (EV2) {
     const EV2_PASOS = 7, EV2_MAX = 3;
     // el clóset de demostración (equipo/marca/redes/closet-demo y closet-demo-hombre): [n, nombre, tipo, color, estación, alto / ancho de su foto, campos de más]
@@ -2791,7 +3013,7 @@ if (AT) (() => {
     ev2Pant.innerHTML = `<div class="ev2-cab"><div class="ev2-barra" role="progressbar" aria-valuemin="1" aria-valuemax="${EV2_PASOS}"><i></i></div><button class="ev2-atras" id="ev2-atras"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button></div><div class="ev2-cuerpo" id="ev2-cuerpo"></div>`;
     $('p-entrar').before(ev2Pant);
     // lo elegido empieza con lo que ya hubiera en el perfil (nunca se rehace lo que eligió): solo se escribe lo que se toca
-    const ev2Nuevo = () => { const pf = E.perfil || {}; return { paso: 1, dir: 1, ropa: pf.ropa || '', estilos: [...(pf.estilos || [])], uso: pf.usoRopa || '', ciudad: pf.ciudad || '', looks: null, tiempo: null, vuelta: 0 }; };
+    const ev2Nuevo = () => { const pf = E.perfil || {}; return { paso: 1, dir: 1, ropa: pf.ropa || '', estilos: [...(pf.estilos || [])], ocs: [...(pf.ocasionesFav || [])], ciudad: pf.ciudad || '', looks: null, tiempo: null, vuelta: 0 }; };
     const ev2Espera = ms => new Promise(r => setTimeout(r, ms));
     const ev2Cab = (h, sub) => `<div class="ev2-arriba"><h1 id="ev2-t" tabindex="-1">${h}</h1>${sub ? `<p class="ev2-sub">${sub}</p>` : ''}</div>`;
     const EV2_OK = '<span class="ev2-ok" aria-hidden="true"></span>'; // lo elegido: en nogal y con la marca de «Crear un look»
@@ -2809,23 +3031,43 @@ if (AT) (() => {
       return ev2Cab(t('¿Con cuáles te identificas?', 'Which ones feel like you?'), t('Elige hasta tres.', 'Pick up to three.'))
         + `<div class="ev2-medio ev2-est" role="group" aria-labelledby="ev2-t">${ESTILOS.map(x => `<button class="ev2-es${el.includes(x.k) ? ' on' : ''}" data-ev2est="${x.k}" aria-pressed="${el.includes(x.k)}"><span class="ev2-foto"><img src="muestra/${pre}${x.k}.webp" alt="" loading="lazy">${EV2_OK}</span><b>${x.n[es]}</b></button>`).join('')}</div>`
         + `<div class="ev2-pie ev2-fijo"><p class="ev2-cuenta" aria-live="polite">${ev2CuentaEst()}</p><button class="boton" data-ev2sig>${t('Seguir', 'Continue')}</button></div>`; };
-    // 3 · ¿Cómo quieres tus looks? (usoRopa de Mi estilo): avanza sola. Lo de «Variar» y «Repetir», más corto, para que quepa en una línea a 360 px
-    const EV2_USO_CORTO = { variar: ['Lo puesto hace poco sale menos.', 'What you wore lately comes up less.'], repetir: ['Sale hasta que la marques como sucia.', 'It comes back until you mark it as dirty.'] };
-    // el avatar de muestra (15/12, tarde; Gabriela: «que aparezca algún avatar predeterminado probándose ropa»): una persona inventada con IA, vestida con la
-    // ropa del clóset de muestra (equipo/tecnologia/prueba-nb3-0912/; hacer-muestras.py avatar), mujer u hombre según la ropa; se prueba sus looks una vez
-    // (uno cada 1,3 s, menos de 5 s en total: sin botón de pausa, WCAG 2.2.2) y se queda en el último; con «reducir movimiento», solo el último
-    const EV2_AV = { m: 4, h: 2 }, EV2_AV_PASO = 1300;
-    const ev2AvSrcs = () => { const k = E.ev2?.ropa === 'hombre' ? 'h' : 'm'; return Array.from({ length: EV2_AV[k] }, (_, i) => `muestra/ev2-av-${k}${i + 1}.webp`); };
-    const ev2Avatar = () => `<div class="ev2-avatar"><span class="ev2-av-caja" role="img" aria-label="${t('Avatar de muestra probándose looks', 'Sample avatar trying on looks')}">${ev2AvSrcs().map((s, i) => `<img src="${s}" alt=""${i ? '' : ' class="on"'} decoding="async">`).join('')}</span><span class="ev2-av-t" aria-hidden="true">${t('Avatar de muestra', 'Sample avatar')}</span></div>`;
-    const ev2Probar = () => { const s = E.ev2, imgs = [...ev2Pant.querySelectorAll('.ev2-av-caja img')]; clearTimeout(s.tProbar);
-      if (imgs.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      let i = 0; const sig = () => { if (!imgs[0].isConnected || E.pantalla !== 'ev2' || E.ev2 !== s || s.paso !== 3) return;
-        imgs[i].classList.remove('on'); imgs[++i].classList.add('on'); if (i < imgs.length - 1) s.tProbar = setTimeout(sig, EV2_AV_PASO); };
-      s.tProbar = setTimeout(sig, EV2_AV_PASO); };
-    const ev2Uso = () => { const u = E.ev2.uso;
-      return ev2Cab(t('¿Cómo quieres tus looks?', 'How do you want your looks?'), t('Lo cambias cuando quieras en Mi estilo.', 'Change it any time in My style.'))
+    // 3 · ¿Para qué te vistes más? (15/12, noche): las seis ocasiones del motor con su icono, de dos en dos, hasta tres; no avanza sola: «Seguir» guarda
+    // perfil.ocasionesFav (solo si cambió) y «Más tarde» salta sin guardar nada. «Cómo quieres tus looks» (usoRopa) sigue en Mi estilo, sin tocar
+    const EV2_OCS = [['Diario', 'Día a día', 'Everyday', 'sol', 13], ['Oficina', 'Trabajo', 'Work', 'maletin', 10], ['Noche', 'Salir', 'Going out', 'luna', 20],
+      ['Evento', 'Eventos y celebraciones', 'Events and celebrations', 'copa', 19], ['Deporte', 'Deporte', 'Sport', 'pesa', 10], ['Viaje', 'Viajes', 'Travel', 'viaje', 12]];
+    const EV2_IC = { sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
+      maletin: '<rect x="3.5" y="8" width="17" height="11" rx="1"/><path d="M9 8V5.5h6V8M3.5 12.5h17M12 11.5v2"/>', luna: '<path d="M18.5 14.6A7.2 7.2 0 0 1 9.4 5.5a7.2 7.2 0 1 0 9.1 9.1Z"/>',
+      copa: '<path d="M9 3.5h6l-.4 6.2a2.6 2.6 0 0 1-5.2 0z"/><path d="M12 12.4V20M9 20h6"/>', pesa: '<path d="M3.5 10v4M6.5 7.5v9M17.5 7.5v9M20.5 10v4M6.5 12h11"/>',
+      viaje: '<rect x="6.5" y="6.5" width="11" height="13" rx="1.5"/><path d="M10 6.5V4h4v2.5M10 10v6M14 10v6"/><circle cx="9" cy="21" r=".8"/><circle cx="15" cy="21" r=".8"/>' };
+    const ev2OcTxt = oc => { const x = EV2_OCS.find(o => o[0] === oc); return x ? t(x[1], x[2]) : ocNombre(oc); };
+    // el avatar de muestra (persona inventada con IA, vestida con la ropa del clóset de muestra: equipo/tecnologia/prueba-nb3-0912/; hacer-muestras.py avatar):
+    // sus looks puestos, con las prendas de cada uno (números del clóset de muestra). Mujer u hombre según la ropa
+    const EV2_AV_LOOKS = { m: [[11, 8, 17, 24, 28], [12, 5, 14, 25, 29], [2, 13, 16, 26], [22, 26, 28], [9, 4, 18, 27], [10, 7, 15, 25, 30]], h: [[9, 5, 15, 21], [11, 7, 13, 18]] };
+    const ev2AvK = () => E.ev2?.ropa === 'hombre' ? 'h' : 'm', ev2AvSrcs = () => EV2_AV_LOOKS[ev2AvK()].map((_, i) => `muestra/ev2-av-${ev2AvK()}${i + 1}.webp`);
+    // qué look se pone para cada ocasión: el que el motor juzga mejor (Motor.juzgar, con sus estilos, a 12, 20 y 27°, el mejor de los tres), y los demás en orden
+    const ev2AvMapa = () => { const s = E.ev2, k = ev2AvK(), clave = k + '|' + s.estilos.join(); if (s.avMapa?.clave === clave) return s.avMapa;
+      const lista = ev2Lista(k), por = new Map(lista.map(p => [+p.id.slice(-2), p])), perfil = { ropa: k === 'h' ? 'hombre' : 'mujer', estilos: [...s.estilos] };
+      const HUECO = { Abrigo: 'capa', Arriba: 'arriba', Abajo: 'abajo', Vestidos: 'vestido', Calzado: 'calzado', Bolsos: 'bolso', Accesorios: 'accesorio' };
+      const nota = (oc, hora, ns) => Math.max(...[12, 20, 27].map(g => { const o = { tiempo: { t: g, sens: g, max: g + 3, min: g - 5, lluvia: 0, lluviaH: null, viento: 8, hum: 50, uv: 4 }, plan: oc, perfil, hora, hoy: hoyISO() };
+        for (const n of ns) { const p = por.get(n), h = HUECO[p?.tipo]; if (!h) continue; if (h === 'arriba' && o.arriba) { o.capa = o.capa || o.arriba; o.arriba = p; } else o[h] = p; } // dos de arriba: la primera (el cárdigan), encima
+        try { return Motor.juzgar(o)?.nota ?? -9; } catch (e) { return -9; } }));
+      const L = EV2_AV_LOOKS[k], M = EV2_OCS.map(([oc, , , , hora]) => L.map(ns => nota(oc, hora, ns))), orden = {}, asig = {};
+      EV2_OCS.forEach(([oc], i) => { orden[oc] = L.map((_, j) => j).sort((a, b) => M[i][b] - M[i][a]); asig[oc] = orden[oc][0]; });
+      return (s.avMapa = { clave, orden, asig }); };
+    const ev2AvTxt = () => E.ev2.avOc ? `${t('Avatar de muestra', 'Sample avatar')} · ${ev2OcTxt(E.ev2.avOc)}` : t('Avatar de muestra', 'Sample avatar');
+    const ev2Avatar = () => { const s = E.ev2, m = ev2AvMapa(); if (s.avI == null || s.avK !== ev2AvK()) { s.avK = ev2AvK(); s.avOc = s.ocs[s.ocs.length - 1] || null;
+        // sin nada elegido, un look que no sea el de ninguna ocasión (ella: el abrigo camel), para que cada toque se vea; si no lo hay (él tiene dos), el de «Día a día»
+        const libre = EV2_AV_LOOKS[s.avK].map((_, j) => j).find(j => !Object.values(m.asig).includes(j)); s.avI = s.avOc ? m.asig[s.avOc] ?? 0 : libre ?? m.asig.Diario ?? 0; }
+      return `<div class="ev2-avatar"><span class="ev2-av-caja" role="img" aria-label="${esc(ev2AvTxt())}">${ev2AvSrcs().map((u, i) => `<img src="${u}" alt=""${i === s.avI ? ' class="on"' : ''} decoding="async">`).join('')}</span><span class="ev2-av-t" aria-hidden="true">${esc(ev2AvTxt())}</span></div>`; };
+    // al tocar una ocasión: se pone su look; si es el que ya lleva puesto otra ocasión (él tiene dos), el siguiente que mejor le va, para que se vea el cambio
+    const ev2AvPoner = oc => { const s = E.ev2, m = ev2AvMapa(); let i = oc ? m.asig[oc] : s.avI; if (oc && oc !== (s.avOc || 'Diario') && i === s.avI) i = m.orden[oc].find(j => j !== s.avI) ?? i;
+      s.avOc = oc; s.avI = i; ev2Pant.querySelectorAll('.ev2-av-caja img').forEach((im, j) => im.classList.toggle('on', j === i));
+      const c = ev2Pant.querySelector('.ev2-av-caja'); if (c) c.setAttribute('aria-label', ev2AvTxt()); const tx = ev2Pant.querySelector('.ev2-av-t'); if (tx) tx.textContent = ev2AvTxt(); };
+    const ev2Ocs = () => { const sel = E.ev2.ocs;
+      return ev2Cab(t('¿Para qué te vistes más?', 'What do you dress for most?'), t('Elige hasta tres.', 'Pick up to three.'))
         + ev2Avatar()
-        + `<div class="ev2-medio ev2-uso" role="group" aria-labelledby="ev2-t">${USOS_ROPA().map(([k, n, d]) => `<button class="ev2-tar${u === k ? ' on' : ''}" data-ev2uso="${k}" aria-pressed="${u === k}"><b>${n}</b><span>${EV2_USO_CORTO[k] ? t(...EV2_USO_CORTO[k]) : d}</span>${EV2_OK}</button>`).join('')}</div>`; };
+        + `<div class="ev2-medio ev2-ocf" role="group" aria-labelledby="ev2-t">${EV2_OCS.map(([oc, , , ic]) => `<button class="ev2-tar${sel.includes(oc) ? ' on' : ''}" data-ev2ocf="${oc}" aria-pressed="${sel.includes(oc)}"><svg class="at-ic" viewBox="0 0 24 24" aria-hidden="true">${EV2_IC[ic]}</svg><b>${ev2OcTxt(oc)}</b>${EV2_OK}</button>`).join('')}</div>`
+        + `<div class="ev2-pie ev2-pie-c"><button class="boton" data-ev2sig>${t('Seguir', 'Continue')}</button><button class="at-enlace" data-ev2luego>${t('Más tarde', 'Later')}</button></div>`; };
     // 4 · ¿Dónde vives? (el campo de la ciudad del alta y «Usar mi ubicación»); «Más tarde» no pide nada
     const EV2_PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.2"/></svg>';
     const ev2Ciudad = () => ev2Cab(t('¿Dónde vives?', 'Where do you live?'), t('Para vestirte según el tiempo.', 'So you dress for the weather.'))
@@ -2836,16 +3078,19 @@ if (AT) (() => {
     const ev2EsperaHtml = () => `<div class="ev2-espera" role="status">${cargaIco('tc-carga-g')}<h1 id="ev2-t" tabindex="-1">${t('Preparando tus primeros looks', 'Preparing your first looks')}</h1></div>`;
     const EV2_TEMPLADO = { t: 20, sens: 20, max: 23, min: 15, lluvia: 0, lluviaH: null, viento: 8, hum: 50, uv: 4 }; // sin ciudad, un día templado, como «Tu gusto»
     // tres looks del motor con el clóset de demostración, con lo elegido (ropa, estilos y uso): diario, oficina y noche, sin repetir la de arriba ni la de abajo
+    const ev2Lista = k => { const dd = n => String(n).padStart(2, '0'); return EV2_DEMO[k].map(([n, nombre, tipo, color, estacion, r, ex]) => ({ id: `ev2${k}${dd(n)}`, nombre, tipo, color, estacion, usos: [], estado: '', ...(ex || {}), r, src: `muestra/ev2-${k}${dd(n)}.webp` })); };
+    // 15/12, noche: los looks son de las ocasiones que eligió (hasta tres, en su orden); sin ocasiones, o si el clóset de muestra no da ninguna, diario, oficina y noche
     const ev2Looks = w => {
-      const k = E.ev2.ropa === 'hombre' ? 'h' : 'm', dd = n => String(n).padStart(2, '0');
-      const lista = EV2_DEMO[k].map(([n, nombre, tipo, color, estacion, r, ex]) => ({ id: `ev2${k}${dd(n)}`, nombre, tipo, color, estacion, usos: [], estado: '', ...(ex || {}), r, src: `muestra/ev2-${k}${dd(n)}.webp` }));
-      const por = new Map(lista.map(p => [p.id, p])), perfil = { ropa: E.ev2.ropa || 'mujer', estilos: [...E.ev2.estilos], usoRopa: E.ev2.uso || '' };
+      const k = E.ev2.ropa === 'hombre' ? 'h' : 'm', lista = ev2Lista(k);
+      const por = new Map(lista.map(p => [p.id, p])), perfil = { ropa: E.ev2.ropa || 'mujer', estilos: [...E.ev2.estilos], usoRopa: E.perfil?.usoRopa || '' };
       const tiempos = w ? [w, EV2_TEMPLADO] : [EV2_TEMPLADO], out = [], usadas = new Set(), hoy = hoyISO(), clave = ids => ids.slice().sort().join();
       const grande = id => ['Arriba', 'Abajo', 'Vestidos'].includes(por.get(id)?.tipo);
       const pedir = (oc, hora) => { for (const tiempo of tiempos) { let r; try { r = Motor.looks({ prendas: lista, tiempo, plan: oc, perfil, n: 8, hoy, hora, pro: true, complementos: true }); } catch (e) { continue; }
         const c = r.looks.map(Motor.aPropuesta).filter(x => x.ids.some(id => por.get(id)?.tipo === 'Calzado') && !out.some(o => clave(o.ids) === clave(x.ids)));
         const x = c.find(x => !x.ids.some(id => grande(id) && usadas.has(id))) || c[0]; if (x) return { oc, ids: x.ids }; } return null; };
-      for (const [oc, hora] of [['Diario', 13], ['Oficina', 10], ['Noche', 20], ['Diario', 13], ['Diario', 13]]) { if (out.length >= 3) break; const x = pedir(oc, hora); if (x) { out.push(x); x.ids.forEach(id => usadas.add(id)); } }
+      const fav = E.ev2.ocs.map(oc => EV2_OCS.find(o => o[0] === oc)).filter(Boolean).map(o => [o[0], o[4]]);
+      for (const [oc, hora] of fav) { if (out.length >= 3) break; const x = pedir(oc, hora); if (x) { out.push(x); x.ids.forEach(id => usadas.add(id)); } }
+      if (!out.length) for (const [oc, hora] of [['Diario', 13], ['Oficina', 10], ['Noche', 20], ['Diario', 13], ['Diario', 13]]) { if (out.length >= 3) break; const x = pedir(oc, hora); if (x) { out.push(x); x.ids.forEach(id => usadas.add(id)); } }
       // para pintarlos, cada prenda como una muestra: su foto tal cual, a escala por su alto y ancho, y sin ficha que abrir
       return out.map(x => ({ oc: x.oc, ps: x.ids.map(id => por.get(id)).filter(Boolean).map(p => ({ ...p, muestra: 'ev2', caja: [0, 0, 1, 1, p.r, .5] })) }));
     };
@@ -2867,7 +3112,7 @@ if (AT) (() => {
       const s = E.ev2, es = en() ? 1 : 0, sel = s.estilos.map(k => ESTILOS.find(x => x.k === k)).filter(Boolean), pal = ev2Paleta(sel), looks = s.looks || [];
       // el look se compone a la medida con que se pinta (at.css, .ev2-look: 236 px de ancho, 5:7) y va en proporción: si el ancho es menor, se encoge sin salirse
       const W = 236, H = Math.round(W * 1.4), Wi = W - 2 * Math.round(W * .1), Hi = H - 2 * Math.round(H * .08), k = Math.min(s.oc || 0, Math.max(0, looks.length - 1));
-      const nomOc = (l, i) => ocNombre(l.oc) + (looks.slice(0, i).some(x => x.oc === l.oc) ? ' 2' : '');
+      const nomOc = (l, i) => ev2OcTxt(l.oc) + (looks.slice(0, i).some(x => x.oc === l.oc) ? ' 2' : '');
       const fig = ps => figura(ps, Wi, Hi).replace(/^<div class="at-look" style="[^"]*">/, '<div class="at-look ev2-fig">')
         .replace(/<div class="at-lz" style="width:([\d.]+)px;height:([\d.]+)px">/, (m, x, y) => `<div class="at-lz" style="width:${(x / Wi * 100).toFixed(2)}%;height:${(y / Hi * 100).toFixed(2)}%">`);
       return ev2Cab(sel.length ? t('Tu estilo', 'Your style') : t('Tus primeros looks', 'Your first looks'), sel.length ? esc(ev2Y(sel.map(x => x.n[es]))) : '')
@@ -2884,6 +3129,8 @@ if (AT) (() => {
       + `<label class="ac-campo"><span class="mini-et">${t(...T.ac_clave)}</span><input type="password" id="ev2-clave" autocomplete="new-password"><small class="ac-pista">${t(...T.ac_clave_pista)}</small></label>`
       + `<label class="ac-campo" id="ev2-inv-c" hidden><span class="mini-et">${t(...T.ac_inv)}</span><input id="ev2-inv" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24"><small class="ac-pista">${t(...T.ac_inv_pista)}</small></label>`
       + `${ALTA_EDAD ? casillaEdad('ev2-edad') : ''}</div>`
+      // 15/12, noche (Gabriela, cambio 12: «indicar en la apertura lo de las fotos en Mis datos para el avatar»; la sección se llama «Tus medidas y fotos», en Yo)
+      + `<p class="ev2-avl">${t('Tu avatar, cuando quieras: sube tus fotos en Yo › Tus medidas y fotos.', 'Your avatar, whenever you like: add your photos in Me › Your measurements and photos.')}</p>`
       + `<div class="ev2-pie"><button class="boton" data-ev2crear>${t('Crear mi cuenta', 'Create my account')}</button><p class="ev2-nota">${t('Tu ropa y tu estilo se guardan en tu cuenta.', 'Your clothes and style are saved in your account.')}</p><button class="at-enlace" data-ev2sin>${t('Ahora no', 'Not now')}</button></div>`;
     const ev2CuentaLista = () => { ojos(); const pinta = () => { const c = $('ev2-inv-c'); if (c) c.hidden = !(INV_ON && !LS.get('tc_inv')); }; pinta(); mirarInvitacion().then(pinta).catch(() => 0); };
     // «Crear mi cuenta» (con correo y contraseña) o «Ahora no» (sin cuenta, como dejar el correo vacío en el alta de siempre); la invitación, como en guardarAlta
@@ -2905,17 +3152,17 @@ if (AT) (() => {
       } finally { b.disabled = false; }
     };
     // pintar un paso: la barra, «Atrás», el paso y el foco en su título
-    const EV2_PINTA = [null, ev2Ropa, ev2Estilo, ev2Uso, ev2Ciudad, ev2EsperaHtml, ev2Resultado, ev2Cuenta];
+    const EV2_PINTA = [null, ev2Ropa, ev2Estilo, ev2Ocs, ev2Ciudad, ev2EsperaHtml, ev2Resultado, ev2Cuenta];
     const ev2Pintar = () => {
       const s = E.ev2, c = $('ev2-cuerpo'), barra = ev2Pant.querySelector('.ev2-barra');
       barra.setAttribute('aria-valuenow', s.paso); barra.setAttribute('aria-label', t(`Paso ${s.paso} de ${EV2_PASOS}`, `Step ${s.paso} of ${EV2_PASOS}`)); barra.firstElementChild.style.width = `${s.paso / EV2_PASOS * 100}%`;
       $('ev2-atras').setAttribute('aria-label', t('Atrás', 'Back'));
       c.innerHTML = EV2_PINTA[s.paso](); c.classList.remove('ev2-va', 'ev2-vuelve'); void c.offsetWidth; c.classList.add(s.dir < 0 ? 'ev2-vuelve' : 'ev2-va');
       ev2Pant.scrollTop = 0;
-      if (s.paso === 5) ev2Preparar(); else if (s.paso === 7) ev2CuentaLista(); else if (s.paso === 3) ev2Probar(); else if (s.paso === 2) ev2AvSrcs().forEach(u => cargaImg(u).catch(() => 0));
+      if (s.paso === 5) ev2Preparar(); else if (s.paso === 7) ev2CuentaLista(); else if (s.paso === 2) ev2AvSrcs().forEach(u => cargaImg(u).catch(() => 0));
       c.querySelector('h1')?.focus({ preventScroll: true });
     };
-    const ev2Ir = (paso, dir = 1) => { clearTimeout(E.ev2.tPasar); clearTimeout(E.ev2.tProbar); Object.assign(E.ev2, { paso, dir }); ev2Pintar(); };
+    const ev2Ir = (paso, dir = 1) => { clearTimeout(E.ev2.tPasar); Object.assign(E.ev2, { paso, dir }); ev2Pintar(); };
     const ev2Pasar = paso => { const s = E.ev2; clearTimeout(s.tPasar); s.tPasar = setTimeout(() => { if (E.pantalla === 'ev2' && E.ev2 === s) ev2Ir(paso); }, 160); }; // lo tocado se ve marcado un instante
     const ev2GuardarCiudad = async () => { const s = E.ev2, v = ($('ev2-ciudad')?.value || '').trim(), pf = E.perfil = E.perfil || {};
       if (v && v !== pf.ciudad) { pf.ciudad = v; delete pf.lat; delete pf.lon; pf.lugar = ''; await guardar(); } // la ciudad escrita manda sobre una ubicación de antes
@@ -2932,7 +3179,7 @@ if (AT) (() => {
     ir = function (n, d) {
       const de = E.pantalla;
       if (n === 'ev2' && de !== 'ev2') { if (!E.ev2) E.ev2 = ev2Nuevo(); if (de === 'inicio' || de === 'entrar') Object.assign(E.ev2, { paso: 1, dir: 1 }); }
-      if (n !== 'ev2' && E.ev2) { E.ev2.vuelta++; clearTimeout(E.ev2.tPasar); clearTimeout(E.ev2.tProbar); }
+      if (n !== 'ev2' && E.ev2) { E.ev2.vuelta++; clearTimeout(E.ev2.tPasar); }
       irAntesEv2(n, d);
       if (n === 'ev2') ev2Pintar();
     };
@@ -2945,13 +3192,18 @@ if (AT) (() => {
         if (!el.includes(k) && el.length >= EV2_MAX) return toast(t('Como mucho tres. Quita uno para elegir otro.', 'Three at most. Remove one to pick another.'));
         s.estilos = el.includes(k) ? el.filter(x => x !== k) : [...el, k]; const on = s.estilos.includes(k); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
         const c = ev2Pant.querySelector('.ev2-cuenta'); if (c) c.innerHTML = ev2CuentaEst(); return; }
-      if (b.dataset.ev2uso) { s.uso = b.dataset.ev2uso; ev2Marcar(b); E.perfil = Object.assign(E.perfil || {}, { usoRopa: s.uso }); E.propuestas = []; E.generados = []; await guardar(); return ev2Pasar(4); }
+      if (b.dataset.ev2ocf) { const oc = b.dataset.ev2ocf, el = s.ocs;
+        if (!el.includes(oc) && el.length >= EV2_MAX) return toast(t('Como mucho tres. Quita uno para elegir otro.', 'Three at most. Remove one to pick another.'));
+        s.ocs = el.includes(oc) ? el.filter(x => x !== oc) : [...el, oc]; const on = s.ocs.includes(oc); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+        return ev2AvPoner(on ? oc : s.ocs[s.ocs.length - 1] || null); }
       if (b.dataset.ev2oc != null) { s.oc = +b.dataset.ev2oc; ev2Pant.querySelectorAll('[data-ev2oc]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
         ev2Pant.querySelectorAll('.ev2-look').forEach((l, i) => { l.hidden = i !== s.oc; }); return; }
       if (b.dataset.ev2ubic != null) return ev2Ubicar(b);
+      if (b.dataset.ev2luego != null && s.paso === 3) { s.ocs = [...(E.perfil?.ocasionesFav || [])]; s.avI = null; return ev2Ir(4); } // «Más tarde»: sin guardar lo tocado
       if (b.dataset.ev2luego != null) { s.tiempo = E.perfil?.ciudad || E.perfil?.lat ? cargarTiempo().catch(() => null) : null; return ev2Ir(5); }
       if (b.dataset.ev2sig != null) {
         if (s.paso === 2) { const pf = E.perfil = E.perfil || {}; if ((pf.estilos || []).join() !== s.estilos.join()) { pf.estilos = [...s.estilos]; E.propuestas = []; E.generados = []; await guardar(); } return ev2Ir(3); }
+        if (s.paso === 3) { const pf = E.perfil = E.perfil || {}; if ((pf.ocasionesFav || []).join() !== s.ocs.join()) { pf.ocasionesFav = [...s.ocs]; E.propuestas = []; await guardar(); } return ev2Ir(4); }
         if (s.paso === 4) return ev2GuardarCiudad();
         if (s.paso === 6) return ev2Ir(7);
       }
@@ -2960,7 +3212,72 @@ if (AT) (() => {
     });
     // Intro en un campo: la ciudad sigue; en la cuenta, crea
     ev2Pant.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.matches('input:not([type=checkbox])')) return; e.preventDefault(); ev2Pant.querySelector(E.ev2?.paso === 7 ? '[data-ev2crear]' : '[data-ev2sig]')?.click(); });
-    window.atPrueba && (window.atPrueba.ev2 = { looks: w => ev2Looks(w), demo: EV2_DEMO }); // herramientas/pruebas/probar-entrada-v2.mjs
+    window.atPrueba && (window.atPrueba.ev2 = { looks: w => ev2Looks(w), demo: EV2_DEMO, avMapa: () => ev2AvMapa() }); // herramientas/pruebas/probar-entrada-v2.mjs
+  }
+
+  /* ---------- GUÍA DE PRIMEROS PASOS (16/12; Gabriela, panel: «sería bueno que cuando abras la app te empiecen a decir cómo usarla, como salen en varias apps, y
+     ahí te identifiquen lo de la foto y cosas de configuración. Prepara eso y enséñame una simulación»). APAGADA: GUIA de app.js (GUIA_V1; en local, ?guia=1).
+     La primera vez que se llega a Hoy (después del alta o de la entrada nueva, y cuando se ha cerrado «Antes de empezar»), seis pasos como mucho sobre la pantalla
+     de verdad, cada uno con un foco y una línea: el look de hoy, cambiar una prenda, Subir, Looks (con el calendario), tus fotos (Yo › Mi silueta) y Ajustes. Un
+     paso sin su sitio (sin ropa no hay look) se salta. «Siguiente», «Saltar» y «2 de 6»; Escape cierra. Se apunta en perfil.guia (el día) y se vuelve a ver desde
+     Ayuda. Foco atrapado en la burbuja, botones de 44 px y, con «reducir movimiento», sin transiciones. Detalle: equipo/producto/guia-1612/ ---------- */
+  if (typeof GUIA !== 'undefined' && GUIA) {
+    const GUIA_PASOS = () => [
+      { p: 'hoy', sel: '#at-hoy .at-look', h: t('Tu look de hoy', 'Today’s look'), txt: t('Con tu ropa y el tiempo que hace.', 'From your clothes and today’s weather.') },
+      { p: 'hoy', sel: '#at-hoy .at-look [data-ficha]', h: t('Cambiar una prenda', 'Swap a garment'), txt: t('Toca una prenda para cambiarla.', 'Tap a garment to swap it.') },
+      { p: 'hoy', sel: '#tabs [data-ir="subir"]', h: t('Subir', 'Add'), txt: t('Haz fotos de tu ropa y se ordena sola.', 'Photograph your clothes; they sort themselves.') },
+      { p: 'hoy', sel: '#tabs [data-ir="looks"]', h: t('Looks', 'Looks'), txt: t('Tus looks, ideas y el calendario.', 'Your looks, ideas and calendar.') },
+      { p: 'yo', sel: '#yo-lista .y3-a', h: t('Tus fotos y tu avatar', 'Your photos and avatar'), txt: t('En Mi silueta, para «Verlo puesto».', 'In My figure, to “See it on me”.') },
+      { p: 'yo', sel: '#p-yo .yo-ajustes', h: t('Ajustes', 'Settings'), txt: t('Letra grande, looks en Hoy y tu ciudad.', 'Large text, looks in Today and your city.') }];
+    const guiaVisible = sel => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 ? el : null; };
+    const capaAbierta = () => [...document.querySelectorAll('.ay-capa, .pn-capa, dialog[open], #at-ropa, #at-gusto, #at-gu-preg, #at-guia')].some(c => c.style.display !== 'none'); // las capas que se dejan escondidas para volver (atDejarCapa) no cuentan
+    let guiaReloj = null;
+    const guiaToca = () => { const pf = E.perfil; if (!pf?.alta || E.guiaHecha) return false; return GUIA_URL || (!pf.guia && pf.alta >= GUIA_DESDE); };
+    function guiaMirar(intentos = 0) {
+      clearTimeout(guiaReloj); if (!guiaToca()) return;
+      guiaReloj = setTimeout(() => { if (!guiaToca() || E.pantalla !== 'hoy') return; if (capaAbierta() || !$('at-hoy') && !$('p-hoy').querySelector('.at-vacio')) return intentos < 400 ? guiaMirar(intentos + 1) : null; guiaEmpezar(); }, intentos ? 800 : 1100);
+    }
+    function guiaEmpezar(forzar) {
+      if ($('at-guia')) return; E.guiaHecha = true; const desde = E.pantalla, pasos = GUIA_PASOS(); let i = 0;
+      // solo los pasos que tienen su sitio (se mira al llegar a cada pantalla); la cuenta «2 de 6» es de los que quedan de verdad
+      const vale = x => x.p !== 'hoy' || !!guiaVisible(x.sel);
+      const lista = pasos.filter(vale), total = lista.length;
+      const terminar = async () => { $('at-guia')?.remove(); removeEventListener('resize', colocar); document.removeEventListener('scroll', colocar, true); document.removeEventListener('keydown', teclas, true);
+        if (!E.perfil.guia || forzar) { E.perfil.guia = hoyISO(); await guardar(); programarNube(); }
+        if (E.pantalla !== desde) ir(desde); };
+      let el = null;
+      const colocar = () => { const g = $('at-guia'); if (!g || !el) return; const r = el.getBoundingClientRect(), pad = 6, vw = innerWidth, vh = innerHeight;
+        const f = g.querySelector('.gu-foco'), b = g.querySelector('.gu-burbuja'), fl = g.querySelector('.gu-flecha');
+        const x0 = Math.max(4, r.left - pad), y0 = Math.max(4, r.top - pad), x1 = Math.min(vw - 4, r.right + pad), y1 = Math.min(vh - 4, r.bottom + pad);
+        Object.assign(f.style, { left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px' });
+        const bw = Math.min(340, vw - 32), cx = (x0 + x1) / 2; b.style.width = bw + 'px'; const bh = b.offsetHeight;
+        const abajo = vh - y1 >= bh + 22, arriba = y0 >= bh + 22, left = Math.min(Math.max(16, cx - bw / 2), vw - 16 - bw);
+        let top; if (abajo) top = y1 + 14; else if (arriba) top = y0 - 14 - bh; else top = Math.max(16, y1 - bh - 16); // el look grande: la burbuja, dentro y abajo
+        b.style.left = left + 'px'; b.style.top = top + 'px';
+        fl.hidden = !abajo && !arriba; fl.style.left = Math.min(Math.max(left + 18, cx - 7), left + bw - 32) + 'px'; fl.style.top = (abajo ? top - 7 : top + bh - 7) + 'px'; };
+      const teclas = e => { const g = $('at-guia'); if (!g) return;
+        if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return terminar(); }
+        if (e.key === 'Tab') { const bs = [...g.querySelectorAll('button')]; const k = bs.indexOf(document.activeElement); e.preventDefault(); e.stopImmediatePropagation(); bs[(k + (e.shiftKey ? -1 : 1) + bs.length) % bs.length]?.focus(); } };
+      const pintar = () => {
+        const x = lista[i]; if (!x) return terminar();
+        const otra = E.pantalla !== x.p; if (otra) ir(x.p);
+        // en otra pantalla se espera a que se asiente (Yo pinta el análisis del clóset un momento después y lo de debajo baja)
+        setTimeout(() => requestAnimationFrame(() => { el = guiaVisible(x.sel); if (!el) { lista.splice(i, 1); return pintar(); }
+          el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          $('at-guia')?.remove(); const ult = i === lista.length - 1, g = document.createElement('div'); g.id = 'at-guia'; g.className = 'gu-capa';
+          g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true'); g.setAttribute('aria-labelledby', 'gu-h'); g.setAttribute('aria-describedby', 'gu-txt gu-n');
+          g.innerHTML = `<div class="gu-foco" aria-hidden="true"></div><span class="gu-flecha" aria-hidden="true"></span><div class="gu-burbuja"><h2 id="gu-h">${x.h}</h2><p id="gu-txt">${x.txt}</p>
+            <div class="gu-pie"><span id="gu-n">${t(`${i + 1} de ${lista.length}`, `${i + 1} of ${lista.length}`)}</span><button type="button" class="gu-saltar" data-gusaltar>${t('Saltar', 'Skip')}</button><button type="button" class="gu-sig" data-gusig>${ult ? t('Listo', 'Done') : t('Siguiente', 'Next')}</button></div></div>`;
+          document.body.append(g); colocar(); requestAnimationFrame(colocar); [250, 700, 1400].forEach(ms => setTimeout(colocar, ms)); g.querySelector('[data-gusig]').focus({ preventScroll: true });
+          g.onclick = e => { if (e.target.closest('[data-gusaltar]')) return terminar(); if (e.target.closest('[data-gusig]')) { i++; return i >= lista.length ? terminar() : pintar(); } }; }), otra ? 450 : 0);
+      };
+      addEventListener('resize', colocar); document.addEventListener('scroll', colocar, true); document.addEventListener('keydown', teclas, true);
+      if (!total && !pasos.length) return; pintar();
+    }
+    const pintarHoyGuia = pintarHoy;
+    pintarHoy = function () { const r = pintarHoyGuia.apply(this, arguments); guiaMirar(); return r; };
+    document.addEventListener('click', e => { if (!e.target.closest('[data-guiaver]')) return; e.preventDefault(); document.querySelectorAll('.pn-capa').forEach(c => c.remove()); E.guiaHecha = false; ir('hoy'); setTimeout(() => guiaEmpezar(true), 600); });
+    window.atPrueba && (window.atPrueba.guia = { pasos: GUIA_PASOS, empezar: f => guiaEmpezar(f) });
   }
 
   /* ---------- repintar cuando llegan las fotos de catálogo ---------- */
