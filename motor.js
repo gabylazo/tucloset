@@ -1321,7 +1321,9 @@ const Motor = (() => {
     // 17/11 (Gabriela, 2678 y 2688: «si conocieras mi estilo de verdad»; Moda, maleta-viaje C3): de noche (la cena del viaje y Nochevieja) el tacón que marcó en el alta sube
     // hasta el más alto del que tiene al menos dos pares: dos son una costumbre (Moda lo pedía de un punto; con «bajo» marcado y tres pares de sandalias de tacón alto,
     // como Gabriela, un punto no llegaba a ninguno). De día manda lo que marcó; quien marcó «plano» no sube
-    if (sb && NOCHE_SUBE.has(sb.id) && pf.tacon_num >= 1 && pf.tacon_num < 3) { const altos = ents.filter(x => ['tacones', 'sandalias_tacon'].includes(x._f.subtipo)).map(x => x._f.tacon_num);
+    // 17/12 (Moda, K1): también en Noche y Evento con cualquier plan o sin matiz, no solo en V4 y E7; N3 (discoteca) sigue sin tacón alto por su tacon_no
+    const subeTac = sb ? NOCHE_SUBE.has(sb.id) || ['Noche', 'Evento'].includes(sb.oc) : ['Noche', 'Evento'].includes(plan);
+    if (subeTac && pf.tacon_num >= 1 && pf.tacon_num < 3) { const altos = ents.filter(x => ['tacones', 'sandalias_tacon'].includes(x._f.subtipo)).map(x => x._f.tacon_num);
       for (let k = 3; k > pf.tacon_num; k--) if (altos.filter(v => v === k).length >= 2) { pf.tacon_num = k; pf.tacon = ['plano', 'bajo', 'medio', 'alto'][k]; break; } }
     // 16/11: en la playa (solo «Tu viaje»), sin los complementos de ciudad (cinturón, pañuelo, joyas, bolso)
     COMPL = !!o.complementos && plan !== 'Playa'; MAXPAR = o.parejas || 12; aprender(pf, o, ents, hoy, ctx0); QTX = pf.qt; // lo aprendido de la persona (10/12: con netoCambios y quitados)
