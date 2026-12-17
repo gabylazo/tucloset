@@ -636,6 +636,20 @@ html.at .at-fila.at-cm-forma > button:first-child, html.at .at-fila.at-cm-forma 
 html.at .at-cm-fb { margin-top: 14px; }
 html.at .at-cm-fb .at-cm-et { margin: 0 0 2px; }
 html.at .at-cm-fb .at-cm-pie { margin-top: 0; }
+/* 17/12 (Sheila, 16/12, 4410): el porcentaje lleva su nivel con color, palabra e icono (tres barras). El texto, sobre su color, a 6,3:1 o más en claro y en oscuro
+   (los colores oscuros, en oscuro-mano.css); el color nunca va solo. Cortes en at.js (UT_ALTA, UT_BAJA) */
+html.at { --ut-alta: #2F6B45; --ut-alta-t: #FFFFFF; --ut-media: #F5C518; --ut-media-t: #2B2100; --ut-baja: #A8392D; --ut-baja-t: #FFFFFF; }
+html.at .at-cm-nivel { display: inline-flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 6px 11px 6px 10px; font: 500 12px/1.2 var(--f); letter-spacing: .1em; text-transform: uppercase; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .16); }
+html.at .at-cm-nivel svg { width: 17px; height: 13px; flex: none; }
+html.at .at-cm-nivel rect { fill: currentColor; }
+html.at .at-cm-nivel rect.vac { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6; }
+html.at .at-cm-n-alta { background: var(--ut-alta); color: var(--ut-alta-t); }
+html.at .at-cm-n-media { background: var(--ut-media); color: var(--ut-media-t); }
+html.at .at-cm-n-baja { background: var(--ut-baja); color: var(--ut-baja-t); }
+html.at .at-cm-nivel + .at-cm-frase { margin-top: 10px; }
+/* 17/12 (Sheila, 4408): «Aceptar» al corregir, y «Ver más» debajo de los looks (4413) */
+html.at .at-cm-corr .at-cm-ok { margin: 20px auto 6px; }
+html.at .at-cm-masp { margin: 4px 0 0; text-align: center; }
 
 /* 08/11 · estudio de diseño (cambio 2): elegir una prenda como en el Clóset, con la fila de tipos y una sola rejilla de 3 a todo el ancho */
 html.at .at-elegir { margin: 4px -20px 0; }

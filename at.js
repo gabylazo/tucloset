@@ -5,7 +5,7 @@
    está el conjunto completo… queda muy ajustado, tiene que quedar más holgado»: todo look en baldosa lleva 24 px de aire arriba y abajo.
    Solo actúa con ?propuesta=atelier (o ?ver=atelier una vez): sin ella, la app no cambia. */
 if (AT) (() => {
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.380'; document.head.append(l);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.382'; document.head.append(l);
   document.documentElement.classList.add('at');
   // 20/11 (Gabriela, panel: «sigue saliendo el cuadro que encierra el botón del avatar»): en el iPhone, tocar un botón no lo enfoca y, cuando la pantalla se vuelve a
   // pintar y la app le devuelve el foco (En pareja, E.parFoco), Safari le pone el marco del teclado. Con el dedo o el ratón, sin marco (at.css); con el teclado, vuelve
@@ -425,7 +425,8 @@ if (AT) (() => {
     return a ? out.sort((x, y) => y._s - x._s).slice(0, 6) : out;
   };
   window.atPrueba.looksConPrenda = looksConPrenda;
-  Object.assign(window.atPrueba, { abrirConPrenda: () => abrirConPrenda(), abrirCompra: () => abrirCompra() });
+  Object.assign(window.atPrueba, { abrirConPrenda: () => abrirConPrenda(), abrirCompra: () => abrirCompra(),
+    compraLista: it => { E.compra = { fase: 'listo', it }; calcularCompra(E.compra); abrirCompra(); return E.compra; } }); // compraLista: herramientas/pruebas/probar-sheila-1612.mjs (sin foto ni reconocedor)
 
   /* ---------- 12/11 (Sheila, mensaje 2084: «tocar una prenda e intercambiarla por una del mismo grupo… me voy a poner esto de noche y me gusta pero usaría tacones,
      entonces toco en los zapatos y los intercambio por tacones… así como interactivo»): al tocar una prenda del look de Hoy salen las de su mismo tipo, primero las que
@@ -2287,10 +2288,24 @@ if (AT) (() => {
      los mejores looks. No se guarda nada: si la compras, «La he comprado» la lleva a Subir con todo rellenado ---------- */
   const NOM_CON = { Arriba: ['prendas de abajo', 'bottoms'], Abajo: ['prendas de arriba', 'tops'], Vestidos: ['zapatos y abrigos', 'shoes and coats'], Abrigo: ['prendas', 'garments'], Calzado: ['prendas', 'garments'], Bolsos: ['prendas', 'garments'], Accesorios: ['prendas', 'garments'] };
   // 23/11 (Gabriela: «el jersey pone 100 % utilidad y tiene uno parecido? eso no tiene sentido»): con algo parecido, la cifra es lo que aporta de nuevo (Motor.utilidad, `aporta`)
+  // 17/12 (Sheila, 16/12, nota de voz 4410: «si saca un 75 %… está verde, entre 35 y 74 amarillo y menos de 35 rojo… según las directrices que tenemos de no comprar»):
+  // el número lleva un nivel con color, palabra e icono. Los cortes son los de las frases de siempre, para que el color no contradiga nunca a la frase:
+  // desde UT_ALTA dice «mucho partido» (verde); por debajo de UT_BAJA, «te aporta poco» o «casi no combina» (rojo); en medio, amarillo
+  const UT_ALTA = 70, UT_BAJA = 20;
+  const nivelUtil = v => v == null ? null : v >= UT_ALTA ? 'alta' : v >= UT_BAJA ? 'media' : 'baja';
+  const NIVEL_TXT = { alta: ['Utilidad alta', 'High use'], media: ['Utilidad media', 'Medium use'], baja: ['Utilidad baja', 'Low use'] };
+  // el icono, tres barras como las de la cobertura: llenas según el nivel (así el nivel se lee también sin ver el color)
+  const icNivel = n => { const k = { alta: 3, media: 2, baja: 1 }[n]; return `<svg viewBox="0 0 18 14" aria-hidden="true">${[[1, 9, 4], [7, 5, 8], [13, 1, 12]].map(([x, y, h], i) => `<rect x="${x}" y="${y}" width="4" height="${h}"${i < k ? '' : ' class="vac"'}/>`).join('')}</svg>`; };
   const fraseUtil = u => u.bano ? t('Es ropa de baño: no entra en tus looks de diario', 'It’s swimwear: it stays out of your everyday looks') : !u.nLooks ? t('Con tu ropa no sale ningún look con ella', 'Your clothes don’t make any look with it')
-    : u.aporta != null ? (u.aporta < 20 ? t('Ya tienes algo parecido, así que te aporta poco', 'You already have something similar, so it adds little') : t('Ya tienes algo parecido, pero suma looks nuevos', 'You already have something similar, but it adds new looks'))
-    : u.pct >= 70 ? t('Le sacarías mucho partido', 'You’d get a lot of wear from it') : u.pct >= 45 ? t('Le sacarías partido', 'You’d get good wear from it')
-    : u.pct >= 20 ? t('Combina con poco de lo que tienes', 'It goes with little of what you have') : t('Casi no combina con tu ropa', 'It barely goes with your clothes');
+    : u.aporta != null ? (u.aporta < UT_BAJA ? t('Ya tienes algo parecido, así que te aporta poco', 'You already have something similar, so it adds little') : t('Ya tienes algo parecido, pero suma looks nuevos', 'You already have something similar, but it adds new looks'))
+    : u.pct >= UT_ALTA ? t('Le sacarías mucho partido', 'You’d get a lot of wear from it') : u.pct >= 45 ? t('Le sacarías partido', 'You’d get good wear from it')
+    : u.pct >= UT_BAJA ? t('Combina con poco de lo que tienes', 'It goes with little of what you have') : t('Casi no combina con tu ropa', 'It barely goes with your clothes');
+  // 17/12 (Sheila, 4409: «esto de dos de sus 6 looks no los sacas ya con tu ropa es un poco difícil de comprender»): en positivo y diciendo qué pasa con los demás
+  const fraseNuevos = u => { const n = u.nNuevos, N = u.nLooks, r = N - n;
+    if (!n) return N === 1 ? t('Su look ya lo haces con tu ropa', 'You can already make its look') : t(`Sus ${N} looks ya los haces con tu ropa`, `You can already make its ${N} looks`);
+    if (n === N) return N === 1 ? t('Su look es nuevo para tu clóset', 'Its look is new to your closet') : t(`Sus ${N} looks son nuevos para tu clóset`, `Its ${N} looks are new to your closet`);
+    return t(`${n} de sus ${N} looks ${n === 1 ? 'es nuevo' : 'son nuevos'}; ${r === 1 ? 'el otro ya lo haces' : `los otros ${r} ya los haces`} con tu ropa`,
+      `${n} of its ${N} looks ${n === 1 ? 'is' : 'are'} new; you can already make the other ${r === 1 ? 'one' : r}`); };
   function prendaCompra(it) { // la prenda tal y como la vería el motor, sin guardarla
     const p = { id: it.pid, nombre: it.nombre, tipo: it.tipo, color: it.color, x: it.x, catM: it.catM, detalles: it.detalles || [], color2: it.color2, estampado: it.estampado, est: it.est, usos: [], estado: '' };
     if (it.alfa) { p.cat = it.alfa; p.catAR = it.alfaAR; } else p.foto = it.blob;
@@ -2298,11 +2313,29 @@ if (AT) (() => {
   }
   function calcularCompra(C) {
     C.p = prendaCompra(C.it);
-    C.u = Motor.utilidad({ prenda: C.p, prendas: activas(), perfil: E.perfil, hoy: hoyISO(), excluir: E.perfil?.gustos?.fuera || [], colorEstacion: EST_COLOR[E.perfil?.colores?.est], complementos: true });
+    // 17/12 (Sheila, 4413: «dice que haría 17 looks… la mayoría de los 6 que me muestran no me gustan»): todos sus looks, no solo 6; se enseñan 6 y, con cada «Ver más», 12 más
+    C.u = Motor.utilidad({ prenda: C.p, prendas: activas(), perfil: E.perfil, hoy: hoyISO(), excluir: E.perfil?.gustos?.fuera || [], colorEstacion: EST_COLOR[E.perfil?.colores?.est], complementos: true, n: 999 });
+    C.ver = CM_VER;
   }
+  const CM_VER = 6, CM_MAS = 12; // los looks que se ven al principio y los que añade cada «Ver más» (un jersey puede tener más de 150)
+  // 17/12 (Sheila, 4408: «primero tiene que haber un aceptar para cuando corrige, y segundo, donde dice nombre, deberías deslizar para elegir el tipo de prenda»):
+  // el tipo se elige de una lista (categoría y tipo juntos, como en las tiendas) y manda sobre el nombre: el nombre es solo cómo se llama. Lo corregido
+  // se queda en un borrador (C.bor) y se aplica todo junto con «Aceptar»
+  const valTipo = (c, x) => `${c}|${x || ''}`;
+  function opsTipo(cat, x) {
+    const h = E.perfil?.ropa === 'hombre', en0 = idioma() === 'en' ? 1 : 0;
+    return CATS_ORDEN.filter(c => c === cat || !(h && ['Faldas', 'Vestidos', 'Tops'].includes(c))).map(c => {
+      const subs = (SUBCATS[c] || []).filter(k => NOM_X[k] && (k === x || !(h && SUB_MUJER.has(k)))), sel = c === cat ? (subs.includes(x) ? x : '') : null;
+      const sin = sel === '' ? `<option value="${valTipo(c)}" selected>${catTxt(c)}</option>` : '';
+      return `<optgroup label="${esc(catTxt(c))}">${sin}${subs.map(k => `<option value="${valTipo(c, k)}"${k === sel ? ' selected' : ''}>${NOM_X[k][en0]}</option>`).join('')}</optgroup>`;
+    }).join('');
+  }
+  const nombreDe = (c, x, color) => (x && NOM_X[x] ? nombreReconocido(x, color) : null) || nombreSubida({ tipo: TIPO_DE_CAT[c], color }, c);
+  function borradorCompra(C) { const it = C.it, cat = catDe(C.p); return { cat, x: subDe(cat, it.x, it.nombre) || null, nombre: it.nombre, color: it.color, propio: !!it.propio }; }
   function abrirCompra() {
     const cap = capaDe('at-compra', 'at-cm', t('Antes de comprar', 'Before you buy')), C = E.compra = E.compra || { fase: 'foto' };
     const X = `<button class="x" aria-label="${t('Cerrar', 'Close')}">${X_CERRAR}</button>`, h1 = `<h1>${t('Antes de comprar', 'Before you buy')}</h1>`;
+    let verMas = null;
     const foto = txt => `<label class="at-btn at-cm-foto">${txt}<input type="file" accept="image/*" data-cmfoto aria-label="${txt}"></label>`;
     if (C.fase === 'foto') cap.innerHTML = `${X}${h1}<p class="at-vj-sub">${t('Haz una foto de la prenda en la tienda y comprueba cuánto partido le sacarías con tu ropa.', 'Take a photo in the shop and I’ll tell you how much wear you’d get from it with your clothes.')}</p>
       <div class="at-cm-guia" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-camara"/></svg></div>
@@ -2315,28 +2348,37 @@ if (AT) (() => {
       const fc = Motor.ficha(C.p), forma = it.tipo === 'Abajo' && fc.subtipo !== 'malla' ? [t('Tiro', 'Rise'), 'tiro', [['alto', t('Alto', 'High')], ['medio', t('Medio', 'Mid')], ['bajo', t('Bajo', 'Low')]]]
         : it.tipo === 'Arriba' ? [t('Hasta dónde llega', 'Where it ends'), 'largo', [['crop', t('Sobre el ombligo', 'Above the navel')], ['cintura', t('Cintura', 'Waist')], ['cadera', t('Cadera', 'Hip')], ['largo', t('Más abajo', 'Longer')]]] : null;
       const par = u.parecidas.map(P).filter(Boolean).slice(0, 3), psL = x => conZapato(x.ids.map(id => id === C.p.id ? C.p : P(id)).filter(Boolean), specDe(x), x.como);
+      const B = C.bor || borradorCompra(C), tesela = x => `<figure class="at-t">${baldosaFija(psL(x), TW, TH, ocNombre(x.ocasion))}<figcaption>${esc(ocNombre(x.ocasion))}</figcaption></figure>`;
+      // «Ver más», dentro de la misma lista: cada toque añade los 12 siguientes hasta llegar a todos (u.nLooks)
+      const botonMas = () => { const q = u.looks.length - Math.min(u.looks.length, C.ver || CM_VER); return q > 0 ? `<p class="at-cm-masp"><button type="button" class="at-enlace at-cm-mas" data-cmmas aria-controls="at-cm-looks">${t(`Ver más (${q})`, `See more (${q})`)}</button></p>` : ''; };
+      verMas = () => { // añade los siguientes sin volver a pintar la capa (la posición y lo de arriba se quedan igual) y lleva el foco al primero nuevo
+        const rej = cap.querySelector('#at-cm-looks'), desde = C.ver || CM_VER; if (!rej) return; C.ver = desde + CM_MAS;
+        rej.insertAdjacentHTML('beforeend', u.looks.slice(desde, C.ver).map(tesela).join(''));
+        const nuevo = rej.children[desde]; cap.querySelector('.at-cm-masp')?.remove(); rej.insertAdjacentHTML('afterend', botonMas());
+        if (nuevo) { nuevo.tabIndex = -1; nuevo.focus({ preventScroll: true }); nuevo.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };
       cap.innerHTML = `${X}${h1}
         <div class="at-cm-prenda"><img src="${urlCat(C.p)}" alt="${esc(it.nombre)}"></div>
         <p class="at-cm-nom">${esc(it.nombre)}</p>
-        ${u.pct != null ? `<p class="at-cm-pct"><b>${u.aporta ?? u.pct}</b><span>%</span></p><p class="at-cm-frase">${fraseUtil(u)}</p>` : `<p class="at-cm-frase">${fraseUtil(u)}</p>`}
+        ${u.pct != null ? `<p class="at-cm-pct"><b>${u.aporta ?? u.pct}</b><span>%</span></p><p class="at-cm-nivel at-cm-n-${nivelUtil(u.aporta ?? u.pct)}">${icNivel(nivelUtil(u.aporta ?? u.pct))}<span>${L(NIVEL_TXT[nivelUtil(u.aporta ?? u.pct)])}</span></p><p class="at-cm-frase">${fraseUtil(u)}</p>` : `<p class="at-cm-frase">${fraseUtil(u)}</p>`}
         <ul class="at-cm-datos">
           ${u.posibles ? `<li>${t(`Va con ${u.con.length} de tus ${u.posibles} ${L(nom)} de su temporada`, `Goes with ${u.con.length} of your ${u.posibles} ${L(nom)} for its season`)}</li>` : ''}
-          ${u.nLooks && u.nNuevos != null ? `<li>${u.nNuevos ? t(`${u.nNuevos} de sus ${u.nLooks} looks no ${u.nNuevos === 1 ? 'lo' : 'los'} sacas ya con tu ropa`, `${u.nNuevos} of its ${u.nLooks} looks you can’t already make`) : (u.nLooks === 1 ? t('Su look ya lo sacas con tu ropa', 'You can already make its look') : t(`Sus ${u.nLooks} looks ya los sacas con tu ropa`, `You can already make its ${u.nLooks} looks`))}</li>`
+          ${u.nLooks && u.nNuevos != null ? `<li class="at-cm-nuevos">${fraseNuevos(u)}</li>`
             : u.nLooks ? `<li>${t(`${u.nLooks} ${u.nLooks === 1 ? 'look' : 'looks'}: ${u.ocasiones.map(ocNombre).join(', ').toLowerCase()}`, `${u.nLooks} looks: ${u.ocasiones.map(ocNombre).join(', ').toLowerCase()}`)}</li>` : ''}
         </ul>
         ${forma ? `<div class="at-cm-fb"><p class="at-cm-et" id="at-cm-fe">${forma[0]}</p><div class="at-fila at-cm-forma" role="group" aria-labelledby="at-cm-fe" style="--n:${forma[2].length > 3 ? 2 : forma[2].length}">${forma[2].map(([k, n]) => `<button class="${it.est?.[forma[1]] === k ? 'on' : ''}" data-cmforma="${k}" aria-pressed="${it.est?.[forma[1]] === k}">${n}${DOS}</button>`).join('')}</div>${it.est?.[forma[1]] ? '' : `<p class="at-cm-pie">${t('Márcalo: cambia mucho con qué lo puedes llevar.', 'Mark it: it changes a lot what you can wear it with.')}</p>`}</div>` : ''}
         ${par.length ? `<div class="at-cm-par"><p>${t('Ya tienes algo muy parecido', 'You already have something very similar')}</p><div>${par.map(q => `<button class="at-cm-parb" data-cmficha="${esc(q.id)}" aria-label="${esc(q.nombre)}"><img src="${urlCat(q)}" alt=""><span>${esc(q.nombre)}</span></button>`).join('')}</div></div>` : ''}
-        <details class="at-cm-corr"${C.corr ? ' open' : ''}><summary>${t('¿No es esto? Corrígelo', 'Not right? Fix it')}</summary>
-          <label class="campo at-cm-campo"><span>${t('Nombre', 'Name')}</span><input data-cmnom value="${esc(it.nombre)}"></label>
-          <label class="campo at-cm-campo"><span>${t('Categoría', 'Category')}</span><select data-cmcat>${opsCat(catDe(C.p))}</select></label>
-          <div class="campo at-cm-campo" role="group" aria-labelledby="at-cm-colet"><span id="at-cm-colet">${t('Color', 'Colour')}</span><div class="at-cm-col">${COLORES.filter(([c]) => c !== 'Estampado').map(([c, h]) => `<button type="button" class="${c === it.color ? 'on' : ''}" data-cmcolor="${c}" title="${nomColor(c)}" aria-label="${nomColor(c)}" aria-pressed="${c === it.color}" style="background:${h}"></button>`).join('')}</div><p class="col-nom">${it.color ? nomColor(it.color) : ''}</p></div>
+        <details class="at-cm-corr"${C.bor ? ' open' : ''}><summary>${t('¿No es esto? Corrígelo', 'Not right? Fix it')}</summary>
+          <label class="campo at-cm-campo"><span>${t('Tipo de prenda', 'Type of garment')}</span><select data-cmtipo>${opsTipo(B.cat, B.x)}</select></label>
+          <label class="campo at-cm-campo"><span>${t('Nombre', 'Name')}</span><input data-cmnom value="${esc(B.nombre)}" autocomplete="off"></label>
+          <div class="campo at-cm-campo" role="group" aria-labelledby="at-cm-colet"><span id="at-cm-colet">${t('Color', 'Colour')}</span><div class="at-cm-col">${COLORES.filter(([c]) => c !== 'Estampado').map(([c, h]) => `<button type="button" class="${c === B.color ? 'on' : ''}" data-cmcolor="${c}" title="${nomColor(c)}" aria-label="${nomColor(c)}" aria-pressed="${c === B.color}" style="background:${h}"></button>`).join('')}</div><p class="col-nom">${B.color ? nomColor(B.color) : ''}</p></div>
+          <button type="button" class="at-btn at-cm-ok" data-cmok>${t('Aceptar', 'Accept')}</button>
         </details>
-        ${u.looks.length ? `<h2 class="at-vj-h2">${t('Así te la pondrías', 'How you’d wear it')}</h2><div class="at-rej2 at-vj-dias">${u.looks.map(x => `<figure class="at-t">${baldosaFija(psL(x), TW, TH, ocNombre(x.ocasion))}<figcaption>${esc(ocNombre(x.ocasion))}</figcaption></figure>`).join('')}</div>` : ''}
+        ${u.looks.length ? `<h2 class="at-vj-h2">${t('Así te la pondrías', 'How you’d wear it')}</h2><div class="at-rej2 at-vj-dias" id="at-cm-looks">${u.looks.slice(0, C.ver || CM_VER).map(tesela).join('')}</div>${botonMas()}` : ''}
         <div class="at-cm-bts"><button class="at-btn" data-cmanadir>${t('La he comprado: a mi clóset', 'I bought it: add to my closet')}</button>${foto(t('Probar otra prenda', 'Try another garment')).replace('at-btn at-cm-foto', 'at-enlace at-cm-foto at-cm-otra')}</div>`;
     }
     cap.querySelectorAll('[data-cmfoto]').forEach(inp => inp.onchange = async e => {
       const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
-      if (C.url) URL.revokeObjectURL(C.url); Object.assign(C, { fase: 'mirando', error: null, corr: false, url: URL.createObjectURL(file) }); abrirCompra(); cap.scrollTop = 0;
+      if (C.url) URL.revokeObjectURL(C.url); Object.assign(C, { fase: 'mirando', error: null, corr: false, bor: null, url: URL.createObjectURL(file) }); abrirCompra(); cap.scrollTop = 0;
       try {
         const r = await procesarPrenda(file, { alfa: true });
         if (r.noPrenda) throw new Error(t('Esta foto no parece una prenda. Prueba con la prenda sola, sin gente delante.', 'This photo doesn’t look like a garment. Try with just the garment, nobody in front.'));
@@ -2347,17 +2389,32 @@ if (AT) (() => {
       if (cap.isConnected) { abrirCompra(); cap.scrollTop = 0; }
     });
     const rehacer = () => { C.corr = true; calcularCompra(C); const y = cap.scrollTop; abrirCompra(); cap.scrollTop = y; };
-    const nm = cap.querySelector('[data-cmnom]'); if (nm) nm.onchange = e => { const v = e.target.value.trim(); if (!v || v === C.it.nombre) return; C.it.nombre = v; C.it.propio = 1; rehacer(); };
-    const sc = cap.querySelector('[data-cmcat]'); if (sc) sc.onchange = e => { const c = e.target.value, it = C.it, k0 = (SUBCATS[c] || []).find(k => NOM_X[k]);
-      if (TIPO_DE_CAT[c] !== it.tipo) delete it.est; it.tipo = TIPO_DE_CAT[c]; it.catM = c; it.x = k0 || null; if (!it.propio) it.nombre = k0 ? nombreReconocido(k0, it.color) : nombreSubida(it, c); rehacer(); };
+    // la corrección, en borrador: abrirla lo crea con lo de ahora; cerrarla sin «Aceptar» lo descarta
+    const det = cap.querySelector('.at-cm-corr'), selT = cap.querySelector('[data-cmtipo]'), nm = cap.querySelector('[data-cmnom]');
+    if (det) det.ontoggle = () => { if (det.open && !C.bor) C.bor = borradorCompra(C); else if (!det.open && C.bor) { C.bor = null; const y = cap.scrollTop; abrirCompra(); cap.scrollTop = y; } };
+    const autoNom = () => { const B = C.bor; if (!B || B.propio || !nm) return; B.nombre = nombreDe(B.cat, B.x, B.color); nm.value = B.nombre; };
+    if (selT) selT.onchange = e => { const B = C.bor = C.bor || borradorCompra(C), [c, x] = e.target.value.split('|'); B.cat = c; B.x = x || null; autoNom(); };
+    if (nm) nm.oninput = e => { const B = C.bor = C.bor || borradorCompra(C); B.nombre = e.target.value; B.propio = !!e.target.value.trim(); };
     cap.onclick = e => {
-      const b = e.target.closest('.x,[data-cmcolor],[data-cmanadir],[data-cmficha],[data-cmforma]'); if (!b) return;
+      const b = e.target.closest('.x,[data-cmcolor],[data-cmok],[data-cmmas],[data-cmanadir],[data-cmficha],[data-cmforma]'); if (!b) return;
+      if (b.dataset.cmmas != null) return verMas?.();
       if (b.dataset.cmforma) { const it = C.it, k = it.tipo === 'Abajo' ? 'tiro' : 'largo'; it.est = { ...(it.est || {}) }; if (it.est[k] === b.dataset.cmforma) delete it.est[k]; else it.est[k] = b.dataset.cmforma; return rehacer(); }
       if (b.classList.contains('x')) { if (C.url) URL.revokeObjectURL(C.url); E.compra = null; return cap.remove(); }
-      if (b.dataset.cmcolor) { const it = C.it, c = b.dataset.cmcolor; if (c === it.color) return; it.color = c; if (!it.propio) it.nombre = it.x && NOM_X[it.x] ? nombreReconocido(it.x, c) : nombreSubida(it, catDe(C.p)); return rehacer(); }
+      if (b.dataset.cmcolor) { const B = C.bor = C.bor || borradorCompra(C), c = b.dataset.cmcolor; if (c === B.color) return; B.color = c;
+        cap.querySelectorAll('[data-cmcolor]').forEach(x => { const on = x.dataset.cmcolor === c; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+        const cn = cap.querySelector('.at-cm-corr .col-nom'); if (cn) cn.textContent = nomColor(c); return autoNom(); }
+      if (b.dataset.cmok != null) { // «Aceptar»: el tipo elegido manda (categoría → tipo del motor); el nombre, si está vacío, el del tipo
+        const B = C.bor || borradorCompra(C), it = C.it, tipo = TIPO_DE_CAT[B.cat]; if (!tipo) return;
+        if (tipo !== it.tipo) delete it.est;
+        Object.assign(it, { tipo, catM: B.cat, x: B.x || null, color: B.color, nombre: B.nombre.trim() || nombreDe(B.cat, B.x, B.color) });
+        if (B.propio && B.nombre.trim()) it.propio = 1; else delete it.propio;
+        it.corregida = 1; // al guardarla, la IA de las prendas viejas (clasificarViejas de app.js) no le vuelve a cambiar el tipo
+        C.bor = null; C.corr = false; calcularCompra(C); abrirCompra(); cap.scrollTop = 0;
+        cap.querySelector('.at-cm-pct, .at-cm-frase')?.setAttribute('tabindex', '-1'); cap.querySelector('.at-cm-pct, .at-cm-frase')?.focus({ preventScroll: true });
+        return toast(t('Corregido', 'Fixed')); }
       if (b.dataset.cmficha) { cap.remove(); return abrirFicha(b.dataset.cmficha); }
       if (b.dataset.cmanadir != null) { // a Subir, con la foto y lo corregido; desde ahí se guarda como cualquier prenda
-        const it = C.it; delete it.alfa; delete it.alfaAR; delete it.pid; delete it.propio; if (it.catM) it.cat = it.catM;
+        const it = C.it; delete it.alfa; delete it.alfaAR; delete it.pid; delete it.propio; if (it.catM) it.cat = it.catM; if (it.corregida) it.clas = 1; delete it.corregida;
         cap.remove(); E.compra = null; E.subida = [it]; E.sDet = null; ir('subir', 1); pintarSubida();
       }
     };
@@ -3260,7 +3317,7 @@ if (AT) (() => {
         if (e.key === 'Tab') { const bs = [...g.querySelectorAll('button')]; const k = bs.indexOf(document.activeElement); e.preventDefault(); e.stopImmediatePropagation(); bs[(k + (e.shiftKey ? -1 : 1) + bs.length) % bs.length]?.focus(); } };
       const pintar = () => {
         const x = lista[i]; if (!x) return terminar();
-        const otra = E.pantalla !== x.p; if (otra) ir(x.p);
+        const otra = E.pantalla !== x.p; if (otra) { $('at-guia')?.remove(); ir(x.p); } // la burbuja de antes no se queda encima de la pantalla nueva mientras se asienta
         // en otra pantalla se espera a que se asiente (Yo pinta el análisis del clóset un momento después y lo de debajo baja)
         setTimeout(() => requestAnimationFrame(() => { el = guiaVisible(x.sel); if (!el) { lista.splice(i, 1); return pintar(); }
           el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
