@@ -5,7 +5,7 @@
    está el conjunto completo… queda muy ajustado, tiene que quedar más holgado»: todo look en baldosa lleva 24 px de aire arriba y abajo.
    Solo actúa con ?propuesta=atelier (o ?ver=atelier una vez): sin ella, la app no cambia. */
 if (AT) (() => {
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.385'; document.head.append(l);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.386'; document.head.append(l);
   document.documentElement.classList.add('at');
   // 20/11 (Gabriela, panel: «sigue saliendo el cuadro que encierra el botón del avatar»): en el iPhone, tocar un botón no lo enfoca y, cuando la pantalla se vuelve a
   // pintar y la app le devuelve el foco (En pareja, E.parFoco), Safari le pone el marco del teclado. Con el dedo o el ratón, sin marco (at.css); con el teclado, vuelve
@@ -1370,7 +1370,7 @@ if (AT) (() => {
     const ibI = (attr, ic, w, pro) => `<button class="at-ib" ${attr}><span class="at-ib-c">${ic}</span><span class="at-ib-t">${w}${pro ? '<span class="dg-pro">Pro</span>' : ''}</span></button>`;
     // 11/12 (depurar, A3; Gabriela, 13/11: «a mí no me sale crear un look ni recrear»): la fila ya no desaparece al elegir una ocasión (entonces va estrecha, en una
     // línea, para que las ideas sigan a la vista); «Crear un look» está en Mis looks y aquí va «Mi cápsula»
-    const insp = `<div class="at-iconos at-ideas-acc${oc === 'Todos' ? '' : ' at-ideas-corta'}" role="group" aria-label="${t('Más formas de buscar looks', 'More ways to find looks')}">${ibI('data-capsula', I.armario, t('Mi cápsula', 'My capsule'))}${ibI('data-inspelige', I.chispa, t('Inspírate', 'Get inspired'))}${ibI('data-conprenda', I.percha, t('Con una prenda', 'With one garment'))}${ibI('data-compra', I.bolsa, t('Antes de comprar', 'Before you buy'))}${NUBE ? ibI('data-pareja', I.pareja, t('En pareja', 'As a couple')) : ''}</div>`;
+    const insp = `<div class="at-iconos at-ideas-acc${oc === 'Todos' ? '' : ' at-ideas-corta'}" role="group" aria-label="${t('Más formas de buscar looks', 'More ways to find looks')}">${ibI('data-capsula', I.armario, t('Mi cápsula', 'My capsule'))}${ibI('data-inspelige', I.chispa, t('Inspírate', 'Get inspired'))}${ibI('data-conprenda', I.percha, t('Con una prenda', 'With one garment'))}${ibI('data-compra', I.bolsa, t('Antes de comprar', 'Before you buy'))}${ibI('data-probador', I.probador, t('Probador', 'Fitting room'), planDemo() !== 'pro') /* 18/12 (Gabriela, panel: probador) */}${NUBE ? ibI('data-pareja', I.pareja, t('En pareja', 'As a couple')) : ''}</div>`;
     // 15/12 (cambio 5, B2 de depurar; sí de Gabriela): «Inspírate en…» y «Recrear un look», juntos en «Inspírate», con dos botones: «Con una foto mía» (Recrear) y
     // «Con un estilo» (Inspírate en…, Pro). De 6 herramientas a 5
     const vj = oc === 'Viaje' ? `<div class="at-vj-entrada"><button class="at-enlace" data-viaje>${t('Planear un viaje', 'Plan a trip')}${planDemo() === 'pro' ? '' : '<span class="dg-pro">Pro</span>'}</button>${viajes().map(v => `<button class="at-vj-franja" data-viaje="${esc(v.id)}" style="display:block;width:100%;text-align:left;border:1px solid var(--linea2, rgba(74,53,38,.28));background:none;color:inherit;padding:12px;margin:10px 0 0;font:inherit"><span style="display:block;font-size:17px">${esc(v.destino)} · ${rango(v)}</span><span style="display:flex;gap:8px;overflow:hidden;margin-top:10px" aria-hidden="true">${(v.plan || []).map(d => `<span style="flex:0 0 auto;width:64px;height:80px;display:inline-block;overflow:hidden">${figura(psDe(d), 60, 76)}</span>`).join('')}</span></button>`).join('')}</div>` : ''; // 05/12 (Gabriela, panel: «que me salga como una franja de dónde tengo el viaje… pueda ver los cinco outfits»)
@@ -1379,8 +1379,9 @@ if (AT) (() => {
       + (lista.length ? `<div class="at-rej2 at-rej-ideas">${lista.map(t1).join('')}</div>` : `<div class="at-vacio">${activas().length ? `<p>${oc === 'Deporte' ? (activas().some(esDeporte) ? t('Con tu ropa de deporte y el tiempo de hoy aún no sale un look completo.', 'Your sportswear doesn’t make a complete look for today’s weather yet.') : t('Aún no tienes ropa de deporte. Cuando la subas, tus looks saldrán aquí.', 'No sportswear yet. Once you add some, your looks will appear here.')) : t('Con lo que tienes aún no sale un look completo para esta ocasión. Cuando subas más, saldrá aquí.', 'What you have doesn’t make a complete look for this occasion yet.')}</p>` : `<p>${t('Sube tu ropa y aquí saldrán tus ideas.', 'Add your clothes and your ideas will appear here.')}</p><button class="at-btn" data-ir="subir">${t('Subir prendas', 'Add garments')}</button>`}</div>`) + `<div class="at-ideas-pie">${vendria}</div>`;
     deslizable(raiz.querySelector('.at-ocs-ideas')); if (filaSub) deslizable(raiz.querySelector('.at-subs-ideas')); setTimeout(() => precalcularIdeas(oc));
     raiz.onclick = async e => {
-      const b = e.target.closest('[data-descartados],[data-ideamas],[data-lktab],[data-ideaoc],[data-ideasub],[data-idea],[data-ideafav],[data-ideadesc],[data-ideavendria],[data-viaje],[data-inspira],[data-recrear],[data-inspelige],[data-conprenda],[data-compra],[data-pareja],[data-capsula]'); if (!b) return;
+      const b = e.target.closest('[data-descartados],[data-ideamas],[data-lktab],[data-ideaoc],[data-ideasub],[data-idea],[data-ideafav],[data-ideadesc],[data-ideavendria],[data-viaje],[data-inspira],[data-recrear],[data-inspelige],[data-conprenda],[data-compra],[data-pareja],[data-capsula],[data-probador]'); if (!b) return;
       if (b.dataset.inspelige != null) return abrirInspElige();
+      if (b.dataset.probador != null) return abrirProbador({ de: null, arriba: true }); // 18/12 (Gabriela, panel: probador)
       if (b.dataset.descartados != null) return abrirDescartados();
       if (b.dataset.capsula != null) return abrirCapsula();
       if (b.dataset.ideamas != null) { const k = (E.ideaOc || 'Todos') + '|' + (sub || '') + '|' + hoyISO(), M0 = E.ideaMas?.k === k ? E.ideaMas : { k, pag: 0, vistas: new Set() };
@@ -1912,6 +1913,212 @@ if (AT) (() => {
     };
   }
 
+  /* ---------- 18/12 (Gabriela, panel: probador). PROBADOR, en Looks → Ideas (Gabriela, panel: «abre algo que sea como probador virtual donde puedas probarte
+     cualquier cosa»). Te pruebas en tu avatar prendas tuyas y de fuera (la foto de una tienda, una captura, la de una amiga), solas o con tu ropa completando
+     el look. La de fuera se lee como en «Antes de comprar» (procesarPrenda y prendaCompra) y no entra en el clóset: solo con «Añadirla a mi clóset», que
+     pregunta antes y la lleva a Subir como cualquier prenda nueva. «Probármelo» es el «Verlo puesto» de siempre (verPuesto → puestoEnMi → /api/avatar?que=puesto):
+     la de fuera va como una prenda más del look, con su foto; solo eso gasta, y solo al tocarlo. Lo incompatible se bloquea con la regla de «Crear un look»
+     (nlMotivo). Completar es el motor, en el móvil y sin IA: de cada categoría elegida solo entran las elegidas, como en «Con una prenda». Hasta 6 prendas,
+     las que caben en un «Verlo puesto» ---------- */
+  const PV_MAX = 6;
+  I.probador = svg('<path d="M3 4.5h18M5 4.5v15h3.6c-1.1-5-1.1-10 0-15M6.9 4.5v15"/><rect x="12.5" y="7" width="7" height="11.5" rx="3.5"/><path d="M16 18.5v2.5M14 21h4"/>');
+  const pvS = () => E.probador = E.probador || { fijas: [], fuera: new Map(), its: new Map(), modo: 'completar', idx: 0, looks: null, vista: '', de: null, error: '', leyendo: null, guardado: null };
+  const pvP = id => E.probador?.fuera?.get(id) || P(id); // las de fuera no están en E.prendas
+  const pvFijas = S => S.fijas.filter(id => S.fuera.has(id) || activas().some(p => p.id === id));
+  const pvCompleto = ps => { const h = ps.map(nlHueco); return h.includes('calzado') && (h.includes('vestido') || h.includes('mono') || (h.includes('arriba') && h.includes('abajo'))); };
+  const pvUrls = new WeakMap(), pvUrl = b => { if (!(b instanceof Blob)) return ''; if (!pvUrls.has(b)) pvUrls.set(b, URL.createObjectURL(b)); return pvUrls.get(b); };
+  const pvFoto = S => ({ fijas: [...S.fijas], fuera: new Map(S.fuera), its: new Map(S.its), idx: S.idx, modo: S.modo });
+  const pvCambio = S => { S.looks = null; S.idx = 0; S.guardado = null; };
+  const pvVolverA = (S, f) => { Object.assign(S, f); S.looks = null; S.guardado = null; };
+  const pvMax = () => t('Como mucho 6 prendas a la vez.', 'Up to 6 garments at a time.');
+  // las ocasiones: la elegida en Ideas (o en Hoy) si les va a todas, y después las que comparten las elegidas
+  const pvOcs = ps => { const o0 = [E.ideaOc, E.plan].find(o => OCASIONES.includes(o) && o !== 'Viaje') || 'Diario', sets = ps.map(p => new Set(Motor.ocasionesDe(p)));
+    const comun = OCASIONES.filter(o => o !== 'Viaje' && sets.every(s => s.has(o))); return comun.includes(o0) ? [o0, ...comun.filter(o => o !== o0)] : comun.length ? comun : [o0]; };
+  // los looks del motor que llevan todas las elegidas (las de fuera también, como en «Antes de comprar»); con el tiempo de hoy y, si no les va, con el de su estación
+  function pvLooks(S) {
+    const fij = pvFijas(S).map(pvP).filter(Boolean); if (!fij.length) return [];
+    const fs = fij.map(p => Motor.ficha(p)), cats = new Set(fs.map(f => f.cat)), ids = fij.map(p => p.id);
+    const pool = [...fij, ...activas().filter(x => !ids.includes(x.id) && !esBano(x) && !cats.has(Motor.ficha(x).cat))];
+    const w = E.tiempo?.t != null ? E.tiempo : { t: 18, max: 21, min: 12 }, tmin = Math.max(5, ...fs.map(f => f.tmin ?? 5)), tmax = Math.min(28, ...fs.map(f => f.tmax ?? 28)), m = Math.round((tmin + tmax) / 2);
+    const tiempos = [w, ...(tmin <= tmax && Math.abs(m - w.t) >= 4 ? [{ t: m, max: m + 3, min: m - 6 }] : [])];
+    const min = Motor.R.puntos.umbrales.pasable, g = E.perfil?.gustos, comp = fs.some(f => ['bolso', 'accesorio'].includes(f.cat)), out = [], vistos = new Set();
+    const buscar = casi => { for (const tiempo of tiempos) { if (out.length >= 3) break;
+      for (const plan of pvOcs(fij)) { if (out.length >= 12) break; let r = null;
+        try { r = Motor.looks({ prendas: pool, tiempo, plan, perfil: E.perfil, n: 8, hoy: hoyISO(), ...(plan === 'Noche' ? { hora: 20 } : {}), excluir: g?.fuera || [], pro: planDemo() === 'pro', colorEstacion: EST_COLOR[E.perfil?.colores?.est], depurar: true, complementos: comp }); } catch (e) { continue; }
+        const ls = (r.todos || []).filter(l => (casi ? l.casi : !l.veto.duros.length && !l.casi) && l.nota >= min).sort((a, b) => b.nota - a.nota);
+        for (const l of ls) { if (out.length >= 12) break; const k = Motor.claveLook(l), ks = k.split(','); if (vistos.has(k) || !ids.every(id => ks.includes(id))) continue;
+          const x = Motor.aPropuesta(casi ? { ...l, faltaCapa: true } : l), kx = [...x.ids].sort().join(); if (vistos.has(kx)) continue;
+          if (plan === 'Deporte' && !x.ids.some(id => { const q = pvP(id); return q && esDeporte(q); })) continue; // como deVerdad, con las de fuera
+          vistos.add(k); vistos.add(kx); out.push({ ...x, ocasion: plan, conT: tiempo === w ? null : tiempo.t }); } } } };
+    buscar(false); if (!out.length) buscar(true);
+    return out;
+  }
+  // lo que añade la app, sin pasar de 6 con las elegidas: primero lo que más se ve (el orden de «Verlo puesto»)
+  const pvExtras = (x, psF) => { const ids = psF.map(p => p.id), io = p => { const i = ORDEN_PUESTO.indexOf(p.tipo); return i < 0 ? 99 : i; };
+    return x.ids.filter(id => !ids.includes(id)).map(P).filter(p => p && !p.muestra).sort((a, b) => io(a) - io(b)).slice(0, Math.max(0, PV_MAX - psF.length)); };
+  // para meter una de fuera que no cabe con lo elegido: qué habría que quitar (una prenda y, si no basta, dos)
+  const pvQueQuitar = (p, S) => { const f = S.fijas;
+    for (const a of f) if (!nlMotivo(p, f.filter(x => x !== a), pvP)) return [a];
+    for (let i = 0; i < f.length; i++) for (let j = i + 1; j < f.length; j++) if (!nlMotivo(p, f.filter(x => x !== f[i] && x !== f[j]), pvP)) return [f[i], f[j]];
+    return null; };
+  async function pvMeterFuera(S, p, it) {
+    const poner = () => { S.fuera.set(p.id, p); if (it) S.its.set(p.id, it); S.fijas.push(p.id); pvCambio(S); };
+    const m = nlMotivo(p, S.fijas, pvP); if (!m) { poner(); return true; }
+    const quitar = pvQueQuitar(p, S); if (!quitar) { S.error = m; return false; }
+    const noms = quitar.map(id => pvP(id)?.nombre).filter(Boolean).join(t(' y ', ' and '));
+    if (!await confirmar(t(`¿Probártela en lugar de ${noms}?`, `Try it on instead of ${noms}?`), m, t('Cambiar', 'Swap'))) return false;
+    const f = pvFoto(S); S.fijas = S.fijas.filter(id => !quitar.includes(id)); quitar.forEach(id => { S.fuera.delete(id); S.its.delete(id); }); poner();
+    toast(t('Cambiada', 'Swapped'), [t('Deshacer', 'Undo'), () => { pvVolverA(S, f); if ($('at-probador')) abrirProbador(); }]);
+    return true;
+  }
+  const pvCerrar = cap => { const S = E.probador; cap.remove(); if (S?.de === 'compra' && E.compra) { S.de = null; abrirCompra(); } };
+  // sin avatar o sin su permiso: a la tarjeta del avatar de Yo, el paso de siempre
+  const pvIrAvatar = cap => { cap.remove(); avatarAbierto = true; ir('yo'); requestAnimationFrame(() => document.querySelector('.av-tarjeta')?.scrollIntoView({ block: 'center' })); };
+  function abrirProbador(o = {}) {
+    const S = pvS(); if ('de' in o) { S.de = o.de; S.vista = ''; S.error = ''; }
+    const cap = capaDe('at-probador', 'at-pv', t('Probador', 'Fitting room')), y = o.arriba ? 0 : cap.scrollTop;
+    const X = S.de === 'compra' && E.compra ? `<button class="x" aria-label="${t('Volver', 'Back')}">${I.iz}</button>` : `<button class="x" aria-label="${t('Cerrar', 'Close')}">${X_CERRAR}</button>`, h1 = `<h1>${t('Probador', 'Fitting room')}</h1>`;
+    const lema = `<p class="at-vj-sub">${t('Pruébate en tu avatar ropa tuya o de cualquier tienda.', 'Try on your own clothes, or any shop’s, on your avatar.')}</p>`;
+    if (planDemo() !== 'pro') { cap.innerHTML = `${X}${h1}${lema}<p class="at-vj-sub"><span class="dg-pro">Pro</span></p>`; cap.onclick = e => { if (e.target.closest('.x')) pvCerrar(cap); }; return; }
+    if (S.vista === 'anadir') return pvAnadir(cap, S, o.arriba);
+    S.fijas = pvFijas(S);
+    const psF = S.fijas.map(pvP), completar = psF.length && !pvCompleto(psF) && S.modo === 'completar', calcular = completar && !S.looks;
+    const x = completar && S.looks?.length ? S.looks[S.idx % S.looks.length] : null, extras = x ? pvExtras(x, psF) : [], ps = [...psF, ...extras];
+    const [ancho, alto] = caja(), W = ancho - 40, av = tieneAvatar(), kf = av ? puestoFijo() : '', avB = av ? (kf ? E.puestos[kf] : E.perfil.avatar) : null;
+    const H = avB || ps.length ? Math.max(260, Math.min(Math.round(alto * .46), 460)) : 150;
+    const fig = avB ? `<div class="at-look at-pv-av" style="width:${W}px;height:${H}px"><img src="${pvUrl(avB)}" alt="${t('Tu avatar', 'Your avatar')}"></div>`
+      : ps.length ? figura(ps, W, H) : `<div class="at-look at-pv-av at-pv-vacio" style="width:${W}px;height:${H}px">${IC_PUESTO}</div>`;
+    const acc = !av ? `<p class="at-vj-nota">${E.perfil?.avatar instanceof Blob ? t('Para verte la ropa puesta, activa el permiso de tu avatar.', 'To see clothes on you, turn on your avatar permission.') : t('Para verte la ropa puesta, primero crea tu avatar.', 'To see clothes on you, first create your avatar.')}</p><button class="at-btn at-btn-2" data-pvavatar>${t('Ir a tu avatar', 'Go to your avatar')}</button>`
+      : ps.length ? `<button class="at-btn" data-pvprobar aria-pressed="false">${t('Probármelo', 'Try it on')}</button>` : '';
+    const ficha = (p, app) => { const nom = esc(p.nombre || ''), fuera = S.fuera.has(p.id);
+      return `<li class="at-pv-p${app ? ' at-pv-app' : ''}"><span class="at-pv-f${conCat(p) ? '' : ' sin-cat'}"><img src="${urlCat(p)}" alt=""></span><span class="at-pv-n">${nom}</span>${fuera ? `<span class="at-pv-de">${t('De fuera', 'Not in your closet')}</span>` : ''}${app ? '' : `<button class="at-pv-menos" data-pvquitar="${esc(p.id)}" aria-label="${t(`Quitar ${nom}`, `Remove ${nom}`)}" title="${t('Quitar', 'Remove')}"><span>${I.menos}</span></button>`}</li>`; };
+    const mas = S.fijas.length < PV_MAX ? `<li class="at-pv-p at-pv-mas"><button data-pvanadir><span class="at-pv-f">${I.mas}</span><span class="at-pv-n">${t('Añadir una prenda', 'Add a garment')}</span></button></li>` : '';
+    const modo = psF.length && !pvCompleto(psF) ? `<div class="at-fila at-vj-ops at-pv-modo" role="group" aria-label="${t('Cómo probártelo', 'How to try it on')}">${[['completar', t('Completar con mi ropa', 'Complete with my clothes')], ['solo', t('Solo esto', 'Just this')]].map(([k, n]) => `<button class="${S.modo === k ? 'on' : ''}" data-pvmodo="${k}" aria-pressed="${S.modo === k}">${n}${DOS}</button>`).join('')}</div>` : '';
+    const app = !completar ? '' : calcular ? `<div class="at-pv-cargando tc-velo" aria-busy="true">${cargaIco('tc-carga-c')}</div>`
+      : !x ? `<p class="at-vj-nota at-pv-nada">${t('Con tu ropa aún no se completa este look.', 'Your clothes don’t complete this look yet.')}</p>`
+      : `${extras.length ? `<p class="at-pv-et" id="at-pv-app">${t(`Lo añade la app · ${ocNombre(x.ocasion)}`, `Added by the app · ${ocNombre(x.ocasion)}`)}</p><ul class="at-pv-tira at-pv-tira-app" aria-labelledby="at-pv-app">${extras.map(p => ficha(p, true)).join('')}</ul>` : ''}
+        ${x.conT != null ? `<p class="at-vj-nota">${t(`Con el tiempo de hoy no les va: así, un día de unos ${x.conT}°.`, `Not for today’s weather: like this on a day of about ${x.conT}°.`)}</p>` : ''}
+        ${S.looks.length > 1 ? `<p class="at-pv-otrap"><button type="button" class="at-enlace" data-pvotra>${t('Otra combinación', 'Another combination')}</button></p>` : ''}`;
+    const nFuera = S.fijas.filter(id => S.fuera.has(id)).length, kLook = ps.map(p => p.id).sort().join(), hecho = S.guardado === kLook;
+    const pie = !ps.length ? '' : nFuera ? `<button class="at-btn at-btn-2" data-pvalcloset>${nFuera > 1 ? t('Añadirlas a mi clóset', 'Add them to my closet') : t('Añadirla a mi clóset', 'Add it to my closet')}</button><p class="at-cm-pie">${t('Lo de fuera no entra en tu clóset si no lo añades.', 'Items from outside stay out of your closet unless you add them.')}</p>`
+      : ps.length >= 2 ? `<button class="at-btn at-btn-2${hecho ? ' hecho' : ''}" data-pvguardar${hecho ? ' disabled' : ''}>${hecho ? t('Guardado en Mis looks', 'Saved in My looks') : t('Guardar el look', 'Save the look')}</button>` : '';
+    cap.innerHTML = `${X}${h1}${psF.length ? '' : lema}
+      <div class="at-pv-zona" style="height:${H}px">${fig}</div>
+      <div class="at-pv-acc">${acc}</div>
+      ${psF.length ? `<p class="at-pv-et" id="at-pv-tuyas">${t('Lo que te pruebas', 'What you’re trying on')}</p><ul class="at-pv-tira" aria-labelledby="at-pv-tuyas">${psF.map(p => ficha(p)).join('')}${mas}</ul>${S.fijas.length >= PV_MAX ? `<p class="at-vj-nota at-pv-tope">${pvMax()}</p>` : ''}`
+        : `<div class="at-pv-acc"><button class="at-btn" data-pvanadir>${t('Añadir una prenda', 'Add a garment')}</button></div>`}
+      ${modo}${app}
+      <div class="at-pv-pie">${pie}</div>`;
+    cap.scrollTop = y;
+    const zona = cap.querySelector('.at-pv-zona'), bP = cap.querySelector('[data-pvprobar]'), im = zona.querySelector('.at-pv-av img');
+    if (im && avB) sinBlanco(avB).then(v => { if (im.isConnected && v && v !== avB) im.src = pvUrl(v); }); // como el «Verlo puesto»: sin el blanco de alrededor
+    if (bP) { // con el look puesto, el botón se esconde: debajo ya está «Otra vez»; si falla, vuelve
+      new MutationObserver(() => { bP.hidden = bP.getAttribute('aria-pressed') === 'true'; }).observe(bP, { attributes: true, attributeFilter: ['aria-pressed'] });
+      if (yaProbado(ps)) verPuesto(bP, zona, ps, x?.como, false, true); } // lo ya probado sale solo, sin gastar
+    if (calcular) { const turno = S.turno = (S.turno || 0) + 1;
+      setTimeout(() => { if (turno !== S.turno || !cap.isConnected || S.vista) return; try { S.looks = pvLooks(S); } catch (e) { S.looks = []; } abrirProbador(); }, 30); }
+    cap.onclick = e => {
+      const b = e.target.closest('.x,[data-pvprobar],[data-pvavatar],[data-pvanadir],[data-pvquitar],[data-pvmodo],[data-pvotra],[data-pvguardar],[data-pvalcloset]'); if (!b) return;
+      if (b.classList.contains('x')) return pvCerrar(cap);
+      if (b.dataset.pvprobar != null) { if (b.getAttribute('aria-pressed') === 'true') return; return verPuesto(b, zona, ps, x?.como); }
+      if (b.dataset.pvavatar != null) return pvIrAvatar(cap);
+      if (b.dataset.pvanadir != null) { S.vista = 'anadir'; S.error = ''; return abrirProbador({ arriba: true }); }
+      if (b.dataset.pvmodo) { if (S.modo === b.dataset.pvmodo) return; S.modo = b.dataset.pvmodo; S.idx = 0; S.guardado = null; abrirProbador(); return cap.querySelector(`[data-pvmodo="${S.modo}"]`)?.focus({ preventScroll: true }); }
+      if (b.dataset.pvotra != null) { S.idx = (S.idx + 1) % (S.looks?.length || 1); S.guardado = null; abrirProbador(); return cap.querySelector('[data-pvotra]')?.focus({ preventScroll: true }); }
+      if (b.dataset.pvquitar) return pvQuitar(cap, S, b.dataset.pvquitar);
+      if (b.dataset.pvguardar != null) return pvGuardar(b, S, ps, x);
+      if (b.dataset.pvalcloset != null) return pvAlCloset(cap, S);
+    };
+  }
+  // «−»: pregunta antes y deja «Deshacer» (Gabriela, 06/12: «en todo lo que sea eliminar, que pregunte antes»)
+  async function pvQuitar(cap, S, id) {
+    const p = pvP(id); if (!p) return;
+    if (!await confirmar(t(`¿Quitar ${p.nombre}?`, `Remove ${p.nombre}?`), S.fuera.has(id) ? t('Sale del probador. No estaba en tu clóset.', 'It leaves the fitting room. It wasn’t in your closet.') : t('Sale del probador. Tu clóset no cambia.', 'It leaves the fitting room. Your closet doesn’t change.'), t('Quitar', 'Remove'))) return;
+    const f = pvFoto(S); S.fijas = S.fijas.filter(q => q !== id); S.fuera.delete(id); S.its.delete(id); pvCambio(S);
+    if (!cap.isConnected) return; abrirProbador();
+    (cap.querySelector('[data-pvquitar]') || cap.querySelector('[data-pvanadir]'))?.focus({ preventScroll: true });
+    toast(t('Prenda quitada', 'Garment removed'), [t('Deshacer', 'Undo'), () => { pvVolverA(S, f); const c = $('at-probador'); if (c?.isConnected && !S.vista) abrirProbador(); }]);
+  }
+  // todo es suyo: «Guardar el look», como en «Crear un look» (guardarLook de app.js), pero sin salir del probador
+  async function pvGuardar(b, S, ps, x) {
+    const ids = ps.map(p => p.id); if (ids.length < 2 || ids.some(id => !P(id))) return;
+    const oc = x?.ocasion || pvOcs(ps)[0] || 'Diario', k = [...ids].sort().join();
+    const c = { id: uid(), nombre: `${ocNombre(oc)} ${E.conjuntos.length + 1}`, ocasion: oc, ids, creada: hoyISO(), usos: [], mano: 1 };
+    const g0 = E.perfil?.gustos ? structuredClone(E.perfil.gustos) : null, pr0 = E.perfil?.propios ? [...E.perfil.propios] : null, f0 = E.nlFoto;
+    E.nlFoto = null; E.conjuntos.unshift(c); lookPropio(ids, c); E.nlFoto = f0; S.guardado = k;
+    const marcar = on => { const bt = b.isConnected ? b : $('at-probador')?.querySelector('[data-pvguardar]'); if (!bt) return; bt.classList.toggle('hecho', on); bt.disabled = on; bt.textContent = on ? t('Guardado en Mis looks', 'Saved in My looks') : t('Guardar el look', 'Save the look'); };
+    marcar(true);
+    const deshacer = async () => { E.conjuntos = E.conjuntos.filter(q => q.id !== c.id); if (E.perfil) { if (g0) E.perfil.gustos = g0; if (pr0) E.perfil.propios = pr0; }
+      await guardar(); programarNube(); E.propuestas = []; if (S.guardado === k) { S.guardado = null; marcar(false); } toast(t('Look quitado', 'Look removed')); };
+    await guardar(); programarNube(); E.propuestas = []; E.generados = [];
+    toast(t('Look guardado en Mis looks', 'Look saved in My looks'), [t('Deshacer', 'Undo'), deshacer]);
+  }
+  // hay algo de fuera: el look no se guarda; «Añadirla a mi clóset» pregunta y la lleva a Subir, como «La he comprado» de «Antes de comprar»
+  async function pvAlCloset(cap, S) {
+    const ids = S.fijas.filter(id => S.fuera.has(id) && S.its.has(id)); if (!ids.length) return;
+    const varias = ids.length > 1;
+    if (!await confirmar(varias ? t('¿Añadirlas a tu clóset?', 'Add them to your closet?') : t('¿Añadirla a tu clóset?', 'Add it to your closet?'),
+      varias ? t('Pasan a Subir, como cualquier prenda nueva.', 'They go to Upload, like any new garment.') : t('Pasa a Subir, como cualquier prenda nueva.', 'It goes to Upload, like any new garment.'), t('Añadir', 'Add'))) return;
+    const its = ids.map(id => { const it = S.its.get(id); delete it.alfa; delete it.alfaAR; delete it.pid; delete it.propio; if (it.catM) it.cat = it.catM; if (it.corregida) it.clas = 1; delete it.corregida; return it; });
+    if (E.compra && its.includes(E.compra.it)) E.compra = null;
+    S.fijas = S.fijas.filter(id => !ids.includes(id)); ids.forEach(id => { S.fuera.delete(id); S.its.delete(id); }); pvCambio(S); S.de = null;
+    cap.remove(); E.subida = its; E.sDet = null; ir('subir', 1); pintarSubida();
+  }
+  // «Añadir una prenda»: una foto (se lee como en «Antes de comprar» y no se guarda) o una de tu clóset (la fila de tipos y la rejilla de «Con una prenda»)
+  function pvAnadir(cap, S, arriba) {
+    const y = arriba ? 0 : cap.scrollTop, lleno = S.fijas.length >= PV_MAX, ps = activas().filter(q => urlCat(q) && !sinFoto(q) && !esBano(q)), txtF = t('Hacer o elegir una foto', 'Take or choose a photo');
+    const mini = () => S.fijas.map(pvP).filter(Boolean).map(p => `<img src="${urlCat(p)}" alt="${esc(p.nombre)}">`).join('');
+    cap.innerHTML = `<button class="x" aria-label="${t('Volver', 'Back')}">${I.iz}</button><h1>${t('Añadir una prenda', 'Add a garment')}</h1>
+      ${S.leyendo ? `<div class="at-cm-prenda"><img src="${S.leyendo}" alt=""></div><p class="at-vj-sub" role="status">${t('Mirando la prenda…', 'Looking at the garment…')}</p>` : `
+      ${S.error ? `<p class="at-cm-error" role="alert">${esc(S.error)}</p>` : ''}
+      <div class="at-pv-acc"><label class="at-btn at-cm-foto${lleno ? ' at-pv-off' : ''}">${txtF}<input type="file" accept="image/*" data-pvfoto aria-label="${txtF}"${lleno ? ' disabled' : ''}></label></div>
+      <p class="at-cm-pie">${t('De una tienda, una captura o de alguien. No se guarda en tu clóset.', 'From a shop, a screenshot or someone else’s. It isn’t saved to your closet.')}</p>
+      <p class="at-pv-et">${t('De mi clóset', 'From my closet')}</p>${lleno ? `<p class="at-vj-nota at-pv-tope">${pvMax()}</p>` : ''}
+      ${ps.length ? rejillaPrendas(ps, 'data-pvp') : `<p class="at-vj-sub">${t('Sube tu ropa y aquí podrás elegir.', 'Add your clothes and you’ll be able to pick here.')}</p>`}
+      <div class="at-pv-barra"><span class="at-pv-mini">${mini()}</span><button class="at-btn at-btn-2" data-pvlisto>${t('Listo', 'Done')}</button></div>`}`;
+    cap.scrollTop = y; deslizable(cap.querySelector('.at-elegir .at-cats'));
+    // lo elegido, marcado; lo que ya no cabe, atenuado con su motivo (la regla de «Crear un look»)
+    const pintarRej = () => { const lleno2 = S.fijas.length >= PV_MAX;
+      cap.querySelectorAll('[data-pvp]').forEach(b => { const id = b.dataset.pvp, on = S.fijas.includes(id), p = P(id), m = on || !p ? '' : lleno2 ? pvMax() : nlMotivo(p, S.fijas, pvP);
+        if (b.dataset.pvnom == null) b.dataset.pvnom = b.getAttribute('aria-label') || '';
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.removeAttribute('aria-current'); b.classList.toggle('nl-no', !!m);
+        if (m) { b.setAttribute('aria-disabled', 'true'); b.dataset.pvno = m; b.setAttribute('aria-label', `${b.dataset.pvnom}. ${t('No disponible', 'Not available')}: ${m}`); }
+        else { b.removeAttribute('aria-disabled'); delete b.dataset.pvno; b.setAttribute('aria-label', b.dataset.pvnom); } });
+      const mi = cap.querySelector('.at-pv-mini'); if (mi) mi.innerHTML = mini(); };
+    pintarRej();
+    cap.querySelectorAll('[data-pvfoto]').forEach(inp => inp.onchange = async e => {
+      const file = e.target.files?.[0]; e.target.value = ''; if (!file || S.fijas.length >= PV_MAX || S.leyendo) return;
+      S.error = ''; S.leyendo = URL.createObjectURL(file); pvAnadir(cap, S, true);
+      let p = null, it = null;
+      try {
+        const r = await procesarPrenda(file, { alfa: true });
+        if (r.noPrenda) throw new Error(t('Esta foto no parece una prenda. Prueba con la prenda sola, sin gente delante.', 'This photo doesn’t look like a garment. Try with just the garment, nobody in front.'));
+        it = Object.assign(r, { id: uid(), pid: 'fuera-' + uid(), estado: 'listo', url: URL.createObjectURL(r.blob), nombre: nombreReconocido(r.x, r.color) || (r.cat ? nombreSubida(r, r.cat) : nombreAuto(r.tipo, r.color)) });
+        p = prendaCompra(it);
+        if (esBano(p)) { p = null; throw new Error(t('La ropa de baño no se puede ver puesta.', 'Swimwear can’t be shown on you.')); }
+      } catch (x) { S.error = x?.message && !/^[A-Z]\w+Error/.test(x.message) ? x.message : t('No se ha podido leer la foto. Prueba con otra.', 'I couldn’t read the photo. Try another one.'); }
+      URL.revokeObjectURL(S.leyendo); S.leyendo = null;
+      const dentro = p ? await pvMeterFuera(S, p, it) : false;
+      if (dentro) { S.vista = ''; S.error = ''; } else if (S.vista !== 'anadir' && S.error) toast(S.error); // si ya había vuelto atrás, el motivo en una línea
+      if (cap.isConnected) abrirProbador({ arriba: dentro });
+    });
+    cap.onclick = e => {
+      const b = e.target.closest('.x,[data-pvp],[data-pvlisto]'); if (!b) return;
+      if (b.classList.contains('x') || b.dataset.pvlisto != null) { S.vista = ''; S.error = ''; return abrirProbador({ arriba: true }); }
+      if (S.leyendo) return;
+      if (b.getAttribute('aria-disabled') === 'true') return toast(b.dataset.pvno || t('No se puede elegir con lo que ya tienes.', 'It can’t go with what you picked.'));
+      const id = b.dataset.pvp; if (S.fijas.includes(id)) S.fijas = S.fijas.filter(q => q !== id); else S.fijas.push(id); // elegir y desmarcar, como en «Crear un look»
+      pvCambio(S); S.error = ''; pintarRej();
+    };
+  }
+  // desde «Antes de comprar» («Probármela»): el probador con esa prenda; si ya estaba dentro, se queda lo de antes (con la prenda al día, por si se corrigió)
+  function abrirProbadorCon(p, it) {
+    if (!E.probador?.fuera?.has(p.id)) E.probador = null;
+    const S = pvS(); S.fuera.set(p.id, p); if (it) S.its.set(p.id, it); if (!S.fijas.includes(p.id)) S.fijas.push(p.id); pvCambio(S);
+    abrirProbador({ de: 'compra', arriba: true });
+  }
+  window.atPrueba && Object.assign(window.atPrueba, { abrirProbador: () => abrirProbador({ de: null, arriba: true }), abrirProbadorCon: (p, it) => abrirProbadorCon(p, it), pvLooks: () => pvLooks(pvS()), probador: () => E.probador }); // herramientas/pruebas/probar-probador.mjs
+
   /* ---------- EN PAREJA, en Looks → Ideas (10/11; Gabriela, 08/11: «una opción de parejas»; eligió cuentas propias enlazadas con un código, Ajustes → Pareja):
      para la ocasión elegida, el motor saca tus looks con tu ropa y los de tu pareja con la suya (con su «¿Qué ropa llevas?» y sus estilos) y se emparejan
      los que mejor combinan entre sí: un color vivo en común, o los dos en neutros; dos colores vivos distintos compiten. Tres parejas, sin repetir look.
@@ -2374,7 +2581,7 @@ if (AT) (() => {
           <button type="button" class="at-btn at-cm-ok" data-cmok>${t('Aceptar', 'Accept')}</button>
         </details>
         ${u.looks.length ? `<h2 class="at-vj-h2">${t('Así te la pondrías', 'How you’d wear it')}</h2><div class="at-rej2 at-vj-dias" id="at-cm-looks">${u.looks.slice(0, C.ver || CM_VER).map(tesela).join('')}</div>${botonMas()}` : ''}
-        <div class="at-cm-bts"><button class="at-btn" data-cmanadir>${t('La he comprado: a mi clóset', 'I bought it: add to my closet')}</button>${foto(t('Probar otra prenda', 'Try another garment')).replace('at-btn at-cm-foto', 'at-enlace at-cm-foto at-cm-otra')}</div>`;
+        <div class="at-cm-bts"><button class="at-btn" data-cmanadir>${t('La he comprado: a mi clóset', 'I bought it: add to my closet')}</button>${planDemo() === 'pro' ? `<button class="at-btn at-btn-2" data-cmprobar>${t('Probármela', 'Try it on')}</button>` : '' /* 18/12 (Gabriela, panel: probador) */}${foto(t('Probar otra prenda', 'Try another garment')).replace('at-btn at-cm-foto', 'at-enlace at-cm-foto at-cm-otra')}</div>`;
     }
     cap.querySelectorAll('[data-cmfoto]').forEach(inp => inp.onchange = async e => {
       const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
@@ -2396,8 +2603,10 @@ if (AT) (() => {
     if (selT) selT.onchange = e => { const B = C.bor = C.bor || borradorCompra(C), [c, x] = e.target.value.split('|'); B.cat = c; B.x = x || null; autoNom(); };
     if (nm) nm.oninput = e => { const B = C.bor = C.bor || borradorCompra(C); B.nombre = e.target.value; B.propio = !!e.target.value.trim(); };
     cap.onclick = e => {
-      const b = e.target.closest('.x,[data-cmcolor],[data-cmok],[data-cmmas],[data-cmanadir],[data-cmficha],[data-cmforma]'); if (!b) return;
+      const b = e.target.closest('.x,[data-cmcolor],[data-cmok],[data-cmmas],[data-cmanadir],[data-cmficha],[data-cmforma],[data-cmprobar]'); if (!b) return;
       if (b.dataset.cmmas != null) return verMas?.();
+      // 18/12 (Gabriela, panel: probador): «Probármela» abre el Probador con esta prenda puesta; la flecha del Probador vuelve aquí (E.compra se queda)
+      if (b.dataset.cmprobar != null) { if (!C.p) return; cap.remove(); return abrirProbadorCon(C.p, C.it); }
       if (b.dataset.cmforma) { const it = C.it, k = it.tipo === 'Abajo' ? 'tiro' : 'largo'; it.est = { ...(it.est || {}) }; if (it.est[k] === b.dataset.cmforma) delete it.est[k]; else it.est[k] = b.dataset.cmforma; return rehacer(); }
       if (b.classList.contains('x')) { if (C.url) URL.revokeObjectURL(C.url); E.compra = null; return cap.remove(); }
       if (b.dataset.cmcolor) { const B = C.bor = C.bor || borradorCompra(C), c = b.dataset.cmcolor; if (c === B.color) return; B.color = c;
@@ -2961,8 +3170,9 @@ if (AT) (() => {
     return ['camiseta', 'camiseta_tirantes', 'henley', 'body', 'polo', 'top'].includes(f.subtipo) && !NL_NO_DEBAJO.test(nom); };
   const nlCapas = (a, b) => (nlEncima(nlF(a)) && nlDebajo(b, a)) || (nlEncima(nlF(b)) && nlDebajo(a, b));
   // el motivo, en una línea; '' si se puede elegir
-  function nlMotivo(p, ids) {
-    const h = nlHueco(p), otros = ids.filter(id => id !== p.id).map(P).filter(Boolean), de = k => otros.filter(x => nlHueco(x) === k), una = k => de(k)[0];
+  // 18/12 (Gabriela, panel: probador): PP busca cada id (en el Probador, también las prendas de fuera, que no están en el clóset); sin él, P, como siempre
+  function nlMotivo(p, ids, PP = P) {
+    const h = nlHueco(p), otros = ids.filter(id => id !== p.id).map(PP).filter(Boolean), de = k => otros.filter(x => nlHueco(x) === k), una = k => de(k)[0];
     switch (h) {
       case 'calzado': return de('calzado').length ? t('Ya tienes unos zapatos. Quítalos para elegir otros.', 'You already have shoes. Remove them to pick others.') : '';
       case 'abajo':

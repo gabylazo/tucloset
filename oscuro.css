@@ -1185,6 +1185,26 @@ html.at.oscuro .at-cm-nivel rect.vac{fill:none;stroke:currentColor}
 html.at.oscuro .at-cm-n-alta{background:var(--ut-alta);color:var(--ut-alta-t)}
 html.at.oscuro .at-cm-n-media{background:var(--ut-media);color:var(--ut-media-t)}
 html.at.oscuro .at-cm-n-baja{background:var(--ut-baja);color:var(--ut-baja-t)}
+html.at.oscuro .at-pv .at-pv-vacio svg{fill:none;stroke:var(--sec)}
+html.at.oscuro .at-pv-et{color:var(--sec)}
+html.at.oscuro .at-pv-f{background:var(--baldosa)}
+html.at.oscuro:not(.oscuro) .at-pv-p:not(.at-pv-app):not(.at-pv-mas) .at-pv-f{outline:1px solid var(--raya);outline-offset:-.5px}
+html.at.oscuro .at-pv-n{color:var(--tinta)}
+html.at.oscuro .at-pv-de{color:var(--sec)}
+html.at.oscuro .at-pv-menos{border:0;background:none;color:var(--tinta)}
+html.at.oscuro .at-pv-menos span{border-radius:50%;background:var(--o-fondo);box-shadow:inset 0 0 0 1px var(--tinta)}
+html.at.oscuro .at-pv-menos svg{fill:none;stroke:currentColor}
+html.at.oscuro .at-pv-menos:focus-visible{outline:2px solid var(--tinta);outline-offset:-2px}
+html.at.oscuro .at-pv-mas button{border:0;background:none;color:var(--tinta)}
+html.at.oscuro .at-pv-mas .at-pv-f{background:none;box-shadow:inset 0 0 0 1px var(--raya)}
+html.at.oscuro .at-pv-mas svg{fill:none;stroke:currentColor}
+html.at.oscuro .at-pv-mas button:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+html.at.oscuro .at-pv-app .at-pv-f{background:transparent;outline:1px dashed var(--sec);outline-offset:-1px}
+html.at.oscuro .at-pv-app .at-pv-n{color:var(--sec)}
+html.at.oscuro .at-pv .at-con-rej .at-cel.on{box-shadow:inset 0 0 0 1.5px var(--tinta)}
+html.at.oscuro .at-pv .at-cel.nl-no::after{border:2px solid var(--no, #8E3B2E);border-radius:50%;background:linear-gradient(45deg, transparent calc(50% - 1px), var(--no, #8E3B2E) calc(50% - 1px), var(--no, #8E3B2E) calc(50% + 1px), transparent calc(50% + 1px)), var(--o-fondo)}
+html.at.oscuro .at-pv-barra{background:var(--o-fondo);border-top:1px solid var(--raya)}
+html.at.oscuro .at-pv-mini img{background:var(--baldosa)}
 html.at.oscuro #p-yo .dg-cab h2{color:var(--sec)}
 html.at.oscuro .at-insp-fl{fill:none;stroke:var(--tinta)}
 html.at.oscuro .pn-cuerpo > .pn-g0:first-child > .pn-c{border-top:0}
@@ -1454,6 +1474,11 @@ html.at.oscuro .ev2-av-caja img { filter: drop-shadow(0 0 1px rgba(241, 233, 222
 html.at.oscuro #nl-prendas .at-cel.nl-no { --no: #E8776B; }
 /* 16/12: la burbuja de la guía, sobre la superficie de la noche para que se separe de la penumbra */
 html.at.oscuro .gu-burbuja, html.at.oscuro .gu-flecha { background: var(--o-sup); }
+/* 18/12 (Gabriela, panel: probador): en el Probador, el avatar y las miniaturas con el mismo filo de luz que el resto; con el fondo 4, sin caja; la marca de lo
+   que no se puede elegir, en el rojo de la noche, como en «Crear un look» */
+html.at.oscuro .at-pv-f img, html.at.oscuro .at-pv-av img, html.at.oscuro .at-pv-mini img { filter: drop-shadow(0 0 .7px rgba(241, 233, 222, .55)) drop-shadow(0 0 7px rgba(241, 233, 222, .07)); }
+html.at.oscuro[data-fondo="4"] .at-pv-p:not(.at-pv-app):not(.at-pv-mas) .at-pv-f, html.at.oscuro[data-fondo="4"] .at-pv-mini img { background: transparent; }
+html.at.oscuro .at-pv .at-cel.nl-no { --no: #E8776B; }
 /* 17/12 (Sheila, 4410): el nivel de «Antes de comprar» en oscuro: colores más claros y el texto oscuro encima (6,3:1 o más) */
 html.at.oscuro { --ut-alta: #7CC495; --ut-alta-t: #10261A; --ut-media: #F5C518; --ut-media-t: #2B2100; --ut-baja: #F08F82; --ut-baja-t: #2A0E09; }
 html.at.oscuro .at-cm-nivel { box-shadow: none; }
