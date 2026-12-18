@@ -167,7 +167,10 @@ const Motor = (() => {
     // la estación de la ficha solo recorta el rango de temperatura (nunca lo amplía)
     // Moda 17/11 (Z6): unos botines o unas botas marcados «Entretiempo» quieren decir «no son de verano», no que con menos de 8 °C no valgan (en el clóset de muestra dejaban la noche de invierno sin zapato)
     const e = I.estacion_a_rango[p.estacion], botas = ['botines', 'botas_altas', 'botas_agua', 'botas_montana'].includes(f.subtipo) && p.estacion === 'Entretiempo';
-    if (e) { if (!botas) f.tmin = Math.max(f.tmin, e.tmin); f.tmax = Math.min(f.tmax, e.tmax); }
+    // 18/12 (Sheila, 4441: «¿por qué no me pone este vestido con botas?»): el clasificador marcaba «Verano» cualquier vestido corto, también los de manga larga,
+    // y el recorte de verano (mínimo 20 °C) lo dejaba solo con zapatillas. Un vestido de manga larga que no sea de lino, gasa o crochet no es de verano: no se le sube el mínimo
+    const vestLargoVerano = p.estacion === 'Verano' && f.cat === 'vestido' && f.manga === 'larga' && !/lino|gasa|crochet|ganchillo/.test(nomM + ' ' + (f.tejido || ''));
+    if (e) { if (!botas && !vestLargoVerano) f.tmin = Math.max(f.tmin, e.tmin); f.tmax = Math.min(f.tmax, e.tmax); }
     // 01/12 (Gabriela, cena a 9 °C: «zapatos donde los pies me cogerían frío»): un zapato con el talón o la punta al aire (destalonado, slingback, mule, peep toe) es de
     // entretiempo templado: desde 13 °C (con la tolerancia de 3 °C, no sale por debajo de 10 °C; los looks de nota 5 de Gabriela a 12 °C se mantienen) 
     if (f.cat === 'calzado' && /destalon|slingback|sling back|sin talon|\bmules?\b|peep.?toe|punta abierta|talon abierto/.test(norm((p.nombre || '') + ' ' + (p.x || '')))) { f.tmin = Math.max(f.tmin ?? 0, 13); }
