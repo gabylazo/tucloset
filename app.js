@@ -211,7 +211,10 @@ document.addEventListener('click', async e => {
 const API = (() => { try { const q = localStorage.getItem('tc_api'); if (q) return q; } catch (e) { } return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8787' : 'https://tucloset-api.apptucloset.workers.dev'; })();
 // mientras el servidor no esté publicado, la web pública no enseña las cuentas (en local, sí, con el servidor de pruebas)
 const NUBE = true; // 0.76: servidor publicado en Cloudflare (tucloset-api.apptucloset.workers.dev)
-const LS = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { } } };
+// 18/12 (Sheila, 4480/4484/4487): en el clóset de pruebas, lo de la sincronización con la cuenta va con su propia clave («…@pruebas»): la versión, el «reinicio», lo
+// borrado y las fotos ya bajadas de pruebas nunca se mezclan con las de Mi ropa (antes daba igual: en pruebas no había cuenta)
+const LS_PRU = /^tc_(reinicio|nube_|sinc_v|bajada_|pu_|catf|intercambio|puestos_orden)/, lsK = k => CLOSET_ACT === 'pruebas' && LS_PRU.test(k) ? k + '@pruebas' : k;
+const LS = { get: k => { try { return localStorage.getItem(lsK(k)); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(lsK(k)) : localStorage.setItem(lsK(k), v); } catch (e) { } } };
 // 12/11 (Coordinación de marketing, para Gabriela: «si alguien pulsa el enlace e intenta crearse una cuenta, todavía no puede»): PROPUESTA, apagada.
 // Con PRONTO, quien llega desde las redes (?o=…) sin cuenta en ese móvil ve «Abrimos muy pronto» y un solo botón en vez de crear la cuenta.
 // ?pronto=1 la enseña para verla. Cuando haya lista de espera, el botón pasa a «Apúntate» (espera.html?o=<red>).
@@ -264,7 +267,10 @@ const GUIA = GUIA_V1 || GUIA_URL;
 // clave pública del widget «TuCloset alta» (vacía mientras no esté dado de alta: herramientas/turnstile-alta.sh); en localhost, la de pruebas de Cloudflare, que siempre pasa
 const TURNSTILE_SITE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '1x00000000000000000000AA' : '';
 let ORIGEN = ''; // 09/11: la red desde la que llegó esta visita (?o=ig|tt|pin…); vive solo mientras la página está abierta
-const cuenta = () => { if (CLOSET_ACT || !NUBE) return null; try { return JSON.parse(LS.get('tc_cuenta') || 'null'); } catch (e) { return null; } };
+// 18/12: el clóset de pruebas de una socia (tc_admin, de /api/yo) también va con su cuenta, aparte: api() lo manda con ?c=pruebas (datos_pruebas y pruebas/<cuenta>/ en el
+// servidor). Así lo que se sube en pruebas pasa por el recorte, la foto de catálogo y la clasificación como en cualquier cuenta. Sin ser socia, pruebas sigue solo en el móvil
+const enPruebasNube = () => CLOSET_ACT === 'pruebas' && LS.get('tc_admin') === '1';
+const cuenta = () => { if ((CLOSET_ACT && !enPruebasNube()) || !NUBE) return null; try { return JSON.parse(LS.get('tc_cuenta') || 'null'); } catch (e) { return null; } };
 // 09/11 (Gabriela: «acabo de abrir el perfil de Sheila desde mi móvil… se ha unido al mío y ha sumado sus prendas a mi clóset; una cuenta enlazada a un clóset, no
 // mezclar, Instagram no funciona así»): al cerrar sesión el móvil se quedaba con el clóset y, al entrar en otra cuenta, bajarNube lo juntaba con el de esa cuenta y
 // subía la mezcla. Ahora el clóset de este móvil es de una sola cuenta (tc_dueno): al cerrar sesión se quita del móvil y, al entrar en otra cuenta, se vacía antes
@@ -274,11 +280,16 @@ try { const c0 = JSON.parse(LS.get('tc_cuenta') || 'null'); if (c0?.correo && !L
 const deCuenta = p => !p.ejemplo && !!(p.nube || p.nubeC || p.fotoSub); // la prenda ya estuvo en alguna cuenta
 async function vaciarMovil() {
   for (const k of await BD.claves()) await BD.del(k);
-  LS_CUENTA.forEach(k => LS.set(k, null));
+  await olvidarPruebasLocal(CLOSET_ACT !== 'pruebas', true); // 18/12: y el clóset de pruebas que estuvo en la cuenta (base y claves «@pruebas»); uno solo de este móvil, de antes, se queda
+  LS_CUENTA.forEach(k => { LS.set(k, null); try { localStorage.removeItem(k); } catch (e) { } }); // 18/12: las de Mi ropa también si se vacía estando en pruebas
   E.prendas = []; E.conjuntos = []; E.agenda = {}; E.perfil = {}; E.puestos = {}; E.propuestas = []; E.generados = []; urls.clear(); urlsCat.clear(); alfa.clear();
 }
+// 18/12: en el clóset de pruebas, solo salen las rutas del clóset y de la IA; /api/datos y /api/foto/ van con ?c=pruebas (el servidor los guarda aparte y nunca pisa
+// ni borra lo de verdad). Lo demás (permisos, avisos, pareja, encuesta, uso, sesión, cuenta, pagos) no sale de pruebas: 403 «pruebas» sin llamar al servidor
+const PRU_RUTAS = /^\/api\/(datos(\?|$)|foto\/|recorte|catalogo|clasificar|prendas|plan(\?|$)|inspo|enlace|clima|yo$|avatar|pruebas(\/|$)|pago\/(estado|planes))/;
 async function api(ruta, op = {}) {
   const c = cuenta(), h = { ...(op.headers || {}) }; if (c?.token) h.Authorization = 'Bearer ' + c.token;
+  if (c && CLOSET_ACT) { if (!PRU_RUTAS.test(ruta)) return new Response('{"error":"pruebas"}', { status: 403, headers: { 'Content-Type': 'application/json' } }); if (/^\/api\/(datos(\?|$)|foto\/)/.test(ruta)) ruta += (ruta.includes('?') ? '&' : '?') + 'c=pruebas'; }
   if (op.json !== undefined) { h['Content-Type'] = 'application/json'; op.body = JSON.stringify(op.json); }
   // 0.146 (Gabriela, 03/11: «entro y no se carga, se queda ahí pensando»): cada llamada tiene un tiempo máximo; una foto colgada ya no deja la app esperando
   const ac = op.tiempo && typeof AbortController === 'function' ? new AbortController() : null, tm = ac && setTimeout(() => ac.abort(), op.tiempo);
@@ -763,7 +774,7 @@ function pedirCodigo(d) {
 }
 async function abrirCuenta(modo, correo, clave, nombre, extra = {}) {
   // 0.93 (Sheila, 24/10: «tengo mucho problema para entrar a mi cuenta»: con el clóset de pruebas abierto, entrar se bloqueaba): se pasa sola a «Mi ropa»
-  if (CLOSET_ACT) { CLOSET_ACT = ''; try { localStorage.setItem('tc_closet', ''); } catch (e) { } BD.cerrar(); E.perfil = (await BD.get('perfil')) || null; E.prendas = (await BD.get('prendas')) || []; E.conjuntos = (await BD.get('conjuntos')) || []; E.agenda = (await BD.get('agenda')) || {}; E.propuestas = []; E.generados = []; urls.clear(); alfa.clear(); }
+  if (CLOSET_ACT) { INTERCAMBIO = true; clearTimeout(nubeT); if (nubeEnCurso) await nubeEnCurso.catch(() => { }); INTERCAMBIO = false; /* 18/12: lo que se subía de pruebas termina antes */ CLOSET_ACT = ''; try { localStorage.setItem('tc_closet', ''); } catch (e) { } BD.cerrar(); E.perfil = (await BD.get('perfil')) || null; E.prendas = (await BD.get('prendas')) || []; E.conjuntos = (await BD.get('conjuntos')) || []; E.agenda = (await BD.get('agenda')) || {}; E.propuestas = []; E.generados = []; urls.clear(); alfa.clear(); }
   let ts; if (ALTA_CAPTCHA && modo === 'alta') { try { ts = await tokenCaptcha(); } catch (e) { toast(t(...ERR_CUENTA.captcha)); return false; } } // 14/12 (B5)
   const edad = ALTA_EDAD && modo === 'alta' ? { edad: !!extra.edad, pv: PERMISO_V } : {}; // 14/12 (B8)
   let r; try { r = await api('/api/' + modo, { method: 'POST', json: { correo, clave, nombre, o: modo === 'alta' && ORIGEN || undefined, inv: modo === 'alta' && LS.get('tc_inv') || undefined, disp: dispId(), en: idioma() === 'en', ts, ...edad } }); } catch (e) { toast(t('Sin conexión con el servidor. Inténtalo en un momento.', 'Cannot reach the server. Try again shortly.')); return false; }
@@ -796,14 +807,14 @@ async function borrarCuenta() {
   if (!await confirmar(t('¿Borrar tu cuenta?', 'Delete your account?'), t('Se borran del servidor tu clóset, tus fotos y tus looks. En este móvil se queda una copia. No se puede deshacer.', 'Your closet, photos and looks are deleted from the server. This phone keeps a copy. Cannot be undone.'), t('Borrar cuenta', 'Delete account'))) return;
   const r = await api('/api/cuenta', { method: 'DELETE' }).catch(() => null);
   if (!r?.ok) return toast(t('No se ha podido borrar. Inténtalo de nuevo.', 'Could not delete. Try again.'));
-  ['tc_cuenta', 'tc_nube_ver', 'tc_nube_ids', 'tc_nube_borradas', 'tc_nube_cuando'].forEach(k => LS.set(k, null)); E.prendas.forEach(p => { delete p.nube; delete p.nubeO; delete p.nubeC; delete p.conCat; delete p.fotoSub; delete p.fotoSubO; }); ['tc_dueno', 'tc_reinicio'].forEach(k => LS.set(k, null)); await BD.set('prendas', E.prendas); pintarCuenta(); toast(t('Cuenta borrada', 'Account deleted'));
+  ['tc_cuenta', 'tc_nube_ver', 'tc_nube_ids', 'tc_nube_borradas', 'tc_nube_cuando'].forEach(k => LS.set(k, null)); E.prendas.forEach(p => { delete p.nube; delete p.nubeO; delete p.nubeC; delete p.conCat; delete p.fotoSub; delete p.fotoSubO; }); ['tc_dueno', 'tc_reinicio'].forEach(k => LS.set(k, null)); await olvidarPruebasLocal(false, true); /* 18/12: el servidor ya borró lo de pruebas; aquí se olvida su sincronización */ await BD.set('prendas', E.prendas); pintarCuenta(); toast(t('Cuenta borrada', 'Account deleted'));
 }
 const haceRato = iso => { if (!iso) return ''; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? t('ahora mismo', 'just now') : m < 60 ? t(`hace ${m} min`, `${m} min ago`) : m < 1440 ? t(`hace ${Math.round(m / 60)} h`, `${Math.round(m / 60)} h ago`) : new Date(iso).toLocaleDateString(idioma()); };
 function estadoNube() { const e = E.nube.estado; return e === 'subiendo' ? t('Guardando…', 'Saving…') : e === 'bajando' ? t('Trayendo tu clóset…', 'Bringing your closet…') : e === 'error' ? t('Sin conexión: se guardará al volver', 'Offline: will save when back') : E.nube.cuando ? t(`Guardado ${haceRato(E.nube.cuando)}`, `Saved ${haceRato(E.nube.cuando)}`) : t('Pendiente de guardar', 'Not saved yet'); }
 function pintarCuentaSiToca() { if (E.pantalla === 'cuenta') pintarCuenta(); }
 function pintarCuenta() {
   const c = cuenta(), r = $('cu-raiz'); if (!r) return;
-  if (CLOSET_ACT) { r.innerHTML = `<p class="cu-txt">${t('Estás en el clóset de pruebas. Las cuentas guardan «Mi ropa»: cámbialo en Yo → Clóset.', 'You are in the test closet. Accounts keep «My clothes»: switch in Me → Closet.')}</p>`; return; }
+  if (CLOSET_ACT) { r.innerHTML = `<p class="cu-txt">${enPruebasNube() ? t('Estás en el clóset de pruebas: tu cuenta y tu clóset no cambian.', 'You are in the test closet: your account and closet do not change.') : t('Estás en el clóset de pruebas, solo en este móvil.', 'You are in the test closet, on this phone only.')}</p>`; return; } // 18/12
   if (c) {
     const n = E.prendas.filter(p => !p.ejemplo).length;
     const nomC = c.nombre || E.perfil?.nombre || '', nomV = nomC && nomC === nomC.toUpperCase() ? nomC.charAt(0) + nomC.slice(1).toLowerCase() : nomC;
@@ -2979,7 +2990,7 @@ function avisoSinNube() {
   if (window.Pagos) { const a = Pagos.avisoSubir(); if (a) return a; } // 15/12 (pagos.js): clóset lleno o sin prendas nuevas este mes
   if (enGratis() && E.prendas.length >= TOPE_GRATIS) return `<div class="s-aviso s-nube"><b>${t(`En la versión gratis caben ${TOPE_GRATIS} prendas`, `The free version holds ${TOPE_GRATIS} garments`)}</b><span>${t('Tu ropa sigue guardada en tu cuenta. Con Básico o Pro no hay tope.', 'Your clothes stay saved in your account. Basic and Pro have no limit.')}</span><div><button class="boton" data-ir="yo">${t('Ver las versiones', 'See the versions')}</button></div></div>`;
   if (!NUBE) return '';
-  if (CLOSET_ACT) return `<div class="s-aviso s-nube"><b>${t('Estás en el clóset de pruebas', 'You are in the test closet')}</b><span>${t('Lo que subas aquí no se guarda en tu cuenta.', 'What you upload here is not saved to your account.')}</span><div><button class="boton" data-cambio="">${t('Pasar a mi ropa', 'Switch to my clothes')}</button></div></div>`;
+  if (CLOSET_ACT) return enPruebasNube() ? '' : `<div class="s-aviso s-nube"><b>${t('Estás en el clóset de pruebas', 'You are in the test closet')}</b><span>${t('Lo que subas aquí se queda solo en este móvil.', 'What you upload here stays on this phone only.')}</span><div><button class="boton" data-prvolver>${t('Volver a mi clóset', 'Back to my closet')}</button></div></div>`; // 18/12: con la cuenta de una socia, Subir es como siempre (la franja de arriba dice dónde estás)
   if (!cuenta()) return `<div class="s-aviso s-nube"><b>${t('Entra en tu cuenta antes de subir', 'Sign in before uploading')}</b><span>${t('Sin cuenta, tu ropa se queda solo en este móvil y no la verás en otros.', 'Without an account your clothes stay only on this phone.')}</span><div><button class="boton" data-ir="entrar">${t('Entrar', 'Sign in')}</button></div></div>`;
   return '';
 }
@@ -4049,14 +4060,15 @@ function pintarPanelYo() {
       filaP({ tag: 'a', attr: 'href="control.html"', ic: 'control', tit: t('Centro de control', 'Control centre') })
       + filaP({ id: 'yo-avisos', ic: 'aviso', tit: t('Avisos', 'Notifications'), val: LS.get('tc_avisos') ? LS.get('tc_aviso_hora') || '08:30' : t('Apagados', 'Off') })
       + filaP({ id: 'yo-vercomo', ic: 'probar', tit: t('Ver la app como', 'View the app as'), val: nomPlan(planDemo()) })
-      + filaP({ id: 'yo-closet', ic: 'probar', tit: t('Clóset', 'Closet'), val: CLOSET_ACT ? t('Pruebas', 'Test') : t('Mi ropa', 'My clothes'), flecha: false })
-      + filaP({ id: 'yo-intercambio', ic: 'probar', tit: t('Intercambiar Mi ropa y Pruebas', 'Swap My clothes and Test'), flecha: false })
+      // 18/12 (Sheila, 4480/4484/4487): «Clóset de pruebas» abre su panel (panelPruebas). Fuera la fila «Intercambiar Mi ropa y Pruebas»: pasaba lo de pruebas a la
+      // cuenta de verdad y ahora pruebas no puede tocar nunca el clóset de verdad (intercambiarClosets se queda, sin botón)
+      + filaP({ id: 'yo-closet', ic: 'probar', tit: t('Clóset de pruebas', 'Test closet'), val: CLOSET_ACT ? t('Abierto', 'Open') : '' })
       + (PUBLICA ? '' : filaP({ id: 'yo-ejemplo', ic: 'probar', tit: E.prendas.some(p => p.ejemplo) ? t('Quitar el clóset de ejemplo', 'Remove the sample closet') : t('Cargar un clóset de ejemplo', 'Load a sample closet'), flecha: false }))) : '');
   if ($('yo-pareja')) $('yo-pareja').onclick = panelPareja;
   if (window.Pagos && $('yo-plan-info')) $('yo-plan-info').onclick = () => Pagos.panel(); // 15/12 (pagos.js)
   if ($('yo-avisos')) $('yo-avisos').onclick = panelAvisos;
   if ($('yo-vercomo')) $('yo-vercomo').onclick = panelVerComo; $('yo-modo').onclick = cambiarModo; if ($('yo-letra')) $('yo-letra').onclick = cambiarLetra; if ($('yo-hoyuno')) $('yo-hoyuno').onclick = async () => { E.perfil = E.perfil || {}; E.perfil.hoyUno = E.perfil.hoyUno !== true; await guardar(); programarNube(); E.hoyIdx = 0; E.propuestas = []; /* 15/12 (cambio 12: que se pueda cambiar después): Hoy se rehace con uno o con varios */ pintarPanelYo(); }; $('yo-ciudad').onclick = panelCiudad; $('yo-idioma').onclick = panelIdioma; $('yo-privacidad').onclick = panelPrivacidad; $('yo-ayuda').onclick = abrirAyuda; $('yo-plan-info').onclick = panelPlan;
-  if ($('yo-closet')) $('yo-closet').onclick = () => { const otro = CLOSET_ACT ? '' : 'pruebas'; try { localStorage.setItem('tc_closet', otro); } catch (e) { } location.href = location.pathname + '?repaso=0&pantalla=closet'; };
+  if ($('yo-closet')) $('yo-closet').onclick = panelPruebas; // 18/12 (antes cambiaba de clóset al momento)
   if ($('yo-ejemplo')) $('yo-ejemplo').onclick = () => E.prendas.some(p => p.ejemplo) ? quitarEjemplo() : cargarEjemplo();
   if ($('yo-intercambio')) $('yo-intercambio').onclick = () => intercambiarClosets().catch(e => { avisarFallo('intercambio', e); toast(t('No se ha podido. No se ha cambiado nada.', 'It did not work. Nothing was changed.')); });
 }
@@ -4104,6 +4116,150 @@ async function intercambiarClosets() {
   toast(t(`Hecho: ${dentro.length} prendas en Mi ropa y ${fuera.length} en Pruebas`, `Done: ${dentro.length} garments in My clothes and ${fuera.length} in Test`));
   setTimeout(() => { location.href = location.pathname + '?repaso=0&pantalla=closet'; }, 1600);
 }
+/* ---------- 18/12 (Sheila, 4480/4484/4487): el clóset de pruebas de las socias ----------
+   Sheila: «clonar mi clóset… a un centro de control de pruebas para poder entrenar a la app… donde yo pueda descartar cualquier cosa y ir encontrando errores pero sin
+   tocar mi clóset» (4480); «mi clóset sí puede aprender de las pruebas, pero como un usuario normal» (4484); «subir prendas de todo tipo… para verificar que la app es
+   capaz de reconocer todo tipo de prendas» (4487). Amplía el «Pruebas» de la 0.53 (su base tucloset-pruebas en el móvil): con la cuenta de una socia se guarda aparte
+   en el servidor (api() manda /api/datos y /api/foto/ con ?c=pruebas: tabla datos_pruebas y fotos pruebas/<cuenta>/), así que subir pasa por el recorte, la foto de
+   catálogo y la clasificación como en cualquier cuenta, y lo que se descarta, se cambia, se marca o se pone en pruebas va al documento de pruebas, nunca al de verdad.
+   Lo que no es del clóset (permisos, avisos, pareja, encuesta, uso, sesión, cuenta) no sale de pruebas. Ajustes › Para probar › Clóset de pruebas: «Copia de mi
+   clóset» o «Empezar vacío» (y «Seguir» si ya hay uno); dentro, «Volver a mi clóset», «Rehacer la copia» y «Vaciar pruebas». Lo que borra pregunta y deja 8 s para
+   «Deshacer». Arriba, una franja fija con «Volver a mi clóset»; en cada look (Hoy, ideas y looks guardados) y en cada ficha, «Esto está mal», que va a
+   POST /api/pruebas/informe (lo saca herramientas/informes-pruebas.mjs) ---------- */
+let pruebasOcupado = false;
+const pruebasCuenta = () => { if (!NUBE || LS.get('tc_admin') !== '1') return false; try { return !!JSON.parse(LS.get('tc_cuenta') || 'null')?.token; } catch (e) { return false; } };
+const prendasTxt = n => `${n} ${n === 1 ? t('prenda', 'garment') : t('prendas', 'garments')}`;
+const irA = closet => { try { localStorage.setItem('tc_closet', closet); } catch (e) { } location.href = location.pathname + '?repaso=0&pantalla=closet'; };
+// lo de pruebas de este móvil: las claves «@pruebas» y, si conBase, su base (tucloset-pruebas). soloSiCuenta: solo si estuvo en la cuenta (vaciarMovil)
+async function olvidarPruebasLocal(conBase, soloSiCuenta) {
+  let ks = []; try { ks = Object.keys(localStorage).filter(k => k.endsWith('@pruebas')); } catch (e) { }
+  if (soloSiCuenta && !ks.length) return; ks.forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
+  if (!conBase) return;
+  if (CLOSET_ACT === 'pruebas') { BD.parar(true); BD.cerrar(); }
+  await new Promise(res => { try { const q = indexedDB.deleteDatabase('tucloset-pruebas'); q.onsuccess = q.onerror = () => res(); q.onblocked = () => setTimeout(res, 1500); } catch (e) { res(); } });
+}
+// lo que hay en pruebas: en este móvil (prendas de su base) y en la cuenta (GET /api/pruebas/estado)
+async function estadoPruebas() {
+  let local = CLOSET_ACT === 'pruebas' ? E.prendas.filter(p => !p.ejemplo).length : 0, srv = null;
+  if (CLOSET_ACT !== 'pruebas') try { const db = await kvAbrir('tucloset-pruebas'); local = await new Promise(res => { const q = db.transaction('kv', 'readonly').objectStore('kv').get('prendas'); q.onsuccess = () => res((q.result || []).filter(p => !p.ejemplo).length); q.onerror = () => res(0); }); db.close(); } catch (e) { }
+  if (pruebasCuenta()) try { const r = await api('/api/pruebas/estado', { tiempo: 15000 }); if (r.ok) srv = await r.json(); } catch (e) { }
+  return { local, srv, hay: !!(srv?.hay || local), n: srv?.hay ? srv.prendas : local };
+}
+// «Deshacer» de lo que borra: el aviso sale 8 s y, si no se toca, se hace
+const conDeshacer = texto => new Promise(res => { let fin = false; const tm = setTimeout(() => { if (!fin) { fin = true; res(true); } }, 8000);
+  toast(texto, [t('Deshacer', 'Undo'), () => { if (fin) return; fin = true; clearTimeout(tm); res(false); setTimeout(() => toast(t('No se ha cambiado nada', 'Nothing was changed')), 50); }]); });
+async function panelPruebas() {
+  const dentro = CLOSET_ACT === 'pruebas', conCuenta = pruebasCuenta();
+  const cap = abrirPanel(t('Clóset de pruebas', 'Test closet'), `<div id="pr-panel"><p class="pn-nota">${t('Un momento…', 'One moment…')}</p></div>`);
+  const est = await estadoPruebas(); if (!cap.isConnected) return;
+  const nota = conCuenta ? (dentro ? t('Lo que haces aquí no cambia tu clóset.', 'What you do here does not change your closet.') : t('Lo que hagas en pruebas no cambia tu clóset.', 'What you do in testing does not change your closet.')) : t('Sin cuenta, solo en este móvil.', 'Without an account, on this phone only.');
+  const filas = dentro ? filaP({ id: 'pr-volver', ic: 'salir', tit: t('Volver a mi clóset', 'Back to my closet') })
+      + (conCuenta ? filaP({ id: 'pr-rehacer', ic: 'percha', tit: t('Rehacer la copia', 'Copy my closet again') }) + filaP({ id: 'pr-vaciar', ic: 'borrar', tit: t('Vaciar pruebas', 'Empty the test closet'), rojo: true }) : '')
+    : (est.hay ? filaP({ id: 'pr-seguir', ic: 'probar', tit: t('Seguir con el de pruebas', 'Continue with the test closet'), val: prendasTxt(est.n) }) : '')
+      + (conCuenta ? filaP({ id: 'pr-copia', ic: 'percha', tit: t('Copia de mi clóset', 'Copy of my closet'), val: prendasTxt(E.prendas.filter(p => !p.ejemplo).length) }) + filaP({ id: 'pr-vacio', ic: 'subir', tit: t('Empezar vacío', 'Start empty') })
+        : est.hay ? '' : filaP({ id: 'pr-seguir', ic: 'probar', tit: t('Entrar', 'Enter') }));
+  $('pr-panel').innerHTML = grupoP('', filas, nota);
+  const en = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  en('pr-volver', volverAMiCloset); en('pr-seguir', entrarPruebas); en('pr-copia', () => empezarPruebas('copia', est)); en('pr-vacio', () => empezarPruebas('vacio', est));
+  en('pr-rehacer', () => empezarPruebas('copia', est)); en('pr-vaciar', () => vaciarPruebas(est));
+}
+async function entrarPruebas() { if (cuenta()) { clearTimeout(nubeT); await subirNube().catch(() => { }); } irA('pruebas'); }
+async function volverAMiCloset() {
+  document.querySelectorAll('[data-prvolver]').forEach(b => { b.disabled = true; });
+  if (CLOSET_ACT && cuenta()) { clearTimeout(nubeT); await subirNube().catch(() => { }); } // lo último de pruebas, a su sitio; si no hay red, se sube la próxima vez
+  irA('');
+}
+// «Copia de mi clóset», «Empezar vacío» y «Rehacer la copia»: el servidor rehace el documento de pruebas (la copia sale de lo guardado en la cuenta, que antes se pone
+// al día) y borra las fotos de pruebas; en este móvil se borra la base de pruebas y se entra: al abrir, bajarNube trae la copia entera (su «reinicio» es nuevo)
+async function empezarPruebas(modo, est) {
+  if (pruebasOcupado) return;
+  if (est?.hay) {
+    if (!await confirmar(modo === 'copia' ? t('¿Copiar tu clóset de nuevo?', 'Copy your closet again?') : t('¿Empezar las pruebas vacías?', 'Start the test closet empty?'),
+      t(`Se borra lo que hay en pruebas (${prendasTxt(est.n)}). Tu clóset no cambia.`, `What is in the test closet is deleted (${prendasTxt(est.n)}). Your closet does not change.`), modo === 'copia' ? t('Copiar', 'Copy') : t('Empezar', 'Start'))) return;
+    if (!await conDeshacer(t('Las pruebas se borran en unos segundos', 'The test closet is cleared in a few seconds'))) return;
+  }
+  pruebasOcupado = true; toast(modo === 'copia' ? t('Copiando tu clóset…', 'Copying your closet…') : t('Preparando el clóset vacío…', 'Preparing an empty closet…'));
+  try {
+    if (CLOSET_ACT !== 'pruebas') { await subirNube().catch(() => { }); if (modo === 'copia' && E.nube.estado === 'error') throw new Error('sin red'); }
+    INTERCAMBIO = true; clearTimeout(nubeT); if (nubeEnCurso) await nubeEnCurso.catch(() => { }); // nada más se sube de este clóset mientras se cambia
+    const r = await api('/api/pruebas/empezar', { method: 'POST', json: { modo }, tiempo: 30000 }); if (!r.ok) throw new Error('empezar ' + r.status);
+    await olvidarPruebasLocal(true); irA('pruebas');
+  } catch (e) { INTERCAMBIO = false; pruebasOcupado = false; toast(t('No se ha podido. Tu clóset no ha cambiado.', 'It did not work. Your closet has not changed.')); }
+}
+async function vaciarPruebas(est) {
+  if (pruebasOcupado) return;
+  if (!await confirmar(t('¿Vaciar las pruebas?', 'Empty the test closet?'), t(`Se borran ${prendasTxt(est?.n || 0)}, sus fotos y lo aprendido en pruebas. Tu clóset no cambia.`, `${prendasTxt(est?.n || 0)}, their photos and what was learnt in testing are deleted. Your closet does not change.`), t('Vaciar', 'Empty'))) return;
+  if (!await conDeshacer(t('Las pruebas se vacían en unos segundos', 'The test closet is emptied in a few seconds'))) return;
+  pruebasOcupado = true;
+  try {
+    INTERCAMBIO = true; clearTimeout(nubeT); if (nubeEnCurso) await nubeEnCurso.catch(() => { });
+    const r = await api('/api/pruebas', { method: 'DELETE', tiempo: 30000 }); if (!r.ok) throw new Error('vaciar ' + r.status);
+    await olvidarPruebasLocal(true); irA('');
+  } catch (e) { INTERCAMBIO = false; pruebasOcupado = false; toast(t('No se ha podido vaciar. Inténtalo con conexión.', 'Could not empty it. Try with a connection.')); }
+}
+// «Esto está mal»: en Hoy, junto a «Me lo pongo»; en las ideas y los looks guardados, con las opciones del look; en la ficha, arriba. Solo en pruebas con la cuenta
+const IC_MAL = '<svg class="pr-mal-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3.5"/><path d="M6 4.5h11.5l-2.6 4.2 2.6 4.3H6"/></svg>';
+const MAL_TXT = () => t('Esto está mal', 'This is wrong');
+function ponerBotonesMal() {
+  if (!enPruebasNube()) return;
+  const a = `data-prmal aria-label="${MAL_TXT()}" title="${MAL_TXT()}"`;
+  const pie = $('at-hoy') && document.querySelector('#p-hoy .at-pie'); if (pie && !pie.querySelector('[data-prmal]')) pie.insertAdjacentHTML('beforeend', `<button type="button" class="pr-mal pr-mal-hoy" ${a.replace('data-prmal', 'data-prmal="hoy"')}>${IC_MAL}</button>`);
+  const gr = document.querySelector('#at-look .at-acc-pal'); if (gr && !gr.querySelector('[data-prmal]')) gr.insertAdjacentHTML('beforeend', `<button type="button" class="at-ib pr-mal" ${a.replace('data-prmal', 'data-prmal="look"')}><span class="at-ib-c">${IC_MAL}</span><span class="at-ib-t" aria-hidden="true">${t('Está mal', 'Wrong')}</span></button>`);
+  const der = document.querySelector('#at-ficha .at-der2'); if (der && !der.querySelector('[data-prmal]')) der.insertAdjacentHTML('afterbegin', `<button type="button" class="at-ico pr-mal" ${a.replace('data-prmal', 'data-prmal="prenda"')}>${IC_MAL}</button>`);
+}
+// la nota del juez del motor para un look, como juezDe de at.js (copia: aquel vive dentro de at.js)
+const juezMal = (ps, plan) => { try {
+  const o = { tiempo: E.tiempo?.t != null ? E.tiempo : { t: 18, max: 21, min: 12 }, plan: plan || 'Diario', perfil: E.perfil, hoy: hoyISO(), hora: new Date().getHours(), prendas: activas() }, K = { Abajo: 'abajo', Vestidos: 'vestido', Abrigo: 'capa', Calzado: 'calzado', Bolsos: 'bolso' };
+  for (const p of ps) { if (p.muestra) continue; if (p.tipo === 'Arriba') { if (esCapa(p) && !o.capa) o.capa = p; else if (!o.arriba) o.arriba = p; else if (!o.base_interior) o.base_interior = p; } else if (p.tipo === 'Accesorios') { if (!o.accesorio) o.accesorio = p; } else if (K[p.tipo] && !o[K[p.tipo]]) o[K[p.tipo]] = p; }
+  if (o.capa && !o.arriba) { o.arriba = o.capa; delete o.capa; }
+  const j = Motor.juzgar(o); return { nota: Math.round(j.nota * 100) / 100, duros: (j.veto?.duros || []).slice(0, 8).map(d => typeof d === 'string' ? d : String(d?.id || d?.regla || JSON.stringify(d)).slice(0, 80)) }; } catch (e) { return null; } };
+// lo que se sabe del look que se ve: ocasión, plan, temperatura, prendas (ids y nombres), fórmula y nota
+function datosLookMal(desde) {
+  let ids = [], oc = null, sub = null, formula = null, nota = null, cual = desde;
+  const clave = l => (l || []).slice().sort().join(','), ocDe = x => x?.c?.ocasion || x?.ocasion || null, fId = f => f && typeof f === 'object' ? f.id || null : f || null;
+  if (desde === 'hoy') { const pr = (E.propuestas || [])[E.hoyIdx || 0]; if (pr) { ids = [...pr.ids]; oc = pr.tipo === 'con' ? pr.ocasion : ocDe(pr) || (E.plan !== 'Todos' ? E.plan : null); formula = fId(pr.formula); nota = pr.nota ?? null; cual = 'hoy-' + (pr.tipo || ''); }
+    const ev = eventoAhora(); sub = ev && ev.oc === oc ? subPlan(ev) : null; }
+  else { ids = [...document.querySelectorAll('#at-look .at-centro [data-ficha]')].map(b => b.dataset.ficha); const k = clave(ids), igual = x => x?.ids && clave(x.ids) === k;
+    const c = (E.conjuntos || []).find(igual), pr = [...(E.propuestas || []), ...(E.generados || []), ...(E.ideas || [])].find(igual), h1 = document.querySelector('#at-look .at-h1')?.textContent || '';
+    oc = c?.ocasion || ocDe(pr) || OCASIONES.find(o => h1.startsWith(ocNombre(o))) || null; formula = fId(pr?.formula); nota = pr?.nota ?? null; cual = c ? 'look-guardado' : 'idea'; sub = pr?.sub || pr?.ev?.sub || E.ideaSub?.[oc] || null; }
+  const ps = [...new Set(ids)].map(P).filter(Boolean), j = juezMal(ps, oc);
+  return { pantalla: cual, oc, sub, t: E.tiempo?.t ?? null, ids: ps.map(p => p.id), nombres: ps.map(p => p.nombre || ''), tipos: ps.map(p => p.tipo || ''), formula, nota, notaJuez: j?.nota ?? null, vetos: j?.duros || [] };
+}
+// lo que dijo el clasificador de la prenda (como está ahora en su ficha) y el id de su foto; nunca la foto
+function datosPrendaMal() {
+  const id = $('at-ficha')?.dataset.id, p = P(id); if (!p) return null; let f = {}; try { f = Motor.ficha(p) || {}; } catch (e) { }
+  return { id, nombre: p.nombre || '', tipo: p.tipo || '', subtipo: f.subtipo_real || f.subtipo || null, x: p.x || null, color: p.color || '', color2: p.color2 || null, estampado: p.estampado || null, estacion: p.estacion || '', manga: p.manga || null, detalles: p.detalles || [], clasificada: !!p.clas, foto: p.conCat || p.cat ? id + '-c' : p.foto ? id : null };
+}
+function abrirEstaMal(b) {
+  const prenda = b.dataset.prmal === 'prenda', d = prenda ? datosPrendaMal() : datosLookMal(b.dataset.prmal === 'hoy' ? 'hoy' : 'look');
+  if (!d || (!prenda && !d.ids.length)) return toast(t('No se ha encontrado el look', 'Look not found'));
+  const de = prenda ? escH(d.nombre) : `${escH(d.oc ? ocNombre(d.oc) : t('Look', 'Look'))} · ${d.nombres.map(escH).join(', ')}`;
+  const QUE = [['nombre', t('Nombre', 'Name')], ['tipo', t('Tipo', 'Type')], ['color', t('Color', 'Colour')], ['estacion', t('Estación', 'Season')], ['otro', t('Otro', 'Other')]];
+  abrirPanel(MAL_TXT(), `<div class="pr-mal-p"><p class="pr-mal-de">${de}</p>${prenda ? `<fieldset class="pr-mal-que"><legend>${t('Qué está mal', 'What is wrong')}</legend>${QUE.map(([k, n]) => `<label><input type="checkbox" value="${k}"> ${n}</label>`).join('')}</fieldset>` : ''}
+    <label class="pr-mal-txt"><span>${prenda ? t('Cuéntalo en una frase (opcional)', 'Tell us in one sentence (optional)') : t('¿Qué está mal?', 'What is wrong?')}</span><textarea rows="3" maxlength="300"></textarea></label>
+    <button type="button" class="boton" data-prmalenviar>${t('Enviar', 'Send')}</button></div>`, cap => {
+    const bt = cap.querySelector('[data-prmalenviar]');
+    bt.onclick = async () => {
+      const texto = cap.querySelector('textarea').value.trim().slice(0, 300), mal = [...cap.querySelectorAll('.pr-mal-que input:checked')].map(i => i.value);
+      if (prenda ? !mal.length && !texto : !texto) return toast(prenda ? t('Marca qué está mal', 'Tick what is wrong') : t('Escribe qué está mal', 'Write what is wrong'));
+      bt.disabled = true;
+      const r = await api('/api/pruebas/informe', { method: 'POST', json: { tipo: prenda ? 'prenda' : 'look', d: { ...d, mal, texto } }, tiempo: 15000 }).catch(() => null);
+      if (!r?.ok) { bt.disabled = false; return toast(t('No se ha podido enviar. Inténtalo de nuevo.', 'Could not send it. Try again.')); }
+      cap.remove(); toast(t('Enviado: gracias', 'Sent: thank you'));
+    };
+  });
+}
+// al abrir en pruebas: la franja de arriba, los botones «Esto está mal» y sus clics
+function iniciarPruebas() {
+  document.documentElement.classList.toggle('pruebas', CLOSET_ACT === 'pruebas');
+  document.addEventListener('click', e => { if (e.target.closest('[data-prvolver]')) { e.preventDefault(); volverAMiCloset(); return; } const b = e.target.closest('[data-prmal]'); if (b) abrirEstaMal(b); });
+  if (CLOSET_ACT !== 'pruebas') return;
+  if (!$('pr-franja')) $('app')?.insertAdjacentHTML('afterbegin', `<aside class="pr-franja" id="pr-franja" aria-label="${t('Clóset de pruebas', 'Test closet')}"><span class="pr-franja-t">${t('Clóset de pruebas', 'Test closet')}</span><button type="button" class="pr-franja-b" data-prvolver>${t('Volver a mi clóset', 'Back to my closet')}</button></aside>`);
+  if (!enPruebasNube()) return;
+  const mo = new MutationObserver(ponerBotonesMal); ['p-hoy', 'p-look', 'p-ficha'].forEach(id => { if ($(id)) mo.observe($(id), { childList: true, subtree: true }); }); ponerBotonesMal();
+  if (!LS.get('tc_nube_ver')) setTimeout(() => toast(t('Trayendo el clóset de pruebas…', 'Bringing the test closet…')), 600); // la primera vez, mientras baja la copia
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciarPruebas, { once: true }); else iniciarPruebas();
 // 08/11 (Gabriela: «la parte de Yo creo que tiene muchas cosas que tienen poco que ver, como mezclando ajustes de la app con cosas del usuario como medidas,
 // colorimetría, avatar y esas cosas… estudia la mejor forma de distribuirlos»): Yo queda para lo tuyo (tu clóset, silueta, estilo, colores, medidas y fotos,
 // avatar) y los ajustes de la app pasan a su propia pantalla, detrás del engranaje de arriba a la derecha, como en Instagram o Zara. Lo que se abre desde
@@ -5202,7 +5358,7 @@ function entrada(q) { // las puertas del 129 se abren al entrar; un toque la sal
   try { const dia = new Date().toISOString().slice(0, 10); if (cuenta() && window.top === window && LS.get('tc_uso_dia') !== dia) { LS.set('tc_uso_dia', dia); api('/api/uso', { method: 'POST', tiempo: 10000 }).catch(() => { }); } } catch (e) { }
   if (!NUBE) ['a-correo', 'a-clave', 'a-clave2'].forEach(id => $(id).closest('label').hidden = true);
   document.querySelector('#p-closet .mc-cab')?.insertAdjacentHTML('beforeend', `<div class="cl-cambio">${['', 'pruebas'].map(k => `<button class="${k === CLOSET_ACT ? 'on' : ''}" data-cambio="${k}">${k ? t('Pruebas', 'Test') : t('Mi ropa', 'My clothes')}</button>`).join('')}</div>`); // 0.54 botón provisional (Sheila, 22/10: «me puedes crear un botón provisional»)
-  document.addEventListener('click', e => { const b = e.target.closest('[data-cambio]'); if (!b || b.dataset.cambio === CLOSET_ACT) return; try { localStorage.setItem('tc_closet', b.dataset.cambio); } catch (er) { } location.href = location.pathname + '?repaso=0&pantalla=closet'; });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-cambio]'); if (!b || b.dataset.cambio === CLOSET_ACT) return; if (b.dataset.cambio === 'pruebas') entrarPruebas(); else volverAMiCloset(); }); // 18/12: como «Seguir» y «Volver a mi clóset» (lo de este clóset se sube antes de cambiar)
   { const l = +new URLSearchParams(location.search).get('lema'); const t = LEMAS[l - 1]; if (t) $('p-inicio').querySelector('.lema .t').textContent = t; bordar(); }
   const q = new URLSearchParams(location.search);
   for (const k of Object.keys(DIS)) if (DIS[k].vals.includes(q.get(k))) DIS_URL[k] = q.get(k);

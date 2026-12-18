@@ -5,7 +5,7 @@
    está el conjunto completo… queda muy ajustado, tiene que quedar más holgado»: todo look en baldosa lleva 24 px de aire arriba y abajo.
    Solo actúa con ?propuesta=atelier (o ?ver=atelier una vez): sin ella, la app no cambia. */
 if (AT) (() => {
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.382'; document.head.append(l);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.385'; document.head.append(l);
   document.documentElement.classList.add('at');
   // 20/11 (Gabriela, panel: «sigue saliendo el cuadro que encierra el botón del avatar»): en el iPhone, tocar un botón no lo enfoca y, cuando la pantalla se vuelve a
   // pintar y la app le devuelve el foco (En pareja, E.parFoco), Safari le pone el marco del teclado. Con el dedo o el ratón, sin marco (at.css); con el teclado, vuelve
@@ -2420,10 +2420,12 @@ if (AT) (() => {
     };
   }
 
+  // 18/12 (Gabriela, panel: «en inspírate pon recrea look y inspírate en… porque como está puesto está confuso»): los dos botones se llaman «Recrear un look» e
+  // «Inspírate en…», como sus pantallas (antes, «Con una foto mía» y «Con un estilo»)
   // 15/12 (cambio 5): «Inspírate» elige entre recrear un look de una foto suya y los looks de un estilo; cada uno abre lo de siempre
   function abrirInspElige() {
     const bot = (k, tit, sub, pro) => `<button class="at-insp-op" data-insop="${k}"><span class="at-insp-op-t">${tit}${pro ? '<span class="dg-pro">Pro</span>' : ''}</span><span class="at-insp-op-s">${sub}</span></button>`;
-    const pan = abrirPanel(t('Inspírate', 'Get inspired'), `<div class="at-insp-ops">${bot('foto', t('Con una foto mía', 'With a photo of mine'), t('Sube un look que te guste y se recrea con tu ropa.', 'Upload a look you like and it’s recreated with your clothes.'))}${bot('estilo', t('Con un estilo', 'With a style'), t('Elige una referencia y verás looks con tu ropa.', 'Pick a reference and see looks with your clothes.'), planDemo() !== 'pro')}</div>`,
+    const pan = abrirPanel(t('Inspírate', 'Get inspired'), `<div class="at-insp-ops">${bot('foto', t('Recrear un look', 'Recreate a look'), t('Sube un look que te guste y se recrea con tu ropa.', 'Upload a look you like and it’s recreated with your clothes.'))}${bot('estilo', t('Inspírate en…', 'Get inspired by…'), t('Elige una referencia y verás looks con tu ropa.', 'Pick a reference and see looks with your clothes.'), planDemo() !== 'pro')}</div>`,
       p => p.addEventListener('click', e => { const b = e.target.closest('[data-insop]'); if (!b) return; p.remove(); return b.dataset.insop === 'foto' ? abrirRecrear() : abrirInspira(); }));
     pan.querySelector('[data-insop]')?.focus({ preventScroll: true });
   }
