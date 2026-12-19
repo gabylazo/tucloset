@@ -370,7 +370,7 @@ const Motor = (() => {
 
   /* ---------- 4. los campos del look ---------- */
   // 16/11 (Sheila, 2432: su bikini en los looks de playa): «bano» es el bañador o el bikini que va debajo en las fórmulas de playa (PLA-01 y PLA-02), solo en «Tu viaje»
-  const TRAJE_SUB = new Set(['E1', 'E2', 'E3', 'E4', 'E5']); // 18/11: los planes en los que un hombre va con americana
+  const TRAJE_SUB = new Set(['E1', 'E2', 'E3', 'E4', 'E5', 'F_feria']); // 19/12 (Moda, FE-H1): en la Feria de Abril, americana y camisa son lo mínimo // 18/11: los planes en los que un hombre va con americana
   const PIEZAS = ['arriba', 'base_interior', 'abajo', 'vestido', 'capa', 'calzado', 'bolso', 'accesorio', 'bano'];
   const FECHAS = new Map(), msDe = s => { let v = FECHAS.get(s); if (v === undefined) { v = Date.parse(s); FECHAS.set(s, v); } return v; }; // 20/11: Date.parse una vez por fecha
   const diasDesde = (iso, hoy) => Math.round((msDe(hoy) - msDe(iso)) / 864e5);
