@@ -5,7 +5,7 @@
    está el conjunto completo… queda muy ajustado, tiene que quedar más holgado»: todo look en baldosa lleva 24 px de aire arriba y abajo.
    Solo actúa con ?propuesta=atelier (o ?ver=atelier una vez): sin ella, la app no cambia. */
 if (AT) (() => {
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.389'; document.head.append(l);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'at.css?v=0.390'; document.head.append(l);
   document.documentElement.classList.add('at');
   // 20/11 (Gabriela, panel: «sigue saliendo el cuadro que encierra el botón del avatar»): en el iPhone, tocar un botón no lo enfoca y, cuando la pantalla se vuelve a
   // pintar y la app le devuelve el foco (En pareja, E.parFoco), Safari le pone el marco del teclado. Con el dedo o el ratón, sin marco (at.css); con el teclado, vuelve
@@ -409,7 +409,7 @@ if (AT) (() => {
     const m = Math.round((Math.max(f.tmin ?? 5, 5) + Math.min(f.tmax ?? 28, 28)) / 2), tiempos = [w, ...(Math.abs(m - w.t) >= 4 ? [{ t: m, max: m + 3, min: m - 6 }] : [])];
     const a = estilo ? [estilo, '', '', '', [estilo]] : null, FS = a ? FSM() : null, perfil = a ? { ...(E.perfil || {}), estilos: [estilo] } : E.perfil, tope = a ? 99 : 6;
     // de su misma categoría solo entra ella (si no, el motor prueba antes otras parejas y la elegida casi no llega)
-    const pool = activas().filter(x => x.id === p.id || Motor.ficha(x).cat !== f.cat), vistos = new Set(), out = [];
+    const pool = activas().filter(x => x.id === p.id || (x.estado !== 'lavar' && Motor.ficha(x).cat !== f.cat)), vistos = new Set(), out = []; // 20/12: sin la ropa sucia
     // 08/11: si con su ropa solo salen looks a los que les falta una capa (la camiseta blanca del clóset de ejemplo: «Con tu ropa aún no sale un look» mientras Hoy
     // la enseñaba con su nota), se enseñan esos, como en Hoy, con la nota de la capa que falta
     const buscar = casiVale => { for (const tiempo of tiempos) { if (out.length >= 2) break;
@@ -434,7 +434,7 @@ if (AT) (() => {
      Su ficha sigue a un toque, arriba del panel ---------- */
   const K_JUEZ = { Abajo: 'abajo', Vestidos: 'vestido', Abrigo: 'capa', Calzado: 'calzado', Bolsos: 'bolso' };
   const juezDe = (ps, plan) => {
-    const o = { tiempo: E.tiempo?.t != null ? E.tiempo : { t: 18, max: 21, min: 12 }, plan: plan || 'Diario', perfil: E.perfil, hoy: hoyISO(), hora: new Date().getHours(), prendas: activas() }; // 10/12: con su clóset, el juez cuenta lo aprendido de ella (motor.js, juzgar)
+    const o = { tiempo: E.tiempo?.t != null ? E.tiempo : { t: 18, max: 21, min: 12 }, plan: plan || 'Diario', perfil: E.perfil, hoy: hoyISO(), hora: new Date().getHours(), prendas: limpias() }; // 10/12: con su clóset, el juez cuenta lo aprendido de ella (motor.js, juzgar)
     for (const p of ps) { if (p.muestra) continue;
       if (p.tipo === 'Arriba') { if (esCapa(p) && !o.capa) o.capa = p; else if (!o.arriba) o.arriba = p; else if (!o.base_interior) o.base_interior = p; }
       else if (p.tipo === 'Accesorios') { if (!o.accesorio) o.accesorio = p; }
@@ -461,7 +461,7 @@ if (AT) (() => {
     const resto = ps.filter(x => x.id !== id && !x.muestra);
     // solo cuentan los vetos que trae la prenda nueva: los que ya tenía el look (p. ej. «falta una capa») no son culpa suya
     const ya = new Set(juezDe(ps, oc).duros.map(v => v.id));
-    const cands = activas().filter(q => q.tipo === p.tipo && q.id !== id && !ps.some(x => x.id === q.id) && urlCat(q) && !sinFoto(q) && (esBano(q) === esBano(p)))
+    const cands = limpias().filter(q => q.tipo === p.tipo && q.id !== id && !ps.some(x => x.id === q.id) && urlCat(q) && !sinFoto(q) && (esBano(q) === esBano(p)))
       .map(q => { const j = juezDe([...resto, q], oc), nuevos = j.duros.filter(v => !ya.has(v.id)), ex = extra ? extra([...resto, q]) : ''; return { q, nota: j.nota, duro: nuevos.length > 0 || !!ex, por: nuevos[0]?.mensaje || ex }; })
       .sort((a, b) => (a.duro - b.duro) || (b.nota - a.nota));
     const celda = x => `<button class="at-cel${conCat(x.q) ? '' : ' sin-cat'}${x.duro ? ' no' : ''}" data-otrapz="${esc(x.q.id)}" aria-label="${esc(x.q.nombre)}${x.duro ? ', ' + (idioma() === 'en' || !x.por ? t('combina menos con este look', 'goes less well with this look') : esc(x.por.replace(/\.$/, '').toLowerCase())) : ''}"><img src="${urlCat(x.q)}" alt=""></button>`;
@@ -497,7 +497,7 @@ if (AT) (() => {
   function anadirPrenda(pr, ps, oc, alHecho) {
     const base = ps.filter(x => !x.muestra), tiene = k => base.some(p => p.tipo === k), abajo = tiene('Abajo') || tiene('Vestidos');
     const fuera = { Calzado: tiene('Calzado'), Abajo: abajo, Vestidos: abajo, Bolsos: tiene('Bolsos') }, ya = new Set(juezDe(base, oc).duros.map(v => v.id));
-    const cands = activas().filter(q => !pr.ids.includes(q.id) && !fuera[q.tipo] && urlCat(q) && !sinFoto(q) && !esBano(q))
+    const cands = limpias().filter(q => !pr.ids.includes(q.id) && !fuera[q.tipo] && urlCat(q) && !sinFoto(q) && !esBano(q))
       .map(q => { const j = juezDe([...base, q], oc), nuevos = j.duros.filter(v => !ya.has(v.id)); return { q, nota: j.nota, duro: nuevos.length > 0, por: nuevos[0]?.mensaje || '' }; });
     const celda = x => `<button class="at-cel${conCat(x.q) ? '' : ' sin-cat'}${x.duro ? ' no' : ''}" data-anpz="${esc(x.q.id)}" aria-label="${esc(x.q.nombre)}${x.duro ? ', ' + (idioma() === 'en' || !x.por ? t('combina menos con este look', 'goes less well with this look') : esc(x.por.replace(/\.$/, '').toLowerCase())) : ''}"><img src="${urlCat(x.q)}" alt=""></button>`;
     const orden = ['Abrigos', ...CATS_ORDEN.filter(c => c !== 'Abrigos')], grupos = orden.map(c => [c, cands.filter(x => catDe(x.q) === c).sort((a, b) => (a.duro - b.duro) || (b.nota - a.nota))]).filter(([, l]) => l.length);
@@ -528,7 +528,7 @@ if (AT) (() => {
   function abrirPrendas(pr, ps, oc, alHecho, alOriginal) {
     const qs = quitables(pr, ps), base = ps.filter(x => !x.muestra), tiene = k => base.some(p => p.tipo === k), abajo = tiene('Abajo') || tiene('Vestidos');
     const fuera = { Calzado: tiene('Calzado'), Abajo: abajo, Vestidos: abajo, Bolsos: tiene('Bolsos') }, ya = new Set(juezDe(base, oc).duros.map(v => v.id));
-    const cands = activas().filter(q => !pr.ids.includes(q.id) && !fuera[q.tipo] && urlCat(q) && !sinFoto(q) && !esBano(q))
+    const cands = limpias().filter(q => !pr.ids.includes(q.id) && !fuera[q.tipo] && urlCat(q) && !sinFoto(q) && !esBano(q))
       .map(q => { const j = juezDe([...base, q], oc), nuevos = j.duros.filter(v => !ya.has(v.id)); return { q, nota: j.nota, duro: nuevos.length > 0, por: nuevos[0]?.mensaje || '' }; });
     const celdaQ = q => `<button class="at-cel at-pr-q${conCat(q) ? '' : ' sin-cat'}" data-qtpz="${esc(q.id)}" aria-label="${t('Quitar', 'Remove')} ${esc(q.nombre.toLowerCase())}"><img src="${urlCat(q) || ''}" alt=""><span class="at-pr-menos" aria-hidden="true">${I.menos}</span></button>`;
     const celdaA = x => `<button class="at-cel${conCat(x.q) ? '' : ' sin-cat'}${x.duro ? ' no' : ''}" data-anpz="${esc(x.q.id)}" aria-label="${t('Añadir', 'Add')} ${esc(x.q.nombre.toLowerCase())}${x.duro ? ', ' + (idioma() === 'en' || !x.por ? t('combina menos con este look', 'goes less well with this look') : esc(x.por.replace(/\.$/, '').toLowerCase())) : ''}"><img src="${urlCat(x.q)}" alt=""></button>`;
@@ -616,8 +616,15 @@ if (AT) (() => {
     // «Subir mis fotos» abre Tus medidas y tus fotos y «Ahora no» no vuelve). perfil.avisoFotos: el día en que salió, o 'no' cuando ya se contestó
     const pfF = E.perfil || {}, avF = EV2 && pfF.alta && E.prendas.length >= 10 && planDemo() === 'pro' && !(pfF.avatar instanceof Blob) && !(pfF.selfie instanceof Blob && pfF.cuerpo instanceof Blob) && (!pfF.avisoFotos || pfF.avisoFotos === hoyISO());
     if (avF && !pfF.avisoFotos) { pfF.avisoFotos = hoyISO(); guardar(); }
+    // 20/12 (Sheila, 4559 y 4564: «se le puede olvidar… mandarle un recordatorio, quizás semanal, de actualizar tu ropa sucia»; «una vez a la semana, cada vez que pasa
+    // una semana de una prenda que hayas marcado como sucia»): a los 7 días de marcarla, una línea en Hoy con «Ya está limpia» (vuelve a los looks) y «Sigue sucia»
+    // (pregunta otra vez a los 7 días). p.suciaD: el día en que se marcó o se volvió a preguntar; a la que estaba sucia de antes se le pone hoy
+    const hoyS = hoyISO(), dS = d => Math.round((new Date(hoyS + 'T12:00') - new Date(d + 'T12:00')) / 864e5); let nuevoS = false;
+    const sucias = avF ? [] : activas().filter(p => { if (p.estado !== 'lavar') return false; if (!p.suciaD) { p.suciaD = hoyS; nuevoS = true; return false; } return dS(p.suciaD) >= 7; });
+    if (nuevoS) guardar();
+    const unaS = sucias.length === 1, avSH = sucias.length ? `<div class="ev2-avf at-sucia" role="group" aria-label="${t('Ropa sucia', 'Laundry')}"><p>${unaS ? t(`«${esc(sucias[0].nombre)}» lleva una semana marcada como sucia.`, `“${esc(sucias[0].nombre)}” has been in the wash for a week.`) : t(`${sucias.length} prendas llevan una semana marcadas como sucias.`, `${sucias.length} garments have been in the wash for a week.`)}</p><button class="at-nueva-t" data-suciaok>${unaS ? t('Ya está limpia', 'It’s clean') : t('Ya están limpias', 'They’re clean')}</button><button class="at-nueva-t ev2-avf-no" data-suciano>${unaS ? t('Sigue sucia', 'Still in the wash') : t('Siguen sucias', 'Still in the wash')}</button></div>` : '';
     const avFH = avF ? `<div class="ev2-avf" role="group" aria-label="${t('Tu avatar', 'Your avatar')}"><p>${t('Ya tienes 10 prendas. Sube tus fotos y verás los looks puestos en tu avatar.', 'You have 10 garments. Add your photos to see your looks on your avatar.')}</p><button class="at-nueva-t" data-avfotos>${t('Subir mis fotos', 'Add my photos')}</button><button class="at-nueva-t ev2-avf-no" data-avfotosno>${t('Ahora no', 'Not now')}</button></div>` : '';
-    pant.innerHTML = `<div class="at-pant">${cab.replace('</header>', ocB + '</header>')}${ocs}${avH}${avFH}<div class="at-hoy" id="at-hoy">${flechas}${figura(ps, W, H, true)}${nota}${mediasNota(ps, oc, pr.ev?.sub || subHoy(oc), w, pr.ev?.hora ? parseInt(pr.ev.hora) : null)}<button class="at-desc" id="at-desc" aria-label="${t('Descartar este look: no volverá a salir', 'Discard this look: it won’t come back')}">${I.cerrar}</button>${conElevar(pr.ids, oc) ? `<button class="at-elevab" id="at-elevab" aria-label="${t('Eleva tu look', 'Elevate your look')}">${IC_ELEVAR}</button>` : ''}</div>
+    pant.innerHTML = `<div class="at-pant">${cab.replace('</header>', ocB + '</header>')}${ocs}${avH}${avFH}${avSH}<div class="at-hoy" id="at-hoy">${flechas}${figura(ps, W, H, true)}${nota}${mediasNota(ps, oc, pr.ev?.sub || subHoy(oc), w, pr.ev?.hora ? parseInt(pr.ev.hora) : null)}<button class="at-desc" id="at-desc" aria-label="${t('Descartar este look: no volverá a salir', 'Discard this look: it won’t come back')}">${I.cerrar}</button>${conElevar(pr.ids, oc) ? `<button class="at-elevab" id="at-elevab" aria-label="${t('Eleva tu look', 'Elevate your look')}">${IC_ELEVAR}</button>` : ''}</div>
       <div class="at-pie"><button class="at-fav${fav ? ' on' : ''}" id="at-fav" aria-pressed="${fav}" aria-label="${t('Favorito', 'Favourite')}">${I.corazon}</button><button class="at-btn${puesto ? ' hecho' : ''}" id="at-pongo" aria-pressed="${puesto}">${puesto ? t('Puesto hoy', 'Worn today') : t('Me lo pongo', 'I’ll wear it')}</button>${botonPuesto(ps)}${pr.orig ? `<button class="at-volver" id="at-orig" aria-label="${t('Volver al look que te propuse', 'Back to the suggested look')}" title="${t('Volver al look original', 'Back to the original look')}">${I.deshacer}</button>` : ''}</div></div>`;
     // el look ocupa el hueco que de verdad queda entre la cabecera y el botón (en cada móvil es distinto)
     const z = $('at-hoy'), ajustar = () => { const fig = z.querySelector('.at-look'); if (!fig || !z.clientHeight) return;
@@ -629,6 +636,10 @@ if (AT) (() => {
     if (av) { pant.querySelector('[data-nuevano]').onclick = async () => { if (av.viaje) av.viaje.nuevaNo = 1; else { const a = E.agenda[av.d]; a.nuevaNo = { ...(a.nuevaNo || {}), [av.ev.id]: 1 }; } await guardar(); programarNube(); pintarHoy(); };
       pant.querySelector('[data-nuevaver]').onclick = async e => { if (!av.viaje) { Object.assign(E.cal, { dia: av.d, ev: av.ev.id, cambia: true, idea: av.idea, mios: false, form: null }); E.lkTab = 'cal'; E.lkTocado = true; return ir('looks'); }
         const b = e.currentTarget; b.disabled = true; b.textContent = t('Rehaciendo la maleta…', 'Repacking…'); const cambia = await rehacerUno(av.viaje); toast(cambia ? t('Maleta rehecha con tu ropa nueva', 'Suitcase repacked with your new clothes') : t('Tu maleta sigue igual: la ropa nueva no la mejora', 'Your suitcase stays the same')); pintarHoy(); }; }
+    if (sucias.length) { const ids = sucias.map(p => p.id), antes = sucias.map(p => [p, p.estado, p.suciaD]);
+      pant.querySelector('[data-suciaok]').onclick = async () => { sucias.forEach(p => { p.estado = ''; delete p.suciaD; }); E.propuestas = []; await guardar(); programarNube(); pintarHoy();
+        toast(unaS ? t('De vuelta a tus looks', 'Back in your looks') : t(`${ids.length} prendas de vuelta a tus looks`, `${ids.length} garments back in your looks`), [t('Deshacer', 'Undo'), async () => { antes.forEach(([p, e, d]) => { p.estado = e; p.suciaD = d; }); E.propuestas = []; await guardar(); programarNube(); pintarHoy(); }]); };
+      pant.querySelector('[data-suciano]').onclick = async () => { sucias.forEach(p => { p.suciaD = hoyS; }); await guardar(); programarNube(); pintarHoy(); }; }
     if (avF) { const fin = async () => { E.perfil.avisoFotos = 'no'; await guardar(); programarNube(); pintarHoy(); };
       pant.querySelector('[data-avfotosno]').onclick = fin; pant.querySelector('[data-avfotos]').onclick = async () => { await fin(); panelDiagFotos(); }; }
     const be = $('at-elevab'); if (be) be.onclick = () => abrirElevar(pr.ids, oc, nuevos => { const antes = [...pr.ids]; pr.ids = [...pr.ids, ...nuevos]; alPlanDeHoy(pr, pr.ids); trasElevar(antes, pr.ids, oc); pintarHoy(); $('at-elevab')?.focus({ preventScroll: true }); }); // 16/11, «Eleva tu look»: lo que añade se queda en el look de hoy
@@ -738,7 +749,9 @@ if (AT) (() => {
     if (E.perfil?.alta) setTimeout(preguntarPrimerDia, 400); // 04/11: se entra por el clóset
     const todas = verPrendas(), cats = catsVer(todas);
     if (!cats.includes(E.filtro)) E.filtro = 'Todo';
-    rejCats().innerHTML = cats.map(c => `<button class="${c === E.filtro ? 'activo' : ''}" data-filtro="${c}"${c === E.filtro ? ' aria-current="true"' : ''}>${catTxt(c)}${DOS}</button>`).join('');
+    // 20/12 (Sheila, 4561: «cuando entres a cada sección tengas la cantidad de prendas que tienes de cada tipo… si veo el número de las que ya tengo, puedo tener más claro lo que quiero»)
+    const nPorCat = c => c === 'Todo' ? todas.length : todas.filter(p => catVer(p) === c).length;
+    rejCats().innerHTML = cats.map(c => `<button class="${c === E.filtro ? 'activo' : ''}" data-filtro="${c}"${c === E.filtro ? ' aria-current="true"' : ''}>${catTxt(c)}<span class="at-n">${nPorCat(c)}</span>${DOS}</button>`).join('');
     deslizable(rejCats());
     const subs = E.filtro === 'Todo' ? [] : [...new Map(todas.filter(p => catVer(p) === E.filtro).map(subCloset).filter(Boolean)).entries()].sort((x, y) => x[0].localeCompare(y[0]));
     if (E.subF && E.subF.c !== E.filtro) E.subF = null; // al cambiar de categoría, el tipo se quita
@@ -746,7 +759,7 @@ if (AT) (() => {
     let fs = $('at-subcats'); if (!fs) { fs = document.createElement('div'); fs.id = 'at-subcats'; fs.className = 'at-fila at-subs at-subs-closet'; fs.setAttribute('role', 'group'); (rejCats().closest('.at-desl') || rejCats()).after(fs);
       fs.onclick = e => { const b = e.target.closest('[data-subf]'); if (!b) return; E.subF = E.subF?.c === E.filtro && E.subF.k === b.dataset.subf ? null : { c: E.filtro, k: b.dataset.subf }; pintarCloset(); $('at-subcats').querySelector(`[data-subf="${b.dataset.subf}"]`)?.focus({ preventScroll: true }); }; }
     fs.hidden = subs.length < 2; fs.setAttribute('aria-label', `${catTxt(E.filtro)}: ${t('tipo', 'type')} (${t('opcional', 'optional')})`);
-    fs.innerHTML = subs.length < 2 ? '' : subs.map(([k, w]) => `<button class="${k === sf ? 'on' : ''}" data-subf="${k}" aria-pressed="${k === sf}">${w}</button>`).join('');
+    fs.innerHTML = subs.length < 2 ? '' : subs.map(([k, w]) => `<button class="${k === sf ? 'on' : ''}" data-subf="${k}" aria-pressed="${k === sf}">${w}<span class="at-n">${todas.filter(p => catVer(p) === E.filtro && subCloset(p)?.[0] === k).length}</span></button>`).join(''); // 20/12: con su número
     const q = E.busca.trim().toLowerCase();
     const lista = todas.filter(p => (E.filtro === 'Todo' || catVer(p) === E.filtro) && (!sf || subCloset(p)?.[0] === sf) && pasaFiltros(p) && (!q || [p.nombre, p.color, catDe(p), p.notas].join(' ').toLowerCase().includes(q)));
     const nf = Object.values(E.f).reduce((s, v) => s + v.length, 0); $('mc-nf').textContent = nf || '';
@@ -843,7 +856,7 @@ if (AT) (() => {
     // sus looks; si aún no tiene, los dos que mejor le van con tu ropa (al tocarlos, se crean)
     let looks = conj.slice(0, 8).map(c => ({ ps: psDe(c), attr: ` data-look="${esc(c.id)}" aria-label="${esc(nomLook(c) || ocNombre(c.ocasion || 'Diario'))}"` }));
     if (!looks.length && p.tipo !== 'Accesorios') {
-      try { const pool = activas().filter(x => x.id !== id); const vistos = new Set();
+      try { const pool = limpias().filter(x => x.id !== id); const vistos = new Set();
         // 06/11 (Gabriela: «en las de deporte se combinan con todo menos entre sí… con sandalias, con blusas de verano»): estas dos ideas salían del generador viejo
         // (combosCon), que no conoce la ropa de deporte; ahora del motor, como «Ideas» (looksMotorCon de app.js)
         looks = (typeof Motor !== 'undefined' ? looksMotorCon(p).slice(0, 2) : combosCon([p], pool).sort((a, b) => b.pts - a.pts).filter(x => !vistos.has(x.base) && vistos.add(x.base)).slice(0, 2))
@@ -907,7 +920,7 @@ if (AT) (() => {
       // 15/12 (cambio 6, B3 de depurar; sí de Gabriela): «Ideas» abre «Con una prenda» con esta prenda ya elegida (antes, «Sácale partido»); al cerrarla se vuelve a la ficha
       else if (k === 'partido') { E.conP = { id: p.id, oc: '' }; abrirConPrenda(); $('at-conprenda')?.querySelector('.x')?.focus({ preventScroll: true }); }
       else if (k === 'estado') { estadoAbierta = estadoAbierta === id ? null : id; const l = $('at-estado-l'), a = estadoAbierta === id; l.hidden = !a; b.classList.toggle('on', a); b.setAttribute('aria-expanded', a); if (a) l.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
-      else if (k === 'est') { const v = b.dataset.v; if ((p.estado || '') === v) return; p.estado = v; E.propuestas = []; estadoAbierta = id;
+      else if (k === 'est') { const v = b.dataset.v; if ((p.estado || '') === v) return; p.estado = v; if (v === 'lavar') p.suciaD = hoyISO(); else delete p.suciaD; E.propuestas = []; estadoAbierta = id; // 20/12: suciaD, para el recordatorio semanal
         guardar().then(() => { programarNube(); abrirFicha(id); toast(v ? estadoTxt(v) : t('De vuelta al clóset', 'Back in the closet')); $('at-ficha')?.querySelector(`[data-atfacc="est"][data-v="${v}"]`)?.focus({ preventScroll: true }); }); }
       else if (k === 'cuidar') { cuidarAbierta = cuidarAbierta === id ? null : id; const l = r.querySelector('.at-cuidar-l'), a = cuidarAbierta === id; l.hidden = !a; b.classList.toggle('on', a); b.setAttribute('aria-pressed', a); if (a) l.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
       else $('f-acciones').querySelector(`[data-accion="${k}"]`)?.click();
@@ -1002,7 +1015,7 @@ if (AT) (() => {
     // 09/12 (Gabriela, 3897): el pañuelo de pelo es un accesorio de la cabeza: vale con collar o pañuelo al cuello, solo si tiene alguno y nunca con gorro, gorra o sombrero
     const vale = k => !lleva.includes(k) && (k !== 'corbata' || corbata()) && (k !== 'gafas' || sol) && (k !== 'gorra' || !americana) && (k !== 'pulsera' || !lleva.includes('pulsera')) && (k !== 'panuelo' || !foco) && (k !== 'panuelo_pelo' || (deTipo(k).length > 0 && !lleva.some(x => ['gorro', 'gorra', 'sombrero'].includes(x)))) && (!['gorro', 'gorra', 'sombrero'].includes(k) || !lleva.includes('panuelo_pelo')) && (k !== 'cinturon' || cintura()) && (k !== 'collar' || (!foco && !cuelloAlto && !lleva.includes('pendientes'))) && (k !== 'pendientes' || !lleva.includes('collar'));
     const bolsoVale = p => { const s = Motor.ficha(p).subtipo; return ['Noche', 'Evento'].includes(oc) ? ['clutch', 'bolso_mano'].includes(s) : oc === 'Oficina' ? !['mochila', 'rinonera', 'clutch'].includes(s) : s !== 'clutch'; };
-    const mios = activas().filter(p => !ids.includes(p.id) && Motor.usoVale(p, oc)), m = metalDe(ps); // 23/11: «La uso para»
+    const mios = limpias().filter(p => !ids.includes(p.id) && Motor.usoVale(p, oc)), m = metalDe(ps); // 23/11: «La uso para»
     const deTipo = k => mios.filter(p => tipoAcc(p) === k && (k !== 'bolso' || bolsoVale(p)));
     const nota = p => { const c = sinTilde(p.color), metal = /dorad/.test(c) ? 'oro' : /platead/.test(c) ? 'plata' : ''; return (metal && metal === m ? 1 : metal ? -1 : 0) + (NEUTROS_EL.includes(c) ? .3 : 0) - Math.min(.5, (p.usos || []).length * .02); };
     // 18/11: lo que enseñó Eleva o salió en un look los 3 días anteriores descansa (ayer −0,6, hace 2 días −0,4, hace 3 −0,2; Moda, pareja-1811), y así no sale cada día lo mismo
@@ -1121,7 +1134,7 @@ if (AT) (() => {
   // 20/11: las opciones del motor y su firma, aparte, para poder calcularlas también en segundo plano (calcularFondo)
   const opcMotor = (plan, n, sub) => {
     if (E.perfil && !E.perfil.gustos?.guar && typeof guarSync === 'function') guarSync(); // 21/11: los looks guardados, para el motor (app.js)
-    const g = E.perfil?.gustos, hoy = hoyISO(), excluir = [...(g?.fuera || []), ...(g?.hoy?.d === hoy ? g.hoy.k : [])], ins = insHoy(plan), pr = quitarPor(ins, activas()), ev = sub && eventoAhora()?.oc === plan ? eventoAhora() : null, hora = ev?.hora && !ev.deHoy ? parseInt(ev.hora) : undefined;
+    const g = E.perfil?.gustos, hoy = hoyISO(), excluir = [...(g?.fuera || []), ...(g?.hoy?.d === hoy ? g.hoy.k : [])], ins = insHoy(plan), pr = quitarPor(ins, limpias()), ev = sub && eventoAhora()?.oc === plan ? eventoAhora() : null, hora = ev?.hora && !ev.deHoy ? parseInt(ev.hora) : undefined;
     const firma = JSON.stringify([plan, n, sub, hora, hoy, ins?.firma, new Date().getHours(), E.tiempo, pr.length, pr.reduce((s, p) => s + (p.usos?.length || 0), 0), pr.map(p => [p.nombre, p.tipo, p.color, p.estacion, p.catM, p.detalles, p.est?.sub, p.uso].join('·')).join('|'), E.perfil?.estilos, g, E.perfil?.diag?.fecha, planDemo(), (E.perfil?.probados || []).length]); // 02/12: lo probado con «Verlo puesto» también cuenta en el motor
     return { kc: plan + n + (sub || ''), firma, hoy, pr, o: { prendas: pr, tiempo: E.tiempo, plan, perfil: E.perfil, n, hoy, excluir, pro: planDemo() === 'pro', colorEstacion: EST_COLOR[E.perfil?.colores?.est], complementos: true, ...(sub ? { sub, hora } : {}) } };
   };
@@ -1308,7 +1321,7 @@ if (AT) (() => {
     // 16/11: detrás del que toca, los demás looks apuntados para hoy (el día y la noche de un viaje son dos planes); Gabriela, 13/11: «todo lo que se elija para cualquier día, ese día sale de primero en Hoy»
     for (const e of eventosDe(hoyD)) { const l = lookDe(hoyD, e); if (l && !props.some(y => clave(y.ids) === clave(l))) props.push({ tipo: 'agenda', ids: l, ocasion: e.oc, ev: e }); }
     E.subCorto = null; for (const x of propuestasDe(E.plan, 8, subHoy(E.plan))) if (!props.some(y => clave(y.ids) === clave(x.ids))) props.push({ tipo: 'propuesta', ...x });
-    const guardados = E.conjuntos.filter(c => c.ids.every(id => P(id) && !['guardada', 'donar'].includes(P(id).estado)) && (E.plan === 'Todos' || (c.ocasion || 'Diario') === E.plan) && !props.some(y => clave(y.ids) === clave(c.ids)) && valeHoy(c)).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
+    const guardados = E.conjuntos.filter(c => c.ids.every(id => P(id) && !['guardada', 'donar', 'lavar'].includes(P(id).estado)) && (E.plan === 'Todos' || (c.ocasion || 'Diario') === E.plan) && !props.some(y => clave(y.ids) === clave(c.ids)) && valeHoy(c)).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
     for (const c of guardados.slice(0, 4)) props.push({ tipo: 'conjunto', c, ids: c.ids, zspec: c.zspec, como: c.como });
     const fuera = x => x.tipo !== 'agenda' && (g?.fuera?.includes(clave(x.ids)) || (g?.hoy?.d === hoyISO() && g.hoy.k.includes(clave(x.ids))));
     // 18/11 (Sheila, 2912: «hizo outfit ayer y le sigue saliendo hoy… tiene que estar más organizado»): lo que te pusiste en los 3 días anteriores descansa en Hoy,
@@ -1876,9 +1889,9 @@ if (AT) (() => {
   function abrirConPrenda() {
     const cap = capaDe('at-conprenda', 'at-cp', t('Con una prenda', 'With one garment')), S = E.conP = E.conP || { id: null, oc: '' };
     const X = `<button class="x" aria-label="${t('Cerrar', 'Close')}">${X_CERRAR}</button>`;
-    let p = S.id ? P(S.id) : null; if (p && !activas().includes(p)) p = null;
+    let p = S.id ? P(S.id) : null; if (p && !limpias().includes(p)) p = null;
     if (!p || S.cambiar) {
-      const ps = activas().filter(q => urlCat(q) && !sinFoto(q));
+      const ps = limpias().filter(q => urlCat(q) && !sinFoto(q));
       cap.innerHTML = `${p ? `<button class="x" aria-label="${t('Volver', 'Back')}">${I.iz}</button>` : X}<h1>${t('Con una prenda', 'With one garment')}</h1>
         <p class="at-vj-sub">${t('Elige la prenda que quieres llevar y verás looks con ella.', 'Pick the one you want to wear no matter what and I’ll suggest looks with it.')}</p>
         ${ps.length ? rejillaPrendas(ps, 'data-cpp', p?.id) : `<p class="at-vj-sub">${t('Sube tu ropa y aquí podrás elegir.', 'Add your clothes and you’ll be able to pick here.')}</p>`}`;
@@ -1938,7 +1951,7 @@ if (AT) (() => {
   function pvLooks(S) {
     const fij = pvFijas(S).map(pvP).filter(Boolean); if (!fij.length) return [];
     const fs = fij.map(p => Motor.ficha(p)), cats = new Set(fs.map(f => f.cat)), ids = fij.map(p => p.id);
-    const pool = [...fij, ...activas().filter(x => !ids.includes(x.id) && !esBano(x) && !cats.has(Motor.ficha(x).cat))];
+    const pool = [...fij, ...limpias().filter(x => !ids.includes(x.id) && !esBano(x) && !cats.has(Motor.ficha(x).cat))];
     const w = E.tiempo?.t != null ? E.tiempo : { t: 18, max: 21, min: 12 }, tmin = Math.max(5, ...fs.map(f => f.tmin ?? 5)), tmax = Math.min(28, ...fs.map(f => f.tmax ?? 28)), m = Math.round((tmin + tmax) / 2);
     const tiempos = [w, ...(tmin <= tmax && Math.abs(m - w.t) >= 4 ? [{ t: m, max: m + 3, min: m - 6 }] : [])];
     const min = Motor.R.puntos.umbrales.pasable, g = E.perfil?.gustos, comp = fs.some(f => ['bolso', 'accesorio'].includes(f.cat)), out = [], vistos = new Set();
@@ -2171,7 +2184,7 @@ if (AT) (() => {
     if (PAREJA.base !== d) { PAREJA.base = d; PAREJA.ps = new Map(d.prendas.map(p => [p.id, { ...p, usos: [], estado: '', detalles: p.detalles || [] }])); }
     const opc = { tiempo: E.tiempo, plan: oc, n: 8, hoy: hoyISO(), ...(oc === 'Noche' ? { hora: 20 } : {}), ...(sub ? { sub } : {}) }; // 19/11: con el plan concreto, si lo hay
     const lista = r => (r.looks.length ? r.looks : r.casi || []).map(Motor.aPropuesta);
-    const suyosPs = [...PAREJA.ps.values()], miOpc = { ...opc, prendas: activas(), perfil: E.perfil, excluir: E.perfil?.gustos?.fuera || [], pro: planDemo() === 'pro', colorEstacion: EST_COLOR[E.perfil?.colores?.est] };
+    const suyosPs = [...PAREJA.ps.values()], miOpc = { ...opc, prendas: limpias(), perfil: E.perfil, excluir: E.perfil?.gustos?.fuera || [], pro: planDemo() === 'pro', colorEstacion: EST_COLOR[E.perfil?.colores?.est] };
     const suOpc = { ...opc, prendas: suyosPs, perfil: { ropa: d.ropa || '', estilos: d.estilos || [] } };
     const misLooks = r => deVerdad(oc, lista(r)), susLooks = r => lista(r).filter(x => oc !== 'Deporte' || x.ids.some(id => esDeporte(PAREJA.ps.get(id) || {})));
     const conPs = (x, m) => { if (m) return { x, ps: psDe(x) }; const ps = x.ids.map(id => PAREJA.ps.get(id)).filter(Boolean); if (x.como) ps.como = x.como; return { x, ps }; }; // tuyos como antes (con el zapato de muestra si falta)
@@ -2973,7 +2986,7 @@ if (AT) (() => {
         <p class="at-insp-legal">${t('Inspirado en su estilo en público. Sin relación con TuCloset.', 'Inspired by their public style. Not affiliated with TuCloset.')}</p>`;
     } else {
       // todos los candidatos del motor con la afinidad de esa referencia; valen los de una fórmula de su estilo (principal o compartido)
-      const r = Motor.looks({ prendas: activas(), tiempo: E.tiempo, plan: 'Todos', perfil: { ...(E.perfil || {}), estilos: a[4] }, n: 12, hoy: hoyISO(), pro: true, colorEstacion: EST_COLOR[E.perfil?.colores?.est], depurar: true, afin: afinArq(a) });
+      const r = Motor.looks({ prendas: limpias(), tiempo: E.tiempo, plan: 'Todos', perfil: { ...(E.perfil || {}), estilos: a[4] }, n: 12, hoy: hoyISO(), pro: true, colorEstacion: EST_COLOR[E.perfil?.colores?.est], depurar: true, afin: afinArq(a) });
       const FS = Array.isArray(Motor.F) ? Motor.F : Motor.F?.formulas || Object.values(Motor.F || {}), min = Motor.R.puntos?.umbrales?.mostrar_minimo ?? -1e9;
       const lista = (r.todos || []).filter(l => (l.casi || !l.veto.duros.length) && l.nota >= min).map(l => ({ l, ...notaArq(a, l, FS), par: parecidoArq(a, l) })).filter(o => (o.prim || o.c >= 1) && o.af >= .25 && o.par.vale).sort((x, y) => y.n - x.n);
       const deporte = new Set(deVerdad('Deporte', lista.map(o => Motor.aPropuesta(o.l))).map(x => x.ids.join())); // en Deporte, solo los que llevan ropa de deporte
@@ -3050,7 +3063,7 @@ if (AT) (() => {
       if (lec.sinRopa) err = t('No se ve ropa en esa foto. Prueba con otra en la que se vea el look entero.', 'I can’t see clothes in that photo. Try one that shows the whole look.');
       else if (lec.error) err = ['tope', 'tope-ia'].includes(lec.error) ? t('Has llegado al límite de fotos de hoy. Inténtalo mañana.', 'I can’t read more photos today. Try tomorrow.') : t('No se ha podido leer la foto. Inténtalo de nuevo.', 'I couldn’t read the photo. Try again.');
       else try {
-        const r = Motor.recrear({ lectura: lec, prendas: activas().filter(p => !p.sucia), tiempo: E.tiempo, perfil: E.perfil, hoy: hoyISO(), hex: HEX });
+        const r = Motor.recrear({ lectura: lec, prendas: limpias(), tiempo: E.tiempo, perfil: E.perfil, hoy: hoyISO(), hex: HEX });
         if (r.pocas) err = t('En esa foto no se ve un look entero. Prueba con otra de arriba abajo.', 'I can’t see a whole look in that photo. Try one that shows it top to bottom.');
         else if (!r.versiones.length) err = t('Con tu ropa aún no sale una versión que funcione. Prueba con otra foto.', 'I can’t make a version that works with your clothes yet. Try another photo.');
         else Object.assign(C, { lec, r, fase: 'listo' });

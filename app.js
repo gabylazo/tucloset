@@ -143,6 +143,10 @@ const urlsCat = new Map(); function urlCat(p) { if (!p) return ''; if (!p.cat) r
 function urlFoto(p) { if (!p) return ''; if (p.src) return p.src; if (!p.foto) return ''; if (!urls.has(p.id)) urls.set(p.id, URL.createObjectURL(p.foto)); return urls.get(p.id); }
 const P = id => E.prendas.find(p => p.id === id);
 const activas = () => verPrendas().filter(p => !['guardada', 'donar'].includes(p.estado));
+// 20/12 (Sheila, 4557: «una prenda que he marcado como sucia me sigue saliendo en los looks de hoy… tiene que actualizarse automáticamente»): lo que es para hoy
+// (Hoy, Ideas, cambiar o añadir una prenda, Con una prenda, Eleva, Probador, En pareja, Inspírate y Recrear) va sin la ropa sucia (estado 'lavar');
+// el viaje, los planes de otros días, la cápsula, «Antes de comprar» y los recuentos siguen con activas(), porque para entonces estará lavada
+const limpias = () => activas().filter(p => p.estado !== 'lavar');
 // 21/11 (Gabriela: «recomendar… no sólo que las piezas combinan entre sí sino que esa persona se lo pondría»): los looks guardados, en corto, dentro de los gustos,
 // para que el motor aprenda de ellos por tipo de prenda (motor.js, tiposAprendidos). Los «Me lo pongo» automáticos van con a:1 y cuentan solo por sus puestas
 // 02/12 (Gabriela: «cada vez más estoy usando la app para probarme cosas mías más que ponerme los looks que me recomienda»): m:1 en los looks que se ha hecho ella
@@ -3614,7 +3618,7 @@ function abrirFicha(id) {
     if (k === 'partido') return sacalePartido(p);
     if (k === 'donde') return donarCerca();
     if (k === 'girar') { p.foto = await girarBlob(p.foto); if (p.original) p.original = await girarBlob(p.original); urls.delete(p.id); alfa.delete(p.id); p.caja = null; await guardar(); E.propuestas = []; return abrirFicha(id); }
-    p.estado = p.estado === k ? '' : k; await guardar(); E.propuestas = []; abrirFicha(id); toast(p.estado ? estadoTxt(p.estado) : t('De vuelta al clóset', 'Back in the closet'));
+    p.estado = p.estado === k ? '' : k; if (p.estado === 'lavar') p.suciaD = hoyISO(); else delete p.suciaD; await guardar(); // 20/12: suciaD, para el recordatorio semanal E.propuestas = []; abrirFicha(id); toast(p.estado ? estadoTxt(p.estado) : t('De vuelta al clóset', 'Back in the closet'));
   });
   $('f-hoy').onclick = () => ponerse([id]).then(() => abrirFicha(id));
   $('f-editar').onclick = () => ir('anadir', id);
