@@ -485,7 +485,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
   const mesesG = meses.slice(-6);
 
   // ── redes ──
-  const RED = { ig: 'Instagram', tt: 'TikTok', pin: 'Pinterest', wa: 'WhatsApp', yt: 'YouTube', g: 'Google', cartel: 'Cartel' }, nomRed = o => RED[o] || (/^mail/.test(o) ? 'Correo ' + o.slice(4) : /-ad\d+$/.test(o) ? 'Anuncio ' + o : o || 'Directo');
+  const RED = { ig: 'Instagram', 'ig-historia': 'Instagram (historia)', tt: 'TikTok', pin: 'Pinterest', wa: 'WhatsApp', yt: 'YouTube', g: 'Google', cartel: 'Cartel' }, nomRed = o => RED[o] || (/^mail/.test(o) ? 'Correo ' + o.slice(4) : /-ad\d+$/.test(o) ? 'Anuncio ' + o : o || 'Directo');
   const MED = (P.medidas || []).filter(x => x.semana), semanasMed = [...new Set(MED.map(x => x.semana))].sort(), semU = semanasMed.at(-1), semA = semanasMed.at(-2);
   const num = v => v === '' || v == null ? null : +String(v).replace(',', '.');
   const sumaMed = (sem, k, red) => { const v = MED.filter(x => x.semana === sem && (!red || x.red === red)).map(x => num(x[k])).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
