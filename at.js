@@ -412,14 +412,22 @@ if (AT) (() => {
     const pool = activas().filter(x => x.id === p.id || (x.estado !== 'lavar' && Motor.ficha(x).cat !== f.cat)), vistos = new Set(), out = []; // 20/12: sin la ropa sucia
     // 08/11: si con su ropa solo salen looks a los que les falta una capa (la camiseta blanca del clóset de ejemplo: «Con tu ropa aún no sale un look» mientras Hoy
     // la enseñaba con su nota), se enseñan esos, como en Hoy, con la nota de la capa que falta
+    // 21/12 (Moda, C1): lo ya enseñado en otro plan cuesta un poco; como mucho una americana o un abrigo de paño de protagonista. Con estilo pedido, no castiga
+    const gast = { capa: new Map(), arriba: new Map(), calzado: new Map(), bolso: new Map(), prota: 0 }, PEN = { capa: .10, arriba: .10, calzado: .05, bolso: .03 }, PROTA = ['americana', 'abrigo_lana'];
+    const coste = l => a ? 0 : Object.keys(PEN).reduce((s, k) => s + (l[k] ? PEN[k] * (gast[k].get(l[k].id) || 0) : 0), 0) + (PROTA.includes(l.capa?._f?.subtipo) ? .15 * gast.prota : 0);
+    const gastar = l => { for (const k of Object.keys(PEN)) if (l[k]) gast[k].set(l[k].id, (gast[k].get(l[k].id) || 0) + 1); if (PROTA.includes(l.capa?._f?.subtipo)) gast.prota++; };
     const buscar = casiVale => { for (const tiempo of tiempos) { if (out.length >= 2) break;
       for (const { plan, sub } of pasos) { if (out.length >= tope) break;
         const r = Motor.looks({ prendas: pool, tiempo, plan, ...(sub ? { sub } : {}), perfil, n: 8, hoy: hoyISO(), ...(plan === 'Noche' ? { hora: 20 } : {}), excluir: g?.fuera || [], pro: planDemo() === 'pro', colorEstacion: EST_COLOR[E.perfil?.colores?.est], depurar: true, complementos: ['bolso', 'accesorio'].includes(f.cat), ...(a ? { afin: [estilo] } : {}) });
         const ls = (r.todos || []).filter(l => (casiVale ? l.casi : !l.veto.duros.length && !l.casi) && l.nota >= min && Motor.claveLook(l).split(',').includes(p.id) && !vistos.has(Motor.claveLook(l)))
           .map(l => ({ l, s: a ? notaArq(a, l, FS).n : l.nota })).sort((x, y) => y.s - x.s);
-        let n = 0; for (const { l, s } of ls) { if (n >= porPaso || out.length >= tope) break; const x = Motor.aPropuesta(casiVale ? { ...l, faltaCapa: true } : l), kx = [...x.ids].sort().join(); // con los «casi», como hace el motor en Hoy
+        // 21/12 (Moda, C1; Gabriela: «que los looks sean más variados… más distintivo»): dentro de la banda de calidad se reparte entre planes la capa, la de arriba, el zapato y el bolso
+        const mejor = ls[0]?.s ?? 0, enBanda = ls.filter(x => x.s >= mejor - .18), pos = enBanda.length >= porPaso ? enBanda : ls;
+        let n = 0; while (n < porPaso && out.length < tope) {
+          const sig = pos.filter(x => !x.hecho).sort((x, y) => (y.s - coste(y.l)) - (x.s - coste(x.l)))[0]; if (!sig) break; sig.hecho = true;
+          const { l, s } = sig, x = Motor.aPropuesta(casiVale ? { ...l, faltaCapa: true } : l), kx = [...x.ids].sort().join(); // con los «casi», como hace el motor en Hoy
           if (vistos.has(kx) || !deVerdad(plan, [x]).length) continue; // las mismas prendas, una vez (los «casi» repetían el look con otra capa que falta)
-          vistos.add(Motor.claveLook(l)); vistos.add(kx); out.push({ ...x, tipo: 'con', ocasion: plan, ...(sub ? { sub } : {}), conT: tiempo === w ? null : tiempo.t, _s: s }); n++; }
+          vistos.add(Motor.claveLook(l)); vistos.add(kx); out.push({ ...x, tipo: 'con', ocasion: plan, ...(sub ? { sub } : {}), conT: tiempo === w ? null : tiempo.t, _s: s }); gastar(l); n++; }
       } } };
     buscar(false); if (!out.length) buscar(true);
     return a ? out.sort((x, y) => y._s - x._s).slice(0, 6) : out;

@@ -141,7 +141,7 @@ const Motor = (() => {
     // 06/11 (Moda, revisión del clóset real): las zapatillas de deporte son deportivas (solo ellas van a Deporte) pero también valen para el día a día, sin «uso: deporte»
     if (dep && f.cat === 'calzado') { f.deportiva = true; f.form = Math.min(f.form, 1); f.tecnica = p.zapDep === true || TECNICA_RE.test(norm(p.nombre || '')); } // 12/12: tecnica = de hacer deporte de verdad
     // lo que hace protagonista a una pieza aunque su color sea neutro (cuenta una vez por pieza en n_focos)
-    f.foco = /encaje|transparen|lentejuel|abullon|peplum|asimetric|un hombro|volant/.test(nomM);
+    f.foco = /encaje|transparen|lentejuel|lurex|strass|pedreri|abullon|peplum|asimetric|un hombro|volant/.test(nomM);
     // 07/11 (Gabriela: «un jersey que es por los hombros abiertos con una camisa abajo, no tiene sentido»): escotes que no admiten nada debajo
     f.hombros = /hombros? al aire|hombros? descubierto|hombros? abierto|off.?shoulder|bardot|palabra de honor|sin tirantes|un hombro|asimetric|halter|espalda al aire|espalda abierta|escote barco caido|cut.?out|recortes/.test(nomM) ? 'al_aire' : undefined;
     // 16/11 (Gabriela: «un solo vestido para todos los diferentes tipos de eventos, teniendo yo más»): el arreglo de un vestido no sale solo de su largo.
@@ -577,7 +577,8 @@ const Motor = (() => {
     // 16/11 (Gabriela: «un solo vestido para todos los eventos»): bajo techo, a un vestido se le pone su abrigo para ir y volver (gabardina o abrigo, el que el plan
     // admite); una americana o una cazadora no bastan con frío y los vetos de frío tumbaban todos sus vestidos cortos
     if (ctx.bajo_techo && l.vestido) { const ab = cs.filter(p => p._f.rol === 'abrigo' && !(ctx.sub_capa_no || []).includes(p._f.subtipo)); if (ab.length) cs = ab; }
-    cs = cs.sort((a, b) => cercania(b, l, ctx) - cercania(a, l, ctx)).slice(0, 2);
+    cs = cs.sort((a, b) => cercania(b, l, ctx) - cercania(a, l, ctx)); // 21/12 (Moda, C3): además de las dos más cercanas, hasta dos capas de otro tipo (bomber, chaqueta, americana)
+    { const dos = cs.slice(0, 2), otras = []; for (const c of cs.slice(2)) if (![...dos, ...otras].some(d => d._f.subtipo === c._f.subtipo)) otras.push(c); cs = [...dos, ...otras.slice(0, 2)]; }
     // Moda 17/11 (Z8): un vestido sin mangas bajo techo con 12–20 °C, si ninguna capa suya (de las que van hoy) da el nivel del plan (o el abrigo sobra: V10 desde 18 °C), sale con la estola de muestra y el aviso
     if (ZC_SUB.length && ctx.sub && ctx.bajo_techo && l.vestido && ['sin_mangas', 'tirantes'].includes(l.vestido._f.manga) && ctx.t_ref >= 12 && ctx.t_ref < 20 && !ents.some(c => c._f.cat === 'capa' && capaDeVestir(c, ctx))) cs.push(...ZC_SUB); // como el zapato de muestra: solo si nada suyo vale (ents ya trae solo lo que va hoy)
     return cs.map(c => ({ ...l, capa: c }));
@@ -737,7 +738,7 @@ const Motor = (() => {
       }
       looks = looks.flatMap(l => { const con = capaPorClima(l, ents, ctx); if (!con.length && !l.capa && String(ctx.tramo.capa).startsWith('obligatoria')) return [{ ...l, capa_faltante: true }]; return con.concat(con.length && String(ctx.tramo.capa).startsWith('obligatoria') ? [] : [l]); });
       for (const l of looks) {
-        const [hz] = H('calzado'); let cs = hz ? cands(hz, zapatos) : [];
+        const [hz] = H('calzado'); let cs = hz ? cands(hz, zapatos) : []; if (hz?.estricto && !cs.length) continue; // 21/12 (Moda, NI-F5-Z): un hueco de calzado «estricto» no se llena con cualquier zapato suyo
         if (!cs.length && zapatos.length && (!zapatos[0].muestra || ctx.sub)) cs = zapatos; // con zapatos subidos, siempre uno suyo (15/11: con subocasión, también el de muestra que vale para el plan)
         // el tacón que ella dijo, si hay con qué (15/11: en una boda, una gala o un cóctel también sus tacones más altos, detrás de los de su altura, para que no salga siempre el mismo zapato)
         const aguanta = cs.filter(c => pf.tacon_num == null || c._f.tacon_num - (c._f.subtipo === 'alpargatas' ? 1 : 0) <= pf.tacon_num); if (aguanta.length && !bajoTecho) cs = aguanta; // Moda 17/11 (Z4): la cuña de esparto reparte el peso y se anda como un tacón un punto más bajo
@@ -755,7 +756,7 @@ const Motor = (() => {
           const deDia = p => (p._f.subtipo === 'mochila' && ['Noche', 'Evento', 'Oficina'].includes(ctx.ocasion)) || (p._f.subtipo === 'rinonera' && ['Evento', 'Oficina'].includes(ctx.ocasion));
           // 10/12: en el grupo de ocasión en que ella quita el bolso (3 veces seguidas) o el cinturón (2), ya no se ponen solos; vuelven con un «+» (quitados)
           const offQ = pf.qt?.off?.[grupoOc(ctx.ocasion)] || {};
-          const [hb] = H('bolso'); if (hb && c && !offQ.bolso) { const bs = cands(hb, ents).filter(p => !deDia(p)), bc = COMPL && bs.length > 1 ? complemento('bolso', { ...l2, estilos: formula.estilos || [] }, ents, ctx) : null, b = bc && bs.includes(bc) ? bc : bs[0]; if (b) l2.bolso = b; }
+          const [hb] = H('bolso'); if (hb && c && !offQ.bolso) { const bs = cands(hb, ents).filter(p => !deDia(p)), bc = COMPL && bs.length > 1 ? complemento('bolso', { ...l2, estilos: formula.estilos || [] }, ents, ctx) : null, juego = q => (c._f.familia && q._f.familia === c._f.familia ? 2 : 0) + (q._f.color === c._f.color ? 1 : 0) - ((c._f.familia === 'negro' && q._f.familia === 'tierra') || (c._f.familia === 'tierra' && q._f.familia === 'negro') ? 2 : 0), b = bc && bs.includes(bc) ? bc : [...bs].sort((x, y) => juego(y) - juego(x))[0]; if (b) l2.bolso = b; }
           const le = () => ({ ...l2, estilos: formula.estilos || [] });
           if (COMPL && c && !l2.bolso && !offQ.bolso) { const b = complemento('bolso', le(), ents, ctx); if (b) l2.bolso = b; }
           if (COMPL && c && !l2.accesorio && pf.publico !== 'masculino' && !offQ.cinturon) { const a = complemento('cinturon', { ...le(), como: comoDe(formula, l2), silueta: pf.silueta }, ents, ctx); if (a) l2.accesorio = a; }
@@ -1901,7 +1902,12 @@ const Motor = (() => {
     if (o.sub && SUBS.get(o.sub)?.interior) return null;
     // 20/12 (Gabriela, panel: «hoy noche 8 grados, restaurante elegante, y me pone un vestido corto con unos tacones y no me dicen nada, ni medias ni nada»): bajo techo
     // (restaurante elegante, teatro, cóctel, boda, gala), con menos de 12 °C y un vestido o una falda que no sean largos, la nota de medias sale también (Moda, MED-N2)
-    if (ctx.bajo_techo) return ctx.t_ref < 12 && fs.some(f => ['vestido_corto', 'vestido_midi', 'falda_mini', 'falda_midi', 'falda_lapiz'].includes(f.subtipo)) ? 'tupidas' : null;
+    if (ctx.bajo_techo) { // 21/12 (Moda, MED-N2c; Marie Claire, 08/12/2026): finas con tejido fluido y zapato de salón o sandalia; tupidas con terciopelo, punto, lana, manga larga o botas
+      const pieza = fs.find(f => ['vestido_corto', 'vestido_midi', 'falda_mini', 'falda_midi', 'falda_lapiz'].includes(f.subtipo));
+      if (!(ctx.t_ref < 12 && pieza)) return null;
+      const z = fs.find(f => f.cat === 'calzado');
+      return ['terciopelo', 'punto', 'lana'].includes(pieza.tejido) || pieza.manga === 'larga' || ['botines', 'botas_altas'].includes(z?.subtipo) ? 'tupidas' : 'finas';
+    }
     return ctx.t_ref < 11 ? 'termicas' : ctx.t_ref < 14 ? 'tupidas' : null;
   }
   return { iniciar, medias, netoCambios: (cam, prendas) => { const m = new Map((prendas || []).map(p => [p.id, p])); return netoCambios(cam, id => m.has(id) ? ficha(m.get(id), {}) : null); }, subocasiones, fechasHoy, fechasDe, ponerLugar, detectarSub, inferir, planViaje, planesDeTexto, itinerario, afinEstilo, rasgo, txtAfin, ficha: p => ficha(p, {}), ocasionesDe, usoVale, vaHoy, aptoDeporte, soloDeporte, contexto, perfilMotor, looks, juzgar, recrear, aPropuesta, faltas, faltaCon, nombreTipo, claveLook, claveRopa, utilidad, apuntarVistos, recortarVistos, get R() { return R; }, get F() { return F; } };
