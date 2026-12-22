@@ -1512,13 +1512,20 @@ if (AT) (() => {
   const fDia = (d, o) => new Date(d + 'T12:00').toLocaleDateString(loc(), o);
   const rango = v => { const a = v.desde, b = masDias(v.desde, v.dias - 1), m = { day: 'numeric', month: 'short' }; return a === b ? fDia(a, m) : a.slice(0, 7) === b.slice(0, 7) ? `${fDia(a, { day: 'numeric' })}–${fDia(b, m)}` : `${fDia(a, m)} – ${fDia(b, m)}`; };
   async function tiempoViaje(lat, lon, desde, dias) {
-    const hasta = masDias(desde, dias - 1), previsto = hasta <= masDias(diaISO(new Date()), 15), atras = d => (+d.slice(0, 4) - 1) + (d.slice(4) === '-02-29' ? '-02-28' : d.slice(4));
+    const hasta = masDias(desde, dias - 1), previsto = hasta <= masDias(diaISO(new Date()), 15);
+    // 22/12 (sí de las dos, como «Otra estación»): sin previsión, la media de 1996–2025 de ese mes en el destino (Copernicus); sin ella, el año pasado
+    if (!previsto) { const c = await climaZona(lat, lon);
+      if (c) { const out = []; for (let i = 0; i < dias; i++) { const m = +masDias(desde, i).slice(5, 7) - 1, max = c.dia[m], min = c.noche[m]; if (typeof max !== 'number' || typeof min !== 'number') { out.length = 0; break; }
+          const mx = Math.round(max), mn = Math.round(min), mm = c.lluvia?.[m] ?? 30; out.push({ t: Math.round((2 * mx + mn) / 3), max: mx, min: mn, cod: 2, clave: claveTiempo(2), lluvia: mm >= 80 ? 50 : mm >= 40 ? 30 : 10, viento: 6, uv: [5, 6, 7].includes(m) ? 7 : [11, 0, 1].includes(m) ? 2 : 4 }); }
+        if (out.length === dias) return { previsto: false, media: true, dias: out }; } }
+    const atras = d => (+d.slice(0, 4) - 1) + (d.slice(4) === '-02-29' ? '-02-28' : d.slice(4));
     const url = previsto ? `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,wind_speed_10m_max,uv_index_max&timezone=auto&start_date=${desde}&end_date=${hasta}`
       : `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,wind_speed_10m_max&timezone=auto&start_date=${atras(desde)}&end_date=${atras(hasta)}`;
     const d = (await (await fetch(url)).json()).daily; if (!d?.time?.length) throw new Error('sin tiempo');
     return { previsto, dias: d.time.map((_, i) => { const max = Math.round(d.temperature_2m_max[i]), min = Math.round(d.temperature_2m_min[i]), cod = d.weather_code[i] ?? 2;
       return { t: Math.round((2 * max + min) / 3), max, min, cod, clave: claveTiempo(cod), lluvia: previsto ? d.precipitation_probability_max?.[i] ?? 0 : (d.precipitation_sum?.[i] >= 1 ? 70 : 10), viento: (d.wind_speed_10m_max?.[i] ?? 10) * .6, uv: d.uv_index_max?.[i] ?? 3 }; }) };
   }
+  window.atPrueba && (window.atPrueba.tiempoViaje = tiempoViaje); // herramientas/pruebas/probar-clima-real.mjs
   // 17/11: el plan de cada día, las noches, las fechas señaladas y la elección de cada look están en el motor (Motor.planViaje), para probarlos con la ropa de cada una
   async function hacerViaje(f) {
     // al rehacer un viaje guardado, el mismo sitio (lat y lon); si es de antes, por su nombre, como se buscó entonces
@@ -1539,7 +1546,7 @@ if (AT) (() => {
     // de playa: la ropa de baño va en la maleta aunque no salga en ningún look (una pieza por cada dos días, hasta cuatro; primero las que más se pone)
     const bano = f.lugar === 'playa' ? activas().filter(esBano).sort((a, b) => (b.usos || []).length - (a.usos || []).length || String(b.creada || '').localeCompare(String(a.creada || ''))).slice(0, Math.min(4, Math.ceil(f.dias / 2))).map(p => p.id) : [];
     return { id: uid(), ver: VIAJE_V, destino: g.name, pais: g.country || '', lat: g.latitude, lon: g.longitude, desde: f.desde, dias: f.dias, motivo: f.motivo, extras: f.extras, nocheMano: !!f.nocheMano, planes, ...resp,
-      ...(f.textos?.some(x => x?.d?.trim() || x?.n?.trim()) ? { textos: f.textos.slice(0, f.dias).map(x => ({ d: x?.d || '', n: x?.n || '' })) } : {}), ...(f.itin?.trim() ? { itin: f.itin } : {}), modo: f.modo === 'itin' ? 'itin' : 'dias', lugar: f.lugar || 'ciudad', bano, previsto: tv.previsto, plan, listo: [], lluvia: tv.dias.some(w => w.lluvia >= 50), tmin, tmax, creado: Date.now() };
+      ...(f.textos?.some(x => x?.d?.trim() || x?.n?.trim()) ? { textos: f.textos.slice(0, f.dias).map(x => ({ d: x?.d || '', n: x?.n || '' })) } : {}), ...(f.itin?.trim() ? { itin: f.itin } : {}), modo: f.modo === 'itin' ? 'itin' : 'dias', lugar: f.lugar || 'ciudad', bano, previsto: tv.previsto, ...(tv.media ? { media: true } : {}), plan, listo: [], lluvia: tv.dias.some(w => w.lluvia >= 50), tmin, tmax, creado: Date.now() };
   }
   window.abrirViaje = id => abrirViaje(id); // 13/11: también se abre desde el «+» del calendario (app.js)
   // 18/11 (Gabriela: «sí» a borrar el viaje entero desde un día del calendario): lo mismo que «Borrar el viaje»
@@ -1556,7 +1563,7 @@ if (AT) (() => {
     maleta.sort((a, b) => ORD.indexOf(a.tipo) - ORD.indexOf(b.tipo) || catTxt(catDe(a)).localeCompare(catTxt(catDe(b))) || a.nombre.localeCompare(b.nombre));
     const cosas = [...maleta.map(p => [p.id, p.nombre]), ...(v.lugar === 'playa' && !maleta.some(esBano) ? [['bano', t('Bikini o bañador', 'Swimwear')]] : []), ...(v.lluvia ? [['paraguas', t('Paraguas', 'Umbrella')]] : [])];
     const tmin = v.tmin ?? Math.min(...v.plan.map(d => d.w.min)), tmax = v.tmax ?? Math.max(...v.plan.map(d => d.w.max));
-    cap.innerHTML = `${X}<h1>${esc(v.destino)}</h1><p class="at-vj-datos">${rango(v)} · ${tmin}°–${tmax}°${v.lugar && v.lugar !== 'ciudad' ? ' · ' + nomLugar(v.lugar) : ''}</p>${v.previsto ? '' : `<p class="at-vj-nota">${t('Aún no hay previsión: es el tiempo de esos días el año pasado.', 'No forecast yet: this is last year’s weather for those days.')}</p>`}
+    cap.innerHTML = `${X}<h1>${esc(v.destino)}</h1><p class="at-vj-datos">${rango(v)} · ${tmin}°–${tmax}°${v.lugar && v.lugar !== 'ciudad' ? ' · ' + nomLugar(v.lugar) : ''}</p>${v.previsto ? '' : `<p class="at-vj-nota">${v.media ? t('Aún no hay previsión: es la media de 1996 a 2025 en esas fechas (Copernicus).', 'No forecast yet: this is the 1996–2025 average for those dates (Copernicus).') : t('Aún no hay previsión: es el tiempo de esos días el año pasado.', 'No forecast yet: this is last year’s weather for those days.')}</p>`}
       ${v.plan.length ? `<div class="at-rej2 at-vj-dias at-vj-plan">${v.plan.map((d, i) => `<figure class="at-t" data-vjt="${i}"><div class="at-bal at-vj-bal" role="button" tabindex="0" data-vjlook="${i}" aria-label="${esc(t('Opciones del look', 'Look options') + ': ' + fDia(d.fecha, { weekday: 'long', day: 'numeric' }) + (d.hora >= 19 ? ' · ' + t('noche', 'night') : ''))}" style="width:${TW}px;height:${TH}px;position:relative">${figura(psDe(d), TW - 2 * m, TH - 2 * mh)}</div><figcaption><span class="at-vj-fd">${fDia(d.fecha, { weekday: 'short', day: 'numeric' })}</span>${ICO_T[d.w.clave === 'solnube' ? 'sol' : ['lluvia', 'tormenta'].includes(d.w.clave) ? 'nube' : d.w.clave] || ''}${d.w.max}°${d.w.lluvia >= 50 ? ICO_T.lluvia : ''}${(q => q ? `<span class="at-vj-que">${esc(q)}</span>` : '')(d.txt || (d.nombre ? t(d.nombre, d.en) : d.oc !== v.motivo ? ocNombre(d.oc) : ''))}</figcaption></figure>`).join('')}</div>`
         : `<p class="at-vj-sub">${t('Con tu ropa aún no sale un look para este viaje. Sube más prendas e inténtalo de nuevo.', 'Your clothes don’t make a look for this trip yet.')}</p>`}
       ${cosas.length ? `<h2 class="at-vj-h2">${t('En la maleta', 'In the suitcase')} · ${cosas.length}</h2><ul class="at-vj-maleta">${cosas.map(([k, n]) => { const on = v.listo.includes(k); return `<li><button data-vjk="${k}" aria-pressed="${on}" class="${on ? 'on' : ''}"><span class="at-vj-caja" aria-hidden="true"></span>${esc(n)}</button></li>`; }).join('')}</ul>` : ''}
@@ -1826,8 +1833,24 @@ if (AT) (() => {
   const latSim = () => E.tiempo?.lat ?? E.perfil?.lat ?? null;
   const estacionDe = (d = new Date(), lat = latSim()) => { const m = (d.getMonth() + (lat != null && lat < 0 ? 6 : 0)) % 12; return m === 11 || m <= 1 ? 'invierno' : m <= 4 ? 'primavera' : m <= 7 ? 'verano' : 'otono'; };
   const estNom = k => { const x = ESTACIONES.find(e => e[0] === k); return x ? x[en() ? 2 : 1] : k; };
-  // cuando esté /api/clima, la media de esos meses en su ciudad: { dia, noche, fuente: 'ciudad', ciudad }; hasta entonces, la típica
-  const climaEstacion = k => { const [dia, noche] = EST_TIPICA[k] || EST_TIPICA.verano; return { dia, noche, fuente: 'tipica' }; };
+  // 22/12 (sí de las dos: Gabriela, panel, 21/12 «1. si lcima real»; Sheila, grupo 4588): las medias de 1996–2025 de su zona (ERA5 de Copernicus, /api/clima del
+  // servidor, celda de 1°: se manda la zona redondeada a un grado y el servidor no la guarda); en el móvil se guardan las de las últimas 12 zonas (tc_clima).
+  // Sin red, sin sesión o sin el fichero: la típica, como antes. dia = las 15:00 solares; noche = las 05:00 (la mínima)
+  const CLIMA = {}, celdaClima = (lat, lon) => Math.round(lat) + ',' + Math.round(lon);
+  const climaGuardado = k => { if (CLIMA[k]) return CLIMA[k]; try { const v = JSON.parse(localStorage.getItem('tc_clima') || '{}')[k]; if (Array.isArray(v?.dia) && v.dia.length === 12) return (CLIMA[k] = v); } catch (e) { } return null; };
+  async function climaZona(lat, lon) {
+    if (lat == null || lon == null || !isFinite(lat) || !isFinite(lon)) return null; const k = celdaClima(lat, lon), ya = climaGuardado(k); if (ya) return ya;
+    try { const r = await api(`/api/clima?lat=${Math.round(lat)}&lon=${Math.round(lon)}`, { tiempo: 6000 }); if (!r.ok) return null;
+      const j = await r.json(); if (!Array.isArray(j.dia) || j.dia.length !== 12 || !Array.isArray(j.noche) || j.noche.length !== 12) return null;
+      const v = { dia: j.dia, noche: j.noche, lluvia: Array.isArray(j.lluvia) ? j.lluvia : [] }; CLIMA[k] = v;
+      try { const g = JSON.parse(localStorage.getItem('tc_clima') || '{}'); delete g[k]; g[k] = v; const ks = Object.keys(g); while (ks.length > 12) delete g[ks.shift()]; localStorage.setItem('tc_clima', JSON.stringify(g)); } catch (e) { }
+      return v; } catch (e) { return null; } }
+  const MESES_EST = { invierno: [11, 0, 1], primavera: [2, 3, 4], verano: [5, 6, 7], otono: [8, 9, 10] };
+  const lonSim = () => E.tiempo?.lon ?? E.perfil?.lon ?? null;
+  const climaEstacion = k => { const lat = latSim(), lon = lonSim(), c = lat != null && lon != null ? climaGuardado(celdaClima(lat, lon)) : null;
+    if (c) { const ms = (MESES_EST[k] || MESES_EST.verano).map(m => (m + (lat < 0 ? 6 : 0)) % 12), med = a => { const v = ms.map(m => a[m]).filter(x => typeof x === 'number'); return v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length) : null; };
+      const dia = med(c.dia), noche = med(c.noche); if (dia != null && noche != null) return { dia, noche, fuente: 'ciudad', ciudad: E.tiempo?.nombre || '' }; }
+    const [dia, noche] = EST_TIPICA[k] || EST_TIPICA.verano; return { dia, noche, fuente: 'tipica' }; };
   const tiempoSim = (k, noche) => { const c = climaEstacion(k), w0 = E.tiempo || {}, t0 = noche ? c.noche : c.dia;
     return { t: t0, sens: t0, max: c.dia, min: c.noche - 4, lluvia: 0, lluviaH: null, viento: 10, hum: 55, uv: k === 'verano' ? 8 : k === 'invierno' ? 2 : 5, clave: 'sol', txt: '', nombre: w0.nombre, lat: w0.lat, lon: w0.lon, zona: w0.zona, off: w0.off, dia: null }; };
   const filaEstaciones = () => { const k0 = estacionDe(), ahora = estNom(k0).toLowerCase();
@@ -1843,12 +1866,14 @@ if (AT) (() => {
     const opc = (a, v, txt) => `<button class="${S[a] === v ? 'on' : ''}" data-est${a}="${v}" aria-pressed="${S[a] === v}">${txt}${DOS}</button>`;
     cap.innerHTML = `<button class="x" aria-label="${t('Cerrar', 'Close')}">${X_CERRAR}</button><h1>${t(`Tus looks en ${estNom(S.k).toLowerCase()}`, `Your looks in ${estNom(S.k).toLowerCase()}`)}</h1>
       <p class="at-vj-sub">${t(`De día, unos ${c.dia}°; por la noche, unos ${c.noche}°.`, `By day, about ${c.dia}°; at night, about ${c.noche}°.`)}</p>
-      <p class="at-vj-nota">${c.fuente === 'ciudad' ? t(`Media de los últimos 30 años en ${esc(c.ciudad)}.`, `30-year average in ${esc(c.ciudad)}.`) : t('Temperaturas típicas de la estación.', 'Typical temperatures for the season.')}${guardada ? ' ' + t('Cuenta también tu ropa guardada.', 'Your stored clothes count too.') : ''}</p>
+      <p class="at-vj-nota">${c.fuente === 'ciudad' ? (c.ciudad ? t(`Media de 1996 a 2025 en ${esc(c.ciudad)} (Copernicus).`, `1996–2025 average in ${esc(c.ciudad)} (Copernicus).`) : t('Media de 1996 a 2025 en tu zona (Copernicus).', '1996–2025 average in your area (Copernicus).')) : t('Temperaturas típicas de la estación.', 'Typical temperatures for the season.')}${guardada ? ' ' + t('Cuenta también tu ropa guardada.', 'Your stored clothes count too.') : ''}</p>
       <div class="at-fila at-vj-ops" role="group" aria-label="${t('Estación', 'Season')}">${ESTACIONES.map(([v]) => opc('k', v, estNom(v))).join('')}</div>
       <div class="at-fila at-vj-ops" role="group" aria-label="${t('Ocasión', 'Occasion')}">${['Diario', 'Oficina', 'Noche'].map(o => opc('oc', o, ocNombre(o))).join('')}</div>
       <div class="at-est-crear"><button type="button" data-estcrear>${I.mas}<span>${t('Crear un look', 'Create a look')}</span></button></div>
       <div class="at-est-looks tc-velo" aria-busy="true">${cargaIco('tc-carga-c')}</div>`;
     cap.scrollTop = y;
+    if (c.fuente !== 'ciudad' && latSim() != null && lonSim() != null && !E.estClimaPedido) { E.estClimaPedido = true;
+      climaZona(latSim(), lonSim()).then(v => { E.estClimaPedido = false; if (v && cap.isConnected && E.estSim === S && climaEstacion(S.k).fuente === 'ciudad') abrirEstacion(S.k); }); }
     const zona = cap.querySelector('.at-est-looks'), turno = E.estTurno = (E.estTurno || 0) + 1;
     setTimeout(() => { if (turno !== E.estTurno || !cap.isConnected) return; let L = []; try { L = looksEstacion(S.k, S.oc); } catch (e) { L = []; } E.estLooks = L;
       const [ancho] = caja(), TW = Math.floor((ancho - 40 - 12) / 2), TH = Math.round(TW * 1.25);

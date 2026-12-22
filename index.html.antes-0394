@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="description" content="Sube tu ropa y cada día TuCloset te propone un look con lo que ya tienes, según el tiempo y tu plan.">
+<link rel="canonical" href="https://tucloset.app/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tucloset.app/">
+<meta property="og:title" content="TuCloset · Armario y looks">
+<meta property="og:description" content="Sube tu ropa y cada día TuCloset te propone un look con lo que ya tienes, según el tiempo y tu plan.">
+<meta property="og:image" content="https://tucloset.app/iconos/icono-129-1024.png">
+<meta property="og:locale" content="es_ES">
+<meta name="color-scheme" content="only light"><!-- 0.27: que el modo oscuro del móvil no la oscurezca (Sheila: «algo raro en blanco y negro») -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="TuCloset">
+<title>TuCloset · Armario y looks</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/icono-129-180.png">
+<link rel="apple-touch-icon" href="iconos/icono-129-180.png">
+<link rel="stylesheet" href="fuentes.css?v=0.123"><!-- 0.123: letras en la propia web, sin Google Fonts (sin enviar la IP de nadie a Google) -->
+<link rel="stylesheet" href="app.css?v=0.393">
+<script>/* 06/11 noche: propuesta de modo oscuro (Gabriela). ?modo=oscuro lo enciende en ese navegador, ?modo=claro lo apaga; oscuro.css solo se carga encendido */ try { var mq = new URLSearchParams(location.search).get('modo'); if (mq === 'oscuro' || mq === 'claro') localStorage.setItem('tc_modo', mq); document.documentElement.dataset.fondo = '4'; localStorage.removeItem('tc_fondo'); /* 07/11: fondo «Sin tarjeta», elegido por Gabriela */ if (localStorage.getItem('tc_modo') === 'oscuro') { document.documentElement.classList.add('oscuro'); document.querySelector('meta[name="theme-color"]').content = '#1A1410'; document.querySelector('meta[name="color-scheme"]').content = 'dark'; document.write('<link rel="stylesheet" href="oscuro.css?v=0.393">'); } } catch (e) { }</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="i129" fill="none" stroke="#C9A24B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M34 30 A16 16 0 0 1 66 30"/><path d="M21 30 H79"/><path d="M25 30 V82 H75 V30"/><path d="M50 30 V82"/><path d="M28 82 V87 M72 82 V87"/>
+      <path d="M30 37 H46 V76 H30 Z M54 37 H70 V76 H54 Z" stroke-width="1.7"/><circle cx="46" cy="58" r="2.3" fill="#C9A24B" stroke="none"/><circle cx="54" cy="58" r="2.3" fill="#C9A24B" stroke="none"/>
+    </g>
+    <symbol id="ic-camara" viewBox="0 0 24 24"><path d="M3.5 8h3.3l1.7-2.6h7L17.2 8h3.3v11.5h-17Z"/><circle cx="12" cy="13.5" r="3.6"/><circle cx="12" cy="13.5" r="1.4"/></symbol>
+    <symbol id="ic-cuerpo" viewBox="0 0 24 24"><circle cx="12" cy="4.6" r="2.2"/><path d="M8.5 22v-6.5l-1.8.8 2-5.6a3.6 3.6 0 0 1 6.6 0l2 5.6-1.8-.8V22"/></symbol>
+    <symbol id="ic-flecha" viewBox="0 0 12 12"><path d="m4 2 4 4-4 4"/></symbol>
+  </defs>
+</svg>
+
+<div id="app">
+
+<!-- ENTRADA (0.8, Gabriela 20/10): el móvil es el armario; dos puertas con moldura dorada se abren y detrás está la app -->
+<div class="intro eb" id="intro" aria-hidden="true"></div>
+
+<!-- INICIO -->
+<main class="pantalla" id="p-inicio">
+  <!-- 0.9 (Gabriela, 20/10): el icono y el nombre se quedan donde se dibujaron, en el centro; el lema, más suave; el precio, discreto -->
+  <div class="ini-centro"><div class="x"><svg class="arco" viewBox="0 0 302 400" aria-hidden="true"><path class="o" pathLength="1" d="M151 .6A150.4 150.4 0 0 0 .6 151V400"/><path class="o" pathLength="1" d="M151 .6A150.4 150.4 0 0 1 301.4 151V400"/><path class="d" pathLength="1" d="M151 7.5A143.5 143.5 0 0 0 7.5 151V400"/><path class="d" pathLength="1" d="M151 7.5A143.5 143.5 0 0 1 294.5 151V400"/></svg><svg viewBox="0 0 100 100"><path d="M34 30A16 16 0 0 1 66 30"/><path d="M21 30H79"/><path d="M25 30V82H75V30"/><path d="M50 30V82"/><path d="M31 37h13v38H31zM56 37h13v38H56z"/><path d="M28 82v5M72 82v5"/></svg><span class="nom">Tu<span>Closet</span></span><div class="lema"><span class="t" data-t="lema">Optimiza tu estilo</span><i class="hilo"></i></div></div></div>
+  <div class="abajo">
+    <button class="boton" data-ir="alta" data-t="crear">Crear mi clóset</button>
+    <button class="boton linea" style="margin-top:8px" data-ir="entrar" data-t="ya_tengo">Ya tengo cuenta</button>
+    <p class="legal" data-t="legal">Pruébala gratis 7 días</p>
+    <div class="idioma"><button data-idioma="es">Español</button><button data-idioma="en">English</button></div>
+  </div>
+</main>
+
+<!-- ALTA 1: cuenta -->
+<main class="pantalla sin-tabs ac" id="p-alta">
+  <!-- 0.11 (Gabriela, 21/10: «la segunda página… cuando das en crear una cuenta o ya tengo cuenta… debes conocer mi estilo»): centrado, blanco, Bellefair, líneas finas, nada de cajas ni textos largos -->
+  <button class="ac-atras" data-ir="inicio" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <div class="ac-cab"><svg class="ac-ico" viewBox="0 0 100 100"><path d="M34 30A16 16 0 0 1 66 30"/><path d="M21 30H79"/><path d="M25 30V82H75V30"/><path d="M50 30V82"/><path d="M31 37h13v38H31zM56 37h13v38H56z"/><path d="M28 82v5M72 82v5"/></svg><h1 data-t="ac_crear">Crea tu clóset</h1><div class="ac-pasos" role="img" aria-label="Paso 1 de 4"><i class="on"></i><i></i><i></i><i></i></div></div>
+  <div class="ac-campos">
+    <label class="ac-campo"><span class="mini-et" data-t="ac_nombre">Tu nombre</span><input id="a-nombre" autocomplete="given-name"></label>
+    <label class="ac-campo"><span class="mini-et" data-t="ac_ciudad">Tu ciudad</span><input id="a-ciudad" autocomplete="address-level2"></label>
+    <label class="ac-campo"><span class="mini-et" data-t="ac_correo">Correo</span><input type="email" id="a-correo" autocomplete="email"></label>
+    <label class="ac-campo"><span class="mini-et" data-t="ac_clave">Contraseña</span><input type="password" id="a-clave" autocomplete="new-password"><small class="ac-pista" data-t="ac_clave_pista">mínimo 8 caracteres</small></label>
+    <label class="ac-campo"><span class="mini-et" data-t="ac_clave2">Repite la contraseña</span><input type="password" id="a-clave2" autocomplete="new-password"></label>
+    <label class="ac-campo" id="a-inv-c" hidden><span class="mini-et" data-t="ac_inv">Código de invitación</span><input id="a-inv" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24"><small class="ac-pista" data-t="ac_inv_pista">TuCloset abre muy pronto. Por ahora se entra con invitación.</small></label>
+    <button class="ac-enlace" id="a-ubicacion"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.2"/></svg><span data-t="ac_ubic">Usar mi ubicación</span></button>
+  </div>
+  <div class="ac-pie">
+    <button class="boton" id="a-seguir" data-t="seguir">Seguir</button>
+    <p class="ac-nota" data-t="ac_nota">La ciudad es solo para el tiempo. Tu clóset se guarda en tu cuenta.</p>
+  </div>
+</main>
+
+<!-- ALTA 2: silueta -->
+<main class="pantalla sin-tabs ac" id="p-silueta">
+  <button class="ac-atras" data-ir="alta" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <div class="ac-cab"><svg class="ac-ico" viewBox="0 0 100 100"><path d="M34 30A16 16 0 0 1 66 30"/><path d="M21 30H79"/><path d="M25 30V82H75V30"/><path d="M50 30V82"/><path d="M31 37h13v38H31zM56 37h13v38H56z"/><path d="M28 82v5M72 82v5"/></svg><h1 data-t="ac_silueta">Tu silueta</h1><div class="ac-pasos" role="img" aria-label="Paso 2 de 4"><i class="on"></i><i class="on"></i><i></i><i></i></div></div>
+  <p class="ac-sub" data-t="ac_sil_sub">Dos fotos para verte con tu ropa puesta.</p>
+  <div class="ac-fotos">
+    <label id="l-selfie"><b></b><b></b><b></b><b></b><svg><use href="#ic-camara"/></svg><span class="mini-et" data-t="selfie">Selfie</span><input type="file" accept="image/*" id="f-selfie"></label>
+    <label id="l-cuerpo"><b></b><b></b><b></b><b></b><svg><use href="#ic-cuerpo"/></svg><span class="mini-et" data-t="cuerpo">Cuerpo entero</span><input type="file" accept="image/*" id="f-cuerpo"></label>
+  </div>
+  <div id="ac-perm"></div><!-- 10/11 (Legal, T3): el permiso del diagnóstico, antes de las fotos -->
+  <p class="ac-consejo" data-t="ac_consejo">Luz natural, de frente y sin filtros.</p>
+  <div class="ac-pie">
+    <button class="boton" data-ir="estilo" data-t="seguir">Seguir</button>
+    <button class="ac-enlace solo" data-ir="estilo" data-t="ac_luego">Ahora no</button>
+  </div>
+</main>
+
+<!-- ALTA 3: tipo de cuerpo (0.14, 21/10; Gabriela: «es también para hacer un análisis corporal… y ver qué estilos van con su tipo de cuerpo (hay que clasificar)») -->
+<!-- 10/11 · decisión 37: «Tu tipo de cuerpo» ya no está en el alta (no se pide dos veces la foto de cuerpo; el resultado sale en Yo). La pantalla se queda sin enlaces -->
+<main class="pantalla sin-tabs ac" id="p-cuerpo">
+  <button class="ac-atras" data-ir="silueta" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <div class="ac-cab"><svg class="ac-ico" viewBox="0 0 100 100"><path d="M34 30A16 16 0 0 1 66 30"/><path d="M21 30H79"/><path d="M25 30V82H75V30"/><path d="M50 30V82"/><path d="M31 37h13v38H31zM56 37h13v38H56z"/><path d="M28 82v5M72 82v5"/></svg><h1 data-t="ac_cuerpo">Tu tipo de cuerpo</h1></div>
+  <p class="ac-sub" id="tc-sub"></p>
+  <div class="tc-siluetas" id="tc-siluetas"></div>
+  <div class="tc-favorece" id="tc-favorece"></div>
+  <div class="ac-pie">
+    <button class="boton" data-ir="estilo" data-t="seguir">Seguir</button>
+    <button class="ac-enlace solo" data-ir="estilo" data-t="ac_luego">Ahora no</button>
+  </div>
+</main>
+
+<!-- ALTA 4: tu estilo (0.36, 22/10; Sheila: «cuando estés construyendo el perfil debes definir el tipo de estilo… romántico, básico, formal, atrevido, extravagante, normal… y en función de eso sugerir look») -->
+<main class="pantalla sin-tabs ac" id="p-estilo">
+  <button class="ac-atras" data-ir="silueta" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <div class="ac-cab"><svg class="ac-ico" viewBox="0 0 100 100"><path d="M34 30A16 16 0 0 1 66 30"/><path d="M21 30H79"/><path d="M25 30V82H75V30"/><path d="M50 30V82"/><path d="M31 37h13v38H31zM56 37h13v38H56z"/><path d="M28 82v5M72 82v5"/></svg><h1 data-t="ac_estilo">Tu estilo</h1><div class="ac-pasos" role="img" aria-label="Paso 3 de 4"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div></div>
+  <p class="ac-sub" id="es-sub"></p>
+  <div class="es-lista" id="es-lista"></div>
+  <div class="ac-pie">
+    <button class="boton" id="es-seguir" data-ir="planes">Seguir</button>
+    <button class="ac-enlace solo" id="es-luego" data-ir="planes" data-t="ac_luego">Ahora no</button>
+  </div>
+</main>
+
+<!-- ALTA 4: planes (0.12, 21/10; como las apps de suscripción: al final del alta, con el calendario de la prueba) -->
+<main class="pantalla sin-tabs ac" id="p-planes">
+  <button class="ac-atras" data-ir="estilo" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <div class="ac-cab"><svg class="ac-ico" viewBox="0 0 100 100"><path d="M34 30A16 16 0 0 1 66 30"/><path d="M21 30H79"/><path d="M25 30V82H75V30"/><path d="M50 30V82"/><path d="M31 37h13v38H31zM56 37h13v38H56z"/><path d="M28 82v5M72 82v5"/></svg><h1>Elige tu plan</h1><div class="ac-pasos" role="img" aria-label="Paso 4 de 4"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div></div>
+  <div class="pl-linea"><div><i class="on"></i><b>Hoy</b><span>gratis</span></div><div><i></i><b>Día 5</b><span>te avisamos</span></div><div><i></i><b>Día 7</b><span>decides</span></div></div>
+  <div class="pl-periodo"><button class="on" data-pper="mes">Mensual</button><button data-pper="anual">Anual <em>−20 %</em></button></div>
+  <div class="pl-planes2"><button class="pl-p on" data-pplan="basico"><span class="pl-nom">Básico</span><span class="pl-pre" data-mes="1,99 €" data-anual="1,25 €">1,99 €</span><span class="pl-per" data-mes="al mes" data-anual="al mes, 14,99 € al año">al mes</span><span class="pl-ahorro">Ahorras 8,89 € al año</span><span class="pl-lema">Tu armario, en orden y a tu estilo.</span><span class="pl-inc">Haz una foto y tu prenda queda recortada<br>Prendas y looks sin límite<br>Tu look del día, según el tiempo<br>Ideas para cada ocasión<br>Lo que más te pones y lo que olvidas</span></button><button class="pl-p" data-pplan="pro"><span class="pl-nom">Pro</span><span class="pl-pre" data-mes="4,99 €" data-anual="3,33 €">4,99 €</span><span class="pl-per" data-mes="al mes" data-anual="al mes, 39,99 € al año">al mes</span><span class="pl-ahorro">Ahorras 19,89 € al año</span><span class="pl-lema">Tu asesor de imagen personal.</span><span class="pl-inc">Básico +<br><br>Looks en tus colores, con un selfie<br>Looks según tu tipo de cuerpo<br>Pruébate el look en tu avatar antes de vestirte<br>¿Vas a algún sitio? Lo buscamos y te decimos qué ponerte</span></button></div>
+  <div class="plb">
+    <div class="plb-noms"><button class="on" data-pplan="basico">Básico</button><button data-pplan="pro">Pro</button></div>
+    <div class="plb-det on" data-pdet="basico"><span class="plb-pre pl-pre" data-mes="1,99 €" data-anual="1,25 €">1,99 €</span><span class="pl-per" data-mes="al mes" data-anual="al mes, 14,99 € al año">al mes</span><span class="pl-ahorro">Ahorras 8,89 € al año</span><p class="plb-lema">Tu armario, en orden y a tu estilo.</p><ul class="plb-fun plb-rej"><li><b>Armario digital</b><span>todas tus prendas, sin límite</span></li><li><b>Generador de looks</b><span>ideas nuevas cada día</span></li><li><b>Look del día</b><span>según el tiempo y tu plan</span></li><li><b>Calendario de looks</b><span>planifica y registra</span></li><li><b>Análisis de uso</b><span>lo que más te pones y lo que olvidas</span></li><li><b>Perfil de estilo</b><span>looks afines a tu estilo</span></li><li><b>Looks de estilista</b><span>combinaciones con criterio</span></li><li><b>Coste por puesta</b><span>cuánto te sale cada prenda</span></li></ul></div><div class="plb-det" data-pdet="pro"><span class="plb-pre pl-pre" data-mes="4,99 €" data-anual="3,33 €">4,99 €</span><span class="pl-per" data-mes="al mes" data-anual="al mes, 39,99 € al año">al mes</span><span class="pl-ahorro">Ahorras 19,89 € al año</span><p class="plb-lema">Tu asesor de imagen personal.</p><p class="plb-mas">Básico +</p><ul class="plb-fun plb-rej"><li><b>Colorimetría</b><span>tu paleta con un selfie</span></li><li><b>Morfología corporal</b><span>looks según tu silueta</span></li><li><b>Probador virtual</b><span>el look en tu avatar</span></li><li><b>Estilismo por ocasión</b><span>eventos, viajes y planes</span></li><li><b>Inspírate en…</b><span>estilos de referencia</span></li><li><b>Planning Travel</b><span>tu maleta y tus looks de viaje</span></li><li><b>Sácale partido</b><span>lo que le falta a una prenda</span></li></ul></div>
+  </div>
+<div class="ac-pie">
+    <button class="boton" id="pl-empezar">Empezar 7 días gratis</button>
+    <p class="ac-nota">Sin tarjeta durante la prueba</p>
+  </div>
+</main>
+
+<!-- YA TENGO CUENTA -->
+<main class="pantalla sin-tabs ac" id="p-entrar">
+  <button class="ac-atras" data-ir="inicio" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <div class="ac-cab"><svg class="ac-ico" viewBox="0 0 100 100"><path d="M34 30A16 16 0 0 1 66 30"/><path d="M21 30H79"/><path d="M25 30V82H75V30"/><path d="M50 30V82"/><path d="M31 37h13v38H31zM56 37h13v38H56z"/><path d="M28 82v5M72 82v5"/></svg><h1 data-t="ac_entrar">Hola de nuevo</h1></div>
+  <div class="ac-campos">
+    <label class="ac-campo"><span class="mini-et" data-t="ac_correo">Correo</span><input type="email" id="e-correo" autocomplete="email"></label>
+    <label class="ac-campo"><span class="mini-et" data-t="ac_clave">Contraseña</span><input type="password" id="e-clave" autocomplete="current-password"></label>
+    <button class="ac-enlace solo" id="e-olvido" data-t="ac_olvido">¿Has olvidado la contraseña?</button>
+  </div>
+  <div class="ac-pie">
+    <button class="boton" id="e-entrar" data-t="ac_entrar_bt">Entrar</button>
+    <!-- 0.111: sin «Continuar con Apple» ni «Continuar con Google» hasta que funcionen (Gabriela, 28/10: «quita entonces lo de Google y Apple») -->
+    <button class="ac-enlace solo" data-ir="alta"><span data-t="ac_no_tengo">¿Aún no tienes cuenta? Crea tu clóset</span></button>
+  </div>
+</main>
+
+<!-- HOY -->
+<main class="pantalla" id="p-hoy"></main>
+
+<!-- CLÓSET (0.8, cerrado por Gabriela el 20/10): rejilla de Zara, buscador a todo el ancho con el filtro dentro -->
+<main class="pantalla" id="p-closet">
+  <div class="mc-cab"><h1>Mi<span class="oro">Closet</span></h1></div>
+  <div class="mc-busca" id="busca-caja"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg><input id="busca" data-ph="buscar" placeholder="Buscar en mi clóset"><button id="mc-filtrar" aria-label="Filtrar"><svg viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg><sup id="mc-nf"></sup></button></div>
+  <div class="mc-cats sinbarra" id="cats"></div>
+  <div class="mc-rejilla" id="pared"></div>
+  <div id="closet-vacio"></div>
+  <span id="closet-sub" hidden></span>
+</main>
+<div class="mc-velo" id="mc-velo" hidden></div>
+<section class="mc-hoja" id="mc-hoja" role="dialog" aria-modal="true" aria-label="Filtrar" hidden><i class="asa"></i><h2>Filtrar</h2><div id="mc-grupos"></div>
+  <div class="pie"><button class="boton" id="mc-ver"></button><button class="borrar ac-ic" id="mc-borrar" aria-label="Borrar filtros" title="Borrar filtros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5h12l-4.6 6v6.5l-2.8-1.5v-5zM15.5 13.5l4 4M19.5 13.5l-4 4"/></svg></button></div></section>
+
+<!-- SUBIR: varias prendas de golpe (patrón de Vinted) -->
+<main class="pantalla sin-tabs" id="p-subir"><div id="s-raiz"></div></main>
+
+<!-- AÑADIR / EDITAR PRENDA -->
+<main class="pantalla con-margen sin-tabs" id="p-anadir">
+  <div class="cab"><button data-ir="closet" aria-label="Volver"><svg viewBox="0 0 18 18"><path d="m11 3-6 6 6 6"/></svg></button><span class="et" id="an-titulo" data-t="nueva">Nueva prenda</span><button class="accion ac-ic oculto" id="an-borrar" aria-label="Borrar la prenda" title="Borrar la prenda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7M10.5 10.5v6M13.5 10.5v6"/></svg></button></div>
+  <div class="previa" id="previa">
+    <label><svg><use href="#ic-camara"/></svg><span data-t="hacer_foto">Haz una foto o elige una de la galería</span><span class="et" data-t="foto_et">sobre fondo liso, la prenda entera</span><input type="file" accept="image/*" id="f-prenda" aria-label="Foto de la prenda"></label>
+  </div>
+  <div class="an-herr" id="an-herr"></div>
+  <label class="campo"><span data-t="nombre_prenda">Nombre</span><input id="an-nombre" placeholder="Chaleco de rayas"></label>
+  <div class="fila2">
+    <label class="campo"><span data-t="categoria">Categoría</span><select id="an-tipo"></select></label>
+    <label class="campo"><span data-t="tipo">Tipo</span><select id="an-sub"></select></label>
+  </div>
+  <label class="campo"><span data-t="estacion">Estación</span><select id="an-estacion"></select></label>
+  <div class="fila2">
+    <label class="campo"><span data-t="precio">Precio (opcional)</span><input id="an-precio" inputmode="decimal" placeholder="29,95 €"></label>
+    <label class="campo"><span data-t="compra_q">La compraste</span><select id="an-compra"></select></label>
+  </div>
+  <div class="campo oculto" id="an-tiro-c"><span data-t="tiro_q">¿Dónde te llega la cinturilla?</span><div class="an-tiro" id="an-tiro"></div><span class="an-tiro-ay" data-t="tiro_ay">El punto dorado es el ombligo. Si no lo sabes, déjalo sin marcar.</span></div>
+  <div class="campo oculto" id="an-largo-c"><span data-t="largo_q">¿Hasta dónde te llega?</span><div class="an-tiro an-largo" id="an-largo"></div><span class="an-tiro-ay" data-t="largo_ay">El punto dorado es el ombligo. Sirve para saber si va por dentro o por fuera y con qué pantalones combina.</span></div>
+  <div class="campo"><span data-t="color">Color</span><div class="colores" id="an-colores"></div></div>
+  <div class="campo"><span id="an-deta-t">Detalles</span><div class="an-deta" id="an-deta" role="group" aria-labelledby="an-deta-t"></div></div>
+  <label class="campo"><span data-t="notas">Notas (talla, tienda, cuidado…)</span><input id="an-notas" placeholder="Talla M · Zara · lavar en frío"></label>
+  <button class="boton" style="margin-top:18px" id="an-guardar" data-t="guardar_closet">Guardar en mi clóset</button>
+  <button class="boton linea" style="margin-top:8px" id="an-otra" data-t="guardar_otra">Guardar y añadir otra</button>
+</main>
+
+<!-- FICHA -->
+<main class="pantalla con-margen" id="p-ficha">
+  <div class="cab"><button data-ir="closet" aria-label="Volver"><svg viewBox="0 0 18 18"><path d="m11 3-6 6 6 6"/></svg></button><span class="et" id="f-cat"></span><button class="accion ac-ic" id="f-editar" aria-label="Editar la prenda" title="Editar la prenda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1-4.5L15.8 4.7a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L9 18.5z"/><path d="M13.8 6.7l3.5 3.5"/></svg></button></div>
+  <h1 class="f7-tit" id="f-nombre"></h1>
+  <p class="f7-uso" id="f-uso"></p>
+  <div class="f-foto f7-foto"><img id="f-img" src="" alt=""><span class="estado oculto" id="f-estado"></span></div>
+  <dl class="f7-datos" id="f-datos"></dl>
+  <button class="boton" style="margin-top:20px" id="f-hoy" data-t="hoy_llevo">Hoy llevo esto</button>
+  <div class="asi"><div class="tit"><b data-t="asi">Así te queda</b><button data-ir="looks" data-t="ver_conjuntos">Ver conjuntos</button></div><div id="f-asi"></div></div>
+  <div class="lista" id="f-acciones"></div>
+  <p class="nota" id="f-nota"></p>
+</main>
+
+<!-- CONJUNTOS -->
+<main class="pantalla" id="p-looks"><div id="lk-raiz"></div></main>
+
+<!-- NUEVO CONJUNTO -->
+<main class="pantalla con-margen sin-tabs" id="p-nuevo-look">
+  <div class="cab"><button data-ir="looks" aria-label="Volver"><svg viewBox="0 0 18 18"><path d="m11 3-6 6 6 6"/></svg></button><h1 class="et" data-t="nuevo_conjunto">Nuevo conjunto</h1><span style="width:30px"></span></div>
+  <div class="nl-foto" id="nl-foto" hidden></div>
+  <label class="campo"><span data-t="nombre_conjunto">Nombre</span><input id="nl-nombre" placeholder="Viernes de oficina"></label>
+  <div class="campo"><span data-t="ocasion">Ocasión</span><div class="chips" id="nl-ocasiones"></div></div>
+  <div class="campo"><span data-t="elige_prendas">Elige las prendas</span><div class="elegir" id="nl-prendas"></div></div>
+  <div class="nl-barra" id="nl-barra"><div class="nl-elegidas" id="nl-elegidas" aria-live="polite"></div><button class="boton" id="nl-guardar" data-t="guardar_conjunto">Guardar conjunto</button></div>
+</main>
+
+<!-- CONJUNTO (detalle) -->
+<main class="pantalla con-margen" id="p-look">
+  <div class="cab"><button data-ir="looks" aria-label="Volver"><svg viewBox="0 0 18 18"><path d="m11 3-6 6 6 6"/></svg></button><span class="et" id="lk-ocasion"></span><button class="accion ac-ic" id="lk-borrar" aria-label="Borrar el look" title="Borrar el look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7M10.5 10.5v6M13.5 10.5v6"/></svg></button></div>
+  <div class="asi" style="margin-top:4px"><div class="puesta" id="lk-foto"></div></div>
+  <h1 id="lk-nombre" style="font-size:28px;margin-top:14px"></h1>
+  <p class="sub" id="lk-sub"></p>
+  <div class="piezas" id="lk-piezas"></div>
+  <button class="boton" style="margin-top:16px" id="lk-pongo" data-t="me_lo_pongo">Me lo pongo</button>
+</main>
+
+<!-- YO -->
+<main class="pantalla con-margen" id="p-yo">
+  <!-- 08/11 (Gabriela: «mezclando ajustes de la app con cosas del usuario… estudia la mejor forma de distribuirlos»): Yo es lo tuyo; los ajustes de la app, detrás del engranaje -->
+  <button class="yo-ajustes" data-ajustes><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span id="yo-ajustes-t">Ajustes</span></button>
+  <svg class="y3-arm" viewBox="0 0 100 100" aria-hidden="true"><path d="M34 30A16 16 0 0 1 66 30"/><path d="M21 30H79"/><path d="M25 30V82H75V30"/><path d="M50 30V82"/><path d="M31 37h13v38H31zM56 37h13v38H56z"/><path d="M28 82v5M72 82v5"/><circle cx="47" cy="56" r=".9"/><circle cx="53" cy="56" r=".9"/></svg>
+  <h1 class="y3-tit" id="yo-nombre"></h1>
+  <p class="y3-sub" id="yo-sub"></p>
+  <div class="y3-pal" id="yo-pal"></div>
+  <p class="y3-ley" id="yo-ley"></p>
+  <nav class="y3-nav" id="yo-lista" aria-label="Tu perfil"></nav>
+  <!-- 0.114 (Gabriela, 28/10: «sigo sin ver la opción de ajustes, básico en cualquier app… ubícate en un panel de opciones: letra un poco más oscura, iconos, intuitivo, sin redundancias»): panel por grupos;
+       desde el 08/11 vive en su propia pantalla (abrirAjustes) -->
+  <p class="nota" id="yo-version">TuCloset web 0.393 · 20 de diciembre de 2026</p>
+</main>
+
+<!-- MIS COLORES (0.111) -->
+<main class="pantalla con-margen" id="p-colores">
+  <div class="cab"><button data-ir="yo" aria-label="Volver"><svg viewBox="0 0 18 18"><path d="m11 3-6 6 6 6"/></svg></button><span class="et">Mis colores</span><span></span></div>
+  <div id="co-raiz"></div>
+</main>
+
+<!-- CUENTA (0.111) -->
+<main class="pantalla con-margen" id="p-cuenta">
+  <div class="cab"><button data-ir="yo" aria-label="Volver"><svg viewBox="0 0 18 18"><path d="m11 3-6 6 6 6"/></svg></button><span class="et">Cuenta</span><span></span></div>
+  <div id="cu-raiz"></div>
+</main>
+
+<nav class="tabs" id="tabs" aria-label="Secciones">
+  <button data-ir="hoy"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg></span><span data-t="t_hoy">Hoy</span></button>
+  <button data-ir="closet"><span class="ic"><svg viewBox="0 0 24 24"><path d="M8.6 5.4a3.4 3.4 0 0 1 6.8 0"/><path d="M4.6 5.4h14.8"/><path d="M5.6 5.4v14.4h12.8V5.4"/><path d="M12 5.4v14.4"/><path d="M6.8 19.8v1.4M17.2 19.8v1.4"/><path d="M7.2 7.4h3.2v9.8H7.2zM13.6 7.4h3.2v9.8h-3.2z" stroke-width=".8"/><circle cx="11" cy="12.6" r=".7" fill="currentColor" stroke="none"/><circle cx="13" cy="12.6" r=".7" fill="currentColor" stroke="none"/></svg></span><span data-t="t_closet">Clóset</span></button>
+  <button data-ir="subir" class="subir"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span data-t="t_anadir">Subir</span></button>
+  <button data-ir="looks"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 2.8v1.6"/><path d="M8.2 4.4h7.6l1 5.2a4.8 4.8 0 0 1-9.6 0Z"/><path d="M8.6 13.4 7.3 18h9.4l-1.3-4.6"/><path d="M12 18v3.2M9.2 21.2h5.6"/></svg></span><span data-t="t_conjuntos">Conjuntos</span></button>
+  <button data-ir="yo"><span class="ic"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.2" ry="9.6"/><circle cx="12" cy="9.6" r="2.6"/><path d="M7.6 17.6c.9-2.4 2.4-3.6 4.4-3.6s3.5 1.2 4.4 3.6"/></svg></span><span data-t="t_yo">Yo</span></button>
+</nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="dlg"><h2 id="dlg-t"></h2><p id="dlg-p"></p><div class="botones"><button class="boton" id="dlg-si"></button><button class="boton linea" id="dlg-no"></button></div></dialog>
+</div>
+<script>window.TC_PUBLICA=true</script>
+<script src="app.js?v=0.393"></script>
+<script>if (AT) document.write('<script src="motor-datos.js?v=0.393"><\/script><script src="motor.js?v=0.393"><\/script>');</script>
+<script src="at.js?v=0.393"></script>
+</body>
+</html>
