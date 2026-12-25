@@ -290,6 +290,33 @@ a.trow { min-height: 48px; }
 .mensaje .acc-e { min-height: 1.45em; color: var(--ink); font-weight: 600; font-size: .9rem; }
 .acc-otro { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--ink-2); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { #tip { transition: none; } }
+/* 25/12 (Gabriela, 21/12): «Publicaciones del viaje» */
+.card[hidden] { display: none; }
+.vj-nota { margin: 0; color: var(--ink-2); font-size: .88rem; max-width: 70ch; }
+.vj { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; padding: 16px 0; border-top: 1px solid var(--line); align-items: start; }
+.vj:first-of-type { border-top: 0; padding-top: 2px; }
+.vj-v { position: relative; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: var(--soft); border: 1px solid var(--line); }
+.vj-v img, .vj-v video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vj-v button { position: absolute; inset: 0; width: 100%; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.vj-v button span { width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--ink); display: grid; place-items: center; box-shadow: 0 1px 6px rgb(0 0 0 / .25); }
+.vj-v button:focus-visible { outline-offset: -4px; }
+.vj.ve { grid-template-columns: minmax(0, 1fr); }
+.vj.ve .vj-v { width: min(100%, 300px); }
+.vj-d { display: grid; gap: 8px; min-width: 0; }
+.vj h3 { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.3; }
+.vj p { margin: 0; font-size: .88rem; color: var(--ink-2); }
+.vj details summary { cursor: pointer; font-size: .84rem; font-weight: 600; color: var(--ink-2); display: inline-flex; align-items: center; min-height: 44px; }
+.vj .pie { white-space: pre-line; overflow-wrap: anywhere; }
+.vj-m { border-left: 3px solid var(--acento); padding: 2px 0 2px 10px; display: grid; gap: 2px; }
+.vj-m p { white-space: pre-line; overflow-wrap: anywhere; }
+.vj .acc { grid-column: 1 / -1; }
+.vj .btn-s[aria-pressed="true"] { background: var(--acento); color: var(--acento-tinta); border-color: var(--acento); }
+.vj form { grid-column: 1 / -1; display: grid; gap: 8px; }
+.vj textarea { font: inherit; font-size: 1rem; width: 100%; min-height: 120px; padding: 10px 12px; border: 1.5px solid var(--ink-3); border-radius: 12px; background: #fff; color: var(--ink); resize: vertical; }
+.vj form .btn { width: auto; min-height: 44px; }
+.vj .err { grid-column: 1 / -1; color: var(--ink); font-weight: 600; }
+.vj .err:empty { display: none; }
+.vj.sin { grid-template-columns: minmax(0, 1fr); }
 
 html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 </style>
@@ -368,6 +395,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
     spark: '<path d="M12 3.5 13.8 10 20.5 12l-6.7 2L12 20.5 10.2 14 3.5 12l6.7-2z"/>',
     warn: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>',
     percha: '<path d="M12 7.5a2 2 0 1 1 2-2c0 1.2-2 1.6-2 3.2v.6M12 9.3 3.5 16a1.2 1.2 0 0 0 .7 2.2h15.6a1.2 1.2 0 0 0 .7-2.2z"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
     down: '<path d="m6 9 6 6 6-6"/>', chev: '<path d="m9 6 6 6-6 6"/>', back: '<path d="m15 6-6 6 6 6"/>' };
   const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
   const ST = { hecho: ['ok', 'Hecho'], ok: ['ok', 'Abierta'], marcha: ['mid', 'En marcha'], medio: ['mid', 'A medias'], espera: ['', 'En espera'], falta: ['no', 'Falta'] };
@@ -570,6 +598,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
   <section id="inicio" aria-labelledby="t-inicio">
     <header class="head"><div class="label">${esc(hoyLargo)}</div><h1 id="t-inicio">${esc(saludo)}</h1></header>
     <div class="card" id="buzon" aria-live="polite"><div class="card-h"><h2>Buzón${d.buzon?.length ? `<span class="count">${d.buzon.length}</span>` : ''}</h2><span class="label">app@tucloset.app · 7 días</span></div><div id="buzon-c">${buzonHTML(d.buzon)}</div></div>
+    <a class="card next" id="vj-ini" href="#viaje" hidden style="text-decoration:none;color:inherit;grid-template-columns:minmax(0,1fr) auto"></a>
     ${sig ? `<div class="card next"><div class="dtile" aria-hidden="true"><small>${esc(dSig.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', ''))}</small><b>${dSig.getDate()}</b><span>${esc(dSig.toLocaleDateString('es-ES', { month: 'short' }).replace('.', ''))}</span></div>
       <div><div class="label">Lo siguiente <span class="rel">${rel(sig.f)}</span></div><div class="next-title"><span class="sr">${esc(sig.f)}: </span>${esc(sig.q.replace(/ \(propuesta\)$/, ''))}</div></div></div>` : ''}
     <div class="kpis">
@@ -636,6 +665,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 
   <section id="redes" aria-labelledby="t-redes" hidden>
     <header class="head"><div class="label">Instagram, TikTok y Pinterest</div><h1 id="t-redes">Redes</h1></header>
+    <div class="card" id="viaje" hidden></div>
     <div class="kpis">
       ${kpi('spark', r1(semU ? sumaMed(semU, 'visualizaciones') : null), 'vistas, última semana', comp(semU ? sumaMed(semU, 'visualizaciones') : null, semA ? sumaMed(semA, 'visualizaciones') : null, 'la semana anterior'))}
       ${kpi('check', r1(intSem(semU)), 'guardados por 1.000 vistas', comp(intSem(semU) == null ? null : Math.round(intSem(semU)), intSem(semA) == null ? null : Math.round(intSem(semA)), 'la semana anterior'))}
@@ -672,7 +702,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
   hora0.textContent = 'Datos de las ' + new Date(d.generado).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 
   // una sección cada vez; los enlaces de antes (#hoy, #empresa, #toca…) llevan a la suya
-  const VIEJAS = { hoy: 'inicio', toca: 'inicio', usuarias: 'cifras', empresa: 'mas', funciones: 'mas', fases: 'mas', equipo: 'mas', cuentas: 'mas' };
+  const VIEJAS = { viaje: 'redes', hoy: 'inicio', toca: 'inicio', usuarias: 'cifras', empresa: 'mas', funciones: 'mas', fases: 'mas', equipo: 'mas', cuentas: 'mas' };
   const mostrar = () => { let k = location.hash.slice(1); k = VIEJAS[k] || k; const ok = secciones.some(([s]) => s === k) ? k : 'inicio';
     raiz.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== ok);
     raiz.querySelectorAll('.nav a').forEach(a => a.getAttribute('href') === '#' + ok ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
@@ -683,6 +713,52 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
   raiz.addEventListener('click', e => { const b = e.target.closest('[data-csv]'); if (b) CSV[b.dataset.csv]();
     const v = e.target.closest('[data-todas]'); if (v) { const abre = v.getAttribute('aria-expanded') !== 'true'; v.closest('.card').querySelectorAll('[data-resto]').forEach(x => x.hidden = !abre);
       v.setAttribute('aria-expanded', abre); v.textContent = abre ? 'Ver solo 4' : `Ver las ${PEN.length}`; } });
+
+  // 25/12 (Gabriela, panel, 21/12: «un sistema para que Sheila también esté al tanto de las publicaciones que se van a hacer cuando yo no esté, y de alguna forma que ella
+  // las pueda ver, editar y monitorear su presentación»): las piezas del viaje, con su vídeo, su pie y lo que marca cada socia. Van aparte de los datos del panel: si
+  // fallan, el resto de la página sigue igual. Lo marcado lo lee la Dirección antes de publicar; aquí no se publica nada
+  (async () => {
+    const caja = document.getElementById('viaje'), ini = document.getElementById('vj-ini'); if (!caja) return;
+    const EST = { espera: ['mid', 'Espera el sí de Gabriela'], si: ['ok', 'Con el sí de Gabriela'], programada: ['ok', 'Programada'], publicada: ['ok', 'Publicada'], parada: ['no', 'Parada'], preparando: ['', 'En preparación'] };
+    const MAR = { sale: 'Sale así', pie: 'Cambiar el pie', cambio: 'Pido un cambio', no: 'Que no salga' };
+    const NOM = { ig: 'Instagram', yt: 'YouTube', tt: 'TikTok', pin: 'Pinterest' };
+    const pideVj = (o = {}) => fetch(API + '/api/control/viaje', { method: o.body ? 'POST' : 'GET', headers: { ...cab(), ...(o.body ? { 'Content-Type': 'application/json' } : {}) }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const diaDe = f => new Date(f + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+    let V = null; const vistos = {};
+    const pieza = p => { const ms = V.marcas.filter(m => m.pieza === p.id), mia = ms.find(m => m.mia), e = EST[p.estado] || EST.espera, pub = p.estado === 'publicada';
+      return `<article class="vj${p.poster || p.video ? '' : ' sin'}" data-id="${esc(p.id)}" aria-labelledby="vj-${esc(p.id)}">
+        ${p.poster || p.video ? `<div class="vj-v">${p.poster ? `<img src="${esc(p.poster)}" alt="">` : ''}${p.video ? `<button type="button" data-vver aria-label="Ver el vídeo: ${esc(p.titulo)}"><span>${ic('play')}</span></button>` : ''}</div>` : ''}
+        <div class="vj-d"><h3 id="vj-${esc(p.id)}">${esc(p.titulo)}</h3><p>${esc(diaDe(p.dia).replace(/^./, x => x.toUpperCase()))} · ${(p.redes || []).map(r => /^https:\/\//.test(r.url || '') ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${NOM[r.red] || esc(r.red)} ${esc(r.hora)}</a>` : `${NOM[r.red] || esc(r.red)} ${esc(r.hora)}`).join(' · ')}</p>
+          <span class="status ${e[0]}">${e[1]}</span>${p.que ? `<p>${esc(p.que)}</p>` : ''}${p.cifras ? `<p>${esc(p.cifras)}</p>` : ''}
+          ${p.pie ? `<details><summary>Ver el pie</summary><p class="pie">${esc(p.pie)}</p></details>` : ''}
+          ${ms.map(m => `<div class="vj-m"><p><b>${m.mia ? 'Tú' : esc(m.nombre)}: ${MAR[m.marca] || ''}</b> · ${hora(m.fecha)}</p>${m.texto ? `<p>${esc(m.texto)}</p>` : ''}</div>`).join('')}</div>
+        ${pub || p.estado === 'preparando' ? '' : `<div class="acc">${Object.entries(MAR).map(([k, n]) => `<button class="btn-s" type="button" data-vm="${k}" aria-pressed="${mia?.marca === k}">${n}</button>`).join('')}${mia ? '<button class="acc-otro" type="button" data-vm="quitar">Quitar lo marcado</button>' : ''}</div>`}
+        <p class="err" role="alert"></p></article>`; };
+    const pinta = () => { const esp = V.piezas.filter(p => ['espera', 'si', 'programada'].includes(p.estado)).length;
+      caja.hidden = !V.piezas.length; if (!V.piezas.length) return;
+      caja.innerHTML = `<div class="card-h"><h2>Publicaciones del viaje${esp ? `<span class="count">${esp}</span>` : ''}</h2></div><p class="vj-nota">Si Gabriela contesta, vale lo que diga. Si no contesta en 24 horas, sale, salvo que aquí pidas un cambio o que no salga.</p>${[...V.piezas].sort((a, b) => (a.estado === 'publicada') - (b.estado === 'publicada')).map(pieza).join('')}`; // las publicadas, al final
+      ini.hidden = !esp; ini.innerHTML = `<div><div class="label">Publicaciones del viaje</div><div class="next-title">${esp === 1 ? '1 vídeo por salir' : `${esp} vídeos por salir`}</div></div>${ic('chev')}`;
+      for (const [id, u] of Object.entries(vistos)) { const a = caja.querySelector(`[data-id="${id}"]`); if (a) ponVideo(a, u, false); } };
+    const ponVideo = (a, u, suena) => { a.classList.add('ve'); const v = document.createElement('video'); v.controls = true; v.playsInline = true; v.src = u; v.setAttribute('aria-label', a.querySelector('h3').textContent); a.querySelector('.vj-v').replaceChildren(v); if (suena) { v.focus(); v.play().catch(() => {}); } };
+    const FALLO = { 0: 'Sin conexión. Prueba otra vez.', 401: 'La sesión ha caducado: recarga la página.', 404: 'No está disponible todavía.', 409: 'Ya está publicada.', 413: 'El texto es demasiado largo.' };
+    const manda = async (a, marca, texto = '') => { const id = a.dataset.id, err = a.querySelector('.err'); a.querySelectorAll('button').forEach(b => b.disabled = true); let st = 0;
+      try { const x = await pideVj({ body: { id, marca, texto } }); st = x.status; if (x.ok) { V = await x.json(); pinta(); const n = caja.querySelector(`[data-id="${id}"]`), f = n?.querySelector('[aria-pressed="true"]') || n?.querySelector('[data-vm]'); f?.focus({ preventScroll: true }); return; } } catch (er) { }
+      a.querySelectorAll('button').forEach(b => b.disabled = false); err.textContent = FALLO[st] || 'No se ha guardado. Prueba otra vez.'; };
+    caja.addEventListener('click', async e => { const a = e.target.closest('.vj'); if (!a) return; const p = V.piezas.find(x => x.id === a.dataset.id), err = a.querySelector('.err');
+      const ver = e.target.closest('[data-vver]');
+      if (ver) { ver.disabled = true; err.textContent = 'Cargando el vídeo…'; let st = 0; try { const x = await fetch(`${API}/api/control/viaje/video?id=${encodeURIComponent(p.id)}`, { headers: cab() }); st = x.status; if (!x.ok) throw 0; vistos[p.id] = URL.createObjectURL(await x.blob()); err.textContent = ''; ponVideo(a, vistos[p.id], true); } catch (er) { ver.disabled = false; err.textContent = FALLO[st] || 'No se ha podido cargar. Prueba otra vez.'; } return; }
+      if (e.target.closest('[data-vno]')) { const k = a.querySelector('form').dataset.k; a.querySelector('form').remove(); a.querySelector(`[data-vm="${k}"]`)?.focus(); return; }
+      const b = e.target.closest('[data-vm]'); if (!b) return; const k = b.dataset.vm; err.textContent = '';
+      if (k === 'quitar') { if (confirm('¿Quitar lo que has marcado?')) manda(a, k); return; }
+      if (k === 'sale') return manda(a, k);
+      a.querySelector('form')?.remove(); const mia = V.marcas.find(m => m.pieza === p.id && m.mia && m.marca === k);
+      const ET = { pie: 'El pie nuevo', cambio: '¿Qué cambiarías?', no: '¿Por qué no debe salir? (opcional)' }, f = document.createElement('form'); f.dataset.k = k; f.noValidate = true;
+      f.innerHTML = `<label class="label" for="vj-t">${ET[k]}</label><textarea id="vj-t" maxlength="2200">${esc(mia ? mia.texto : k === 'pie' ? p.pie || '' : '')}</textarea><div class="acc"><button class="btn" type="submit">${k === 'no' ? 'Que no salga' : 'Guardar'}</button><button class="btn-s" type="button" data-vno>Cancelar</button></div>`;
+      a.querySelector('.acc').after(f); f.querySelector('textarea').focus(); });
+    caja.addEventListener('input', e => { const er = e.target.closest('.vj')?.querySelector('.err'); if (er) er.textContent = ''; });
+    caja.addEventListener('submit', e => { e.preventDefault(); const f = e.target, a = f.closest('.vj'), t = f.querySelector('textarea').value.trim(); if (!t && f.dataset.k !== 'no') { a.querySelector('.err').textContent = 'Escribe el texto antes de guardar.'; return; } manda(a, f.dataset.k, t); });
+    try { const x = await pideVj(); if (!x.ok) return; V = await x.json(); pinta(); } catch (er) { }
+  })();
 
   // el dato de cada punto o barra al pasar el ratón o tocar (también está en «Ver los datos»)
   const tip = document.getElementById('tip');
