@@ -504,7 +504,8 @@ h1,h2{font-family:var(--f-marca);font-weight:400;letter-spacing:0}
 #s-raiz .guia i:nth-of-type(1){left:10px;top:10px;border-left-width:1.5px;border-top-width:1.5px}#s-raiz .guia i:nth-of-type(2){right:10px;top:10px;border-right-width:1.5px;border-top-width:1.5px}
 #s-raiz .guia i:nth-of-type(3){left:10px;bottom:10px;border-left-width:1.5px;border-bottom-width:1.5px}#s-raiz .guia i:nth-of-type(4){right:10px;bottom:10px;border-right-width:1.5px;border-bottom-width:1.5px}
 #s-raiz .raf{margin:24px auto 0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:0 20px;max-width:380px}
-#s-raiz .raf img{width:64px;height:80px;object-fit:cover;background:#F6F4F1}
+/* 25/12 (Gabriela, 23:49, sobre el vídeo del lunes: «cuando muestras… las capturas de fotos, se ven las prendas cortadas, revisa eso por favor»): la foto entera en su miniatura, con aire; antes, cover la recortaba */
+#s-raiz .raf img{width:64px;height:80px;box-sizing:border-box;padding:5px;object-fit:contain;background:#F6F4F1}
 #s-raiz .consejo{font-size:12px;color:var(--sec);margin-top:14px;line-height:1.55;padding:0 24px}
 #s-raiz .bts{margin-top:auto;padding-top:22px;display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}
 #s-raiz .boton{width:260px;position:relative;cursor:pointer}
